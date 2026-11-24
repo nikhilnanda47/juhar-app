@@ -1,5 +1,6 @@
 module.exports = {
   rootDir: 'src',
+  maxWorkers: 1,
   testRegex: '.*\\.spec\\.ts$',
   testEnvironment: 'node',
   transform: {
