@@ -92,8 +92,8 @@
 |------|--------|
 | **Service** | Vercel (vercel.com) |
 | **What it does** | Hosts the Next.js customer-facing e-commerce website |
-| **Plan** | Hobby (free) |
-| **Cost** | ₹0 |
+| **Plan** | Hobby (free) while the site is a closed team test; **Pro (about $20 a month) once real customers order**: Vercel's free plan is for personal, non-commercial use only |
+| **Cost** | ₹0 now; about ₹1,700/month on Pro (one Pro seat covers both the website and admin projects) |
 | **Bandwidth** | 100GB/month |
 | **Deploy** | Auto-deploys on `git push` to `main` via GitHub integration |
 | **Custom Domain** | `juhar.co.in` + `www.juhar.co.in` (free SSL included) |
@@ -116,8 +116,8 @@
 |------|--------|
 | **Service** | Vercel (vercel.com) |
 | **What it does** | Hosts the Next.js admin panel as a static + serverless app |
-| **Plan** | Hobby (free) — same account as customer website |
-| **Cost** | ₹0 |
+| **Plan** | Hobby (free) while a closed team test; Pro once real customers order (same team and the same Pro seat as the website, so no extra cost) |
+| **Cost** | ₹0 now; included in the website's Pro seat later |
 | **Bandwidth** | 100GB/month (more than enough for admin usage) |
 | **Deploy** | Auto-deploys on `git push` to `main` via GitHub integration |
 | **Custom Domain** | `admin.juhar.co.in` (free SSL included) |
@@ -141,7 +141,8 @@
 | **Service** | Railway.app (railway.app) |
 | **What it does** | Hosts the NestJS API as an always-on container |
 | **Plan** | Hobby — $5/month (~₹420) |
-| **Cost** | ~₹420/month |
+| **Cost** | ~₹420/month plus what the API uses (expect $5 to $10, so ₹420 to ₹850) |
+| **Region** | **Singapore**, the nearest to the Mumbai database. The default (US East) made every API call from India take about 1.5 s; Singapore is about 0.5 s |
 | **Resources** | 8GB RAM, 8 vCPU (shared), 100GB bandwidth |
 | **Deploy** | Auto-deploys on `git push` via GitHub integration |
 | **Custom Domain** | `api.juhar.co.in` (free SSL) |
@@ -173,10 +174,10 @@
 |------|--------|
 | **Service** | Supabase (supabase.com) |
 | **What it does** | Managed PostgreSQL 15 database |
-| **Plan** | Free tier |
-| **Cost** | ₹0 |
+| **Plan** | Free tier for the closed team test; **Pro ($25 a month, about ₹2,100) before real orders**, because the free plan has no automated backups (check the current plan page) and pauses when unused (tracker item 68) |
+| **Cost** | ₹0 now; about ₹2,100/month on Pro |
 | **Storage** | 500MB (pilot data ≈ 50MB — well within limit) |
-| **Backups** | Daily automated backups |
+| **Backups** | None on the free plan; daily on Pro. Try a restore before launch |
 | **Connections** | Direct + connection pooling (Supavisor) |
 | **Region** | Mumbai (ap-south-1) for lowest latency |
 | **Limitations** | Paused after 1 week inactivity on free tier, 2 projects max |
@@ -232,8 +233,8 @@
 | **What it does** | Sends OTP SMS to Indian mobile numbers |
 | **Plan** | Pay-per-use |
 | **Cost** | ~₹0.20 per SMS |
-| **Pilot estimate** | ~1000 OTPs/month = ~₹200/month |
-| **DLT Registration** | Required for Indian SMS (one-time setup) |
+| **Pilot estimate** | a few hundred sign-ins a month = ₹100 to ₹500/month (about ₹0.15 to ₹0.30 per SMS); ₹0 while the pilot uses the mock code |
+| **DLT Registration** | Required for Indian SMS. One-time fee, roughly ₹5,000 to ₹6,000 (confirm with MSG91: it changes), not a monthly cost |
 | **Alternatives** | Twilio (~₹0.50/SMS, more expensive), AWS SNS |
 
 **Implementation:**
@@ -266,18 +267,41 @@
 
 ### Pilot Phase (0-3 months)
 
+Amounts are estimates in rupees at about ₹85 to the dollar. Prices change, so check each provider's pricing page before budgeting.
+Foreign services (Vercel, Supabase, Railway) may add 18% GST on the invoice, which a GST-registered business can usually claim back.
+
+**A. Closed team test (the allow-listed pilot, mock login), what runs today:**
+
 | Service | Monthly Cost |
 |---------|-------------|
-| Expo EAS (mobile builds) | ₹0 |
-| Vercel (customer website) | ₹0 |
-| Vercel (admin panel) | ₹0 |
-| Railway.app (API) | ₹420 |
-| Supabase (database) | ₹0 |
-| Cloudflare R2 (images) | ₹0 |
-| MSG91 (OTP SMS) | ₹200 |
-| Zoho Mail (email) | ₹0 |
-| Domain (juhar.co.in) | ₹42 (₹500/year) |
-| **Total** | **~₹660/month** |
+| Expo EAS (mobile builds), Android APK shared directly | ₹0 |
+| Vercel Hobby (website and admin) | ₹0 |
+| Railway.app (API, Singapore) | ₹420 to ₹850 |
+| Supabase free (database, Mumbai) | ₹0 |
+| Cloudflare R2 (photos, free allowance) | ₹0 |
+| MSG91 (OTP SMS): not used, mock login | ₹0 |
+| Zoho Mail (free plan) | ₹0 |
+| Sentry, GitHub, SSL (free) | ₹0 |
+| Domain (juhar.co.in, about ₹500 to ₹1,300 a year) | ₹40 to ₹110 |
+| **Total** | **about ₹500 to ₹950/month** |
+
+**B. Pilot with real customers and real orders (recommended):**
+
+| Service | Monthly Cost |
+|---------|-------------|
+| Expo EAS, Android APK (Google Play fee spread over 12 months: ₹0 to ₹175) | ₹0 to ₹175 |
+| Vercel Pro (website and admin, one seat): needed once the site is commercial | ₹1,700 |
+| Railway.app (API) | ₹420 to ₹850 |
+| Supabase Pro (backups, no pausing) | ₹2,100 |
+| Cloudflare R2 (photos) | ₹0 |
+| MSG91 (OTP SMS) | ₹100 to ₹500 |
+| Zoho Mail (free, or about ₹60 to ₹120 per mailbox for mail apps) | ₹0 to ₹120 |
+| Sentry, GitHub, SSL (free plans); a password manager | ₹0 to ₹250 |
+| Domain | ₹40 to ₹110 |
+| **Total** | **about ₹4,600 to ₹5,400/month** |
+
+**One-time costs, not included above:** MSG91 DLT registration (roughly ₹5,000 to ₹6,000), Google Play (₹2,100), Apple Developer (₹8,300 a year, only if iPhones are supported), trademark registration for the logo.
+**Not included:** the time of the people who maintain the app and website. In-house that is ₹0 in cash; an outside freelancer on a small retainer is commonly ₹5,000 to ₹15,000 a month (a rough market range, not a quote).
 
 ### Growth Phase (3-12 months, ~2000 customers)
 
