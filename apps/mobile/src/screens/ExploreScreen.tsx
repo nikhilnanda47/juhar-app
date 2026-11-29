@@ -34,7 +34,7 @@ export default function ExploreScreen({ navigation }: Props) {
   const topPad = useTopPadding(56);
   // two cards per row, sized from the grid's real width once it is on screen (see HomeScreen's collection tiles)
   const [gridWidth, setGridWidth] = useState(0);
-  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - spacing.margin * 2 - spacing.gutter) / 2) : 0;
+  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - spacing.margin * 2 - spacing.gutter - 2) / 2) : 0; // 2 px of slack, as on Home
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const { refreshWishlist } = useWishlist();
@@ -697,6 +697,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.margin,
     gap: spacing.gutter,
   },
