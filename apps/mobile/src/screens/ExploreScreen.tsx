@@ -9,7 +9,7 @@ import { useTopPadding } from '../utils/safeArea';
 import {
   getCategories, getProducts, getProductFilters, formatPaise,
   type Category, type Product, type ProductFilterOptions, messageOf} from '../services/api';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import { appendUnique } from '../services/paging';
 import {
@@ -41,6 +41,15 @@ export default function ExploreScreen({ navigation }: Props) {
   // the hearts are read again whenever the Shop comes back into view (something may have changed elsewhere)
   useFocusEffect(useCallback(() => { refreshWishlist(); }, [refreshWishlist]));
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // A tap on a Home collection tile arrives as a category in the screen's parameters: choose that chip, then clear the
+  // parameter so it is applied once (the chips can then be changed freely, and tapping the same tile again works)
+  const wantedSlug = (useRoute().params as { categorySlug?: string } | undefined)?.categorySlug;
+  useEffect(() => {
+    if (!wantedSlug || categories.length === 0) return; // wait for the chips to load
+    const match = categories.find((c) => c.slug === wantedSlug);
+    if (match) setSelectedCategory(match.id);
+    navigation.setParams({ categorySlug: undefined });
+  }, [wantedSlug, categories, navigation]);
   const [sort, setSort] = useState<ShopSort>('newest');
   const [sortOpen, setSortOpen] = useState(false);
   const [search, setSearch] = useState('');
