@@ -13,7 +13,7 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-PILOT-API-URL"
+        "EXPO_PUBLIC_API_URL": "https://api.juhar.co.in"
       }
     },
     "production": {
