@@ -237,7 +237,7 @@ export default function CartScreen() {
             navigation.navigate('SelectAddress');
           }}
         >
-          <Text style={styles.checkoutBtnText}>Proceed to Checkout</Text>
+          <Text style={styles.checkoutBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Proceed to Checkout</Text>
           <ArrowRight size={18} color={colors.white} strokeWidth={2} />
         </TouchableOpacity>
       </View>
@@ -463,13 +463,14 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   stickyLeft: { flexShrink: 0 },
   stickyLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 10, color: colors.textTertiary, letterSpacing: 1.5 },
-  stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  // the saving sits under the price (not beside it): side by side they took most of the bar and squeezed the button
+  stickyPriceRow: { flexDirection: 'column', alignItems: 'flex-start' },
   stickyPrice: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary },
   stickySaved: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent },
   checkoutBtn: {
-    flex: 1, height: 48, borderRadius: 6, backgroundColor: colors.primary,
+    flex: 1, minWidth: 150, height: 48, borderRadius: 6, backgroundColor: colors.primary, paddingHorizontal: 10,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
   },
-  checkoutBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
+  checkoutBtnText: { flexShrink: 1, fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
 });
