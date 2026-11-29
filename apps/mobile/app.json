@@ -26,6 +26,12 @@
     "plugins": [
       "expo-asset",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7eace1be-efb0-4845-a164-abc08415489e"
+      }
+    },
+    "owner": "juhar-team"
   }
 }
