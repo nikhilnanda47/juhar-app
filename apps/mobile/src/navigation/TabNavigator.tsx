@@ -4,6 +4,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { tabBarMetrics } from '../utils/tabBar';
 import { loadToken, getCart } from '../services/api';
 import { getLocalCart, localCartToResponse } from '../services/localCart';
 import { onCartChanged } from '../services/cartEvents';
@@ -100,6 +102,7 @@ function AccountStackScreen() {
 
 export default function TabNavigator() {
   const { colors } = useTheme();
+  const tabBar = tabBarMetrics(useSafeAreaInsets().bottom);
   const [cartCount, setCartCount] = useState(0);
   const latestRefresh = useRef(0);
 
@@ -159,8 +162,8 @@ export default function TabNavigator() {
           backgroundColor: colors.surface,
           borderTopWidth: 1,
           borderTopColor: colors.border,
-          height: 80,
-          paddingBottom: 12,
+          height: tabBar.height,
+          paddingBottom: tabBar.paddingBottom,
           paddingTop: 10,
         },
         tabBarLabelStyle: {
