@@ -2,6 +2,9 @@ import type { ModelInput } from './model';
 
 // Starting values: the "Revised" case in JUHAR_Financial_Model.xlsx. Accounting/GST is ₹0 on purpose.
 export const DEFAULT_INPUT: ModelInput = {
+  catalogueSize: 150,
+  minAppPrice: 4000,
+  breakEvenOrders: [10, 20, 25, 30, 40, 50, 75, 100, 150],
   assumptions: {
     gst: 0.05, packaging: 50, forwardDelivery: 100, gatewayPct: 0.02, returnPct: 0.015, damagePct: 0.005,
     cac: 250, repeatOrderCost: 50, taxRate: 0.25, monthlyInterest: 0, monthlyDepreciation: 0,

@@ -21,3 +21,13 @@
 .table th:first-child, .table td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg-card); }
 .neg { color: var(--error); }
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+.text { padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-body); color: var(--text-primary); font-size: 0.82rem; }
+.unit { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-secondary); }
+.del { width: 1.6rem; height: 1.6rem; border: none; background: none; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; border-radius: var(--radius); }
+.del:hover { color: var(--error); background: var(--error-bg); }
+.add { margin-top: 0.75rem; padding: 0.4rem 0.9rem; background: none; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-secondary); font-size: 0.82rem; cursor: pointer; }
+.add:hover { border-color: var(--maroon); color: var(--maroon-text); }
+.warn { color: var(--warning); font-size: 0.8rem; margin: 0.5rem 0 0; }
+.ok { color: var(--success); }
+.sumRow td { font-weight: 600; border-top: 1px solid var(--border); }
+.cards { grid-template-columns: repeat(4, 1fr); }

@@ -38,6 +38,10 @@ export interface MonthInput {
 }
 
 export interface ModelInput {
+  catalogueSize: number;
+  minAppPrice: number;
+  /** Monthly order counts shown in the break-even table. */
+  breakEvenOrders: number[];
   assumptions: Assumptions;
   overheads: OverheadLine[];
   bands: PriceBand[];
@@ -157,4 +161,55 @@ export function breakEvenAt(input: ModelInput, results: MonthResult[], orders: n
   const fixed = a.monthlyInterest + a.monthlyDepreciation + totalOverhead(input.overheads);
   const pbt = orders * perOrder - fixed;
   return { orders, perOrder, fixed, pbt, netProfit: pbt - Math.max(0, pbt) * a.taxRate };
+}
+
+/** Total of a month's mix; it should be 1 (100%). */
+export const mixTotal = (m: MonthInput): number => m.mix.reduce((s, w) => s + w, 0);
+export const mixOk = (m: MonthInput): boolean => Math.abs(mixTotal(m) - 1) < 0.0005;
+
+// ── Row edits that keep every month's mix the same length as the bands ──
+
+export function addBand(input: ModelInput, band: PriceBand): ModelInput {
+  return { ...input, bands: [...input.bands, band], months: input.months.map((m) => ({ ...m, mix: [...m.mix, 0] })) };
+}
+
+export function removeBand(input: ModelInput, index: number): ModelInput {
+  if (input.bands.length <= 1) return input;
+  return {
+    ...input,
+    bands: input.bands.filter((_, i) => i !== index),
+    months: input.months.map((m) => ({ ...m, mix: m.mix.filter((_, i) => i !== index) })),
+  };
+}
+
+export function addMonth(input: ModelInput): ModelInput {
+  const last = input.months[input.months.length - 1];
+  const next: MonthInput = last
+    ? { ...last, month: 'New month', mix: [...last.mix] }
+    : { month: 'New month', mix: input.bands.map((_, i) => (i === 0 ? 1 : 0)), repeatShare: 0, orders: 0 };
+  return { ...input, months: [...input.months, next] };
+}
+
+export function removeMonth(input: ModelInput, index: number): ModelInput {
+  if (input.months.length <= 1) return input;
+  return { ...input, months: input.months.filter((_, i) => i !== index) };
+}
+
+/** Fills in anything missing from older saved data, and makes every mix match the band count. */
+export function normalizeInput(raw: Partial<ModelInput> | null | undefined, defaults: ModelInput): ModelInput {
+  const r = raw ?? {};
+  const bands = r.bands?.length ? r.bands : defaults.bands;
+  const months = (r.months?.length ? r.months : defaults.months).map((m) => ({
+    ...m,
+    mix: bands.map((_, i) => m.mix?.[i] ?? 0),
+  }));
+  return {
+    catalogueSize: r.catalogueSize ?? defaults.catalogueSize,
+    minAppPrice: r.minAppPrice ?? defaults.minAppPrice,
+    breakEvenOrders: r.breakEvenOrders?.length ? r.breakEvenOrders : defaults.breakEvenOrders,
+    assumptions: { ...defaults.assumptions, ...r.assumptions },
+    overheads: r.overheads ?? defaults.overheads,
+    bands,
+    months,
+  };
 }
