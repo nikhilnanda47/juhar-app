@@ -5,6 +5,7 @@
 
 .main {
   flex: 1;
+  min-width: 0; /* lets wide tables scroll inside their card instead of stretching the page */
   margin-left: var(--sidebar-width);
   display: flex;
   flex-direction: column;
