@@ -45,7 +45,7 @@ export default function AccountPage() {
   const [resentNote, setResentNote] = useState(false);
   const [orderCount, setOrderCount] = useState(0);
   const [addressCount, setAddressCount] = useState(0);
-  const { total: wishlistCount } = useWishlist();
+  const { total: wishlistCount, refreshWishlist } = useWishlist();
 
   // tick once a second while the code screen counts down to "Resend code"
   const resendLeft = secondsLeft(resendAt, now);
