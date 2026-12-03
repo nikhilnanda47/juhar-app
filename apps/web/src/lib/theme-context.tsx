@@ -1,8 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-
-type ThemeMode = 'light' | 'dark';
+import { resolveInitialTheme, type ThemeMode } from './theme-utils';
 
 interface ThemeContextValue {
   isDark: boolean;
@@ -22,12 +21,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    if (saved === 'dark' || saved === 'light') {
-      setMode(saved);
-    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      setMode('dark');
-    }
+    const saved = localStorage.getItem(STORAGE_KEY);
+    setMode(resolveInitialTheme(saved, window.matchMedia('(prefers-color-scheme: dark)').matches));
     setMounted(true);
   }, []);
 
