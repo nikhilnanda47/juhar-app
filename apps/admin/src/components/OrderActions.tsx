@@ -7,14 +7,14 @@ import styles from '../app/orders/orders.module.css';
 // The next step for each status, and the label on its button
 export const NEXT_STATUS: Record<string, string> = {
   placed: 'confirmed',
-  confirmed: 'packed',
-  packed: 'shipped',
+  confirmed: 'dispatched',
+  dispatched: 'shipped',
   shipped: 'delivered',
 };
 export const NEXT_LABEL: Record<string, string> = {
   placed: 'Confirm',
-  confirmed: 'Pack',
-  packed: 'Ship',
+  confirmed: 'Dispatch',
+  dispatched: 'Ship',
   shipped: 'Deliver',
 };
 export const CANCELLABLE = ['placed', 'confirmed'];

@@ -168,7 +168,7 @@ async function seedProducts(count: number) {
 
 // ── Demo customer and orders ───────────────────────────────────────────────
 const ORDER_STATUSES = [
-  'placed', 'placed', 'confirmed', 'packed', 'shipped', 'delivered', 'delivered', 'delivered', 'cancelled', 'delivered',
+  'placed', 'placed', 'confirmed', 'dispatched', 'shipped', 'delivered', 'delivered', 'delivered', 'cancelled', 'delivered',
 ];
 
 async function seedOrders(count: number) {
@@ -230,7 +230,7 @@ async function seedOrders(count: number) {
         },
         idempotencyKey: `demo-order-${n}`,
         confirmedAt: status !== 'placed' && status !== 'cancelled' ? stamp(2) : null,
-        packedAt: ['packed', 'shipped', 'delivered'].includes(status) ? stamp(6) : null,
+        dispatchedAt: ['dispatched', 'shipped', 'delivered'].includes(status) ? stamp(6) : null,
         shippedAt: ['shipped', 'delivered'].includes(status) ? stamp(12) : null,
         deliveredAt: status === 'delivered' ? stamp(60) : null,
         cancelledAt: status === 'cancelled' ? stamp(3) : null,

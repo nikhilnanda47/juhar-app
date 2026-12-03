@@ -3,8 +3,8 @@ import { OrderStatus } from '../enums';
 // ── Order State Machine ──
 export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.PLACED]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
-  [OrderStatus.CONFIRMED]: [OrderStatus.PACKED, OrderStatus.CANCELLED],
-  [OrderStatus.PACKED]: [OrderStatus.SHIPPED],
+  [OrderStatus.CONFIRMED]: [OrderStatus.DISPATCHED, OrderStatus.CANCELLED],
+  [OrderStatus.DISPATCHED]: [OrderStatus.SHIPPED],
   [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED],
   [OrderStatus.DELIVERED]: [OrderStatus.RETURN_REQUESTED],
   [OrderStatus.CANCELLED]: [],

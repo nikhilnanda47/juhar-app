@@ -1,19 +1,21 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Linking, RefreshControl,
+  ActivityIndicator, Linking, RefreshControl, Alert,
 } from 'react-native';
 import {
   Check,
   Truck,
   MapPin,
+  Package,
   Phone,
   MessageCircle,
   ArrowRight,
   Copy,
+  X,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
-import { getOrder, formatPaise, type Order } from '../services/api';
+import { getOrder, cancelOrder, formatPaise, messageOf, type Order } from '../services/api';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
@@ -21,9 +23,13 @@ import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import { useLatest } from '../utils/hooks';
 import type { ScreenNavigation } from '../navigation/types';
 
-const TIMELINE_STEPS = ['placed', 'confirmed', 'packed', 'shipped', 'delivered'];
+const TIMELINE_STEPS = ['placed', 'confirmed', 'dispatched', 'shipped', 'delivered'];
 const STEP_LABELS: Record<string, string> = {
-  placed: 'Order Placed', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered',
+  placed: 'Order Placed', confirmed: 'Confirmed', dispatched: 'Dispatched', shipped: 'Shipped', delivered: 'Delivered',
+};
+const POST_DELIVERY_LABELS: Record<string, string> = {
+  return_requested: 'Return Requested', return_approved: 'Return Approved', return_rejected: 'Return Rejected',
+  returned: 'Returned', refund_pending: 'Refund in Progress', refunded: 'Refunded',
 };
 
 interface Props { navigation: ScreenNavigation; route: { params: { orderId: string } }; }
@@ -37,6 +43,7 @@ export default function OrderDetailScreen({ route }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the order could not be loaded
+  const [cancelling, setCancelling] = useState(false);
 
   const load = async () => {
     try { setOrder(await getOrder(orderId)); setFailure(null); } catch (err) { setFailure(describeLoadFailure(err, 'Could not load this order.')); }
@@ -55,13 +62,34 @@ export default function OrderDetailScreen({ route }: Props) {
   const stepTimes: Record<string, string | null | undefined> = {
     placed: order.createdAt,
     confirmed: order.confirmedAt,
-    packed: order.packedAt,
+    dispatched: order.dispatchedAt,
     shipped: order.shippedAt,
     delivered: order.deliveredAt,
   };
   const currentIdx = TIMELINE_STEPS.indexOf(order.status);
   const isCancelled = order.status === 'cancelled';
+  const postDeliveryLabel = POST_DELIVERY_LABELS[order.status];
+  const canCancel = order.status === 'placed' || order.status === 'confirmed';
   const addr = order.addressSnapshot;
+
+  const handleCancel = () => {
+    Alert.alert(
+      'Cancel this order?',
+      'This cannot be undone. The artisan will be notified.',
+      [
+        { text: 'Keep my order', style: 'cancel' },
+        {
+          text: 'Cancel order', style: 'destructive',
+          onPress: async () => {
+            setCancelling(true);
+            try { setOrder(await cancelOrder(orderId, 'Cancelled by customer')); }
+            catch (err) { Alert.alert('Could not cancel', messageOf(err, 'Please try again.')); }
+            setCancelling(false);
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <ScrollView
@@ -78,12 +106,18 @@ export default function OrderDetailScreen({ route }: Props) {
       {/* Sub-bar */}
       <View style={styles.subBar}>
         <View style={styles.subBarLeft}>
-          <View style={styles.codBadge}><Text style={styles.codText}>COD Order</Text></View>
+          <View style={styles.codBadge}><Text style={styles.codText}>{order.paymentMode === 'cod' ? 'COD Order' : 'UPI Order'}</Text></View>
           <Text style={styles.subBarDot}>·</Text>
           <Text style={styles.subBarDate}>
             {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
           </Text>
         </View>
+        {canCancel && (
+          <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel} disabled={cancelling}>
+            <X size={13} color={colors.error} strokeWidth={2.5} />
+            <Text style={styles.cancelBtnText}>{cancelling ? 'Cancelling…' : 'Cancel'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* 1. Order Status */}
@@ -133,6 +167,14 @@ export default function OrderDetailScreen({ route }: Props) {
           </View>
         )}
       </View>
+
+      {/* Post-delivery return/refund status */}
+      {postDeliveryLabel && (
+        <View style={[styles.card, styles.postDeliveryCard]}>
+          <Package size={16} color={colors.accent} strokeWidth={1.5} />
+          <Text style={styles.postDeliveryText}>{postDeliveryLabel}</Text>
+        </View>
+      )}
 
       {/* 2. Tracking */}
       {(order.shipments?.length ?? 0) > 0 && (
@@ -249,13 +291,33 @@ export default function OrderDetailScreen({ route }: Props) {
           </Text>
         </View>
         <View style={styles.payDivider} />
-        <View style={styles.payTotalRow}>
-          <View>
-            <Text style={styles.payTotalLabel}>Total to Pay</Text>
-            <Text style={styles.payTotalSub}>Pay cash or UPI on handover</Text>
+        {order.paymentStatus === 'refund_pending' ? (
+          <View style={[styles.payTotalRow, styles.refundRow]}>
+            <View>
+              <Text style={[styles.payTotalLabel, { color: colors.warning }]}>Refund in Progress</Text>
+              <Text style={[styles.payTotalSub, { color: colors.warning }]}>5–7 business days</Text>
+            </View>
+            <Text style={[styles.payTotalValue, { color: colors.warning }]}>{formatPaise(order.totalPaise)}</Text>
           </View>
-          <Text style={styles.payTotalValue}>{formatPaise(order.totalPaise)}</Text>
-        </View>
+        ) : order.paymentStatus === 'refunded' ? (
+          <View style={[styles.payTotalRow, styles.refundedRow]}>
+            <View>
+              <Text style={[styles.payTotalLabel, { color: colors.success }]}>Refunded</Text>
+              <Text style={[styles.payTotalSub, { color: colors.success }]}>Refund completed</Text>
+            </View>
+            <Text style={[styles.payTotalValue, { color: colors.success }]}>{formatPaise(order.totalPaise)}</Text>
+          </View>
+        ) : (
+          <View style={styles.payTotalRow}>
+            <View>
+              <Text style={styles.payTotalLabel}>Total to Pay</Text>
+              <Text style={styles.payTotalSub}>
+                {order.paymentMode === 'cod' ? 'Pay cash on handover' : 'UPI payment'}
+              </Text>
+            </View>
+            <Text style={styles.payTotalValue}>{formatPaise(order.totalPaise)}</Text>
+          </View>
+        )}
       </View>
 
       {/* 6. WhatsApp Support */}
@@ -295,6 +357,12 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   codText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accentDark, letterSpacing: 0.5 },
   subBarDot: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textTertiary },
   subBarDate: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textTertiary },
+  cancelBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderWidth: 1, borderColor: colors.error, borderRadius: borderRadius.sm,
+    paddingHorizontal: 10, paddingVertical: 5,
+  },
+  cancelBtnText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.error },
 
   sectionTitle: {
     fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary,
@@ -325,6 +393,12 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   cancelledBanner: { backgroundColor: colors.statusCancelledBg, borderRadius: 8, padding: 12 },
   cancelledText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.statusCancelledText },
   cancelReason: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.statusCancelledText, marginTop: 4 },
+
+  postDeliveryCard: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md },
+  postDeliveryText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
+
+  refundRow: { backgroundColor: colors.warningBg, borderRadius: 8, padding: 10 },
+  refundedRow: { backgroundColor: colors.successBg, borderRadius: 8, padding: 10 },
 
   trackingHeader: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   trackingIconWrap: {

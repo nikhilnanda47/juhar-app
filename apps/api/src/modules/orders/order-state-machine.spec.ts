@@ -5,8 +5,8 @@ const S = OrderStatus;
 // The business rules written out on purpose: changing a rule in packages/shared must change this table too.
 const ALLOWED: Record<OrderStatus, OrderStatus[]> = {
   [S.PLACED]: [S.CONFIRMED, S.CANCELLED],
-  [S.CONFIRMED]: [S.PACKED, S.CANCELLED],
-  [S.PACKED]: [S.SHIPPED],
+  [S.CONFIRMED]: [S.DISPATCHED, S.CANCELLED],
+  [S.DISPATCHED]: [S.SHIPPED],
   [S.SHIPPED]: [S.DELIVERED],
   [S.DELIVERED]: [S.RETURN_REQUESTED],
   [S.CANCELLED]: [],
@@ -33,7 +33,7 @@ describe('order state machine', () => {
 
   describe('named rules', () => {
     it('lets an order move forward one step at a time to delivery', () => {
-      const path = [S.PLACED, S.CONFIRMED, S.PACKED, S.SHIPPED, S.DELIVERED];
+      const path = [S.PLACED, S.CONFIRMED, S.DISPATCHED, S.SHIPPED, S.DELIVERED];
       for (let i = 0; i < path.length - 1; i++) {
         expect(canTransitionOrder(path[i], path[i + 1])).toBe(true);
       }
@@ -49,13 +49,13 @@ describe('order state machine', () => {
       expect(canTransitionOrder(S.DELIVERED, S.SHIPPED)).toBe(false);
     });
 
-    it('can be cancelled only while placed or confirmed', () => {
+    it('can be cancelled before dispatch: placed or confirmed only', () => {
       const cancellableFrom = ALL_STATUSES.filter((s) => canTransitionOrder(s, S.CANCELLED));
       expect(cancellableFrom).toEqual([S.PLACED, S.CONFIRMED]);
     });
 
-    it('cannot be cancelled once packed, shipped or delivered', () => {
-      for (const s of [S.PACKED, S.SHIPPED, S.DELIVERED]) {
+    it('cannot be cancelled once dispatched, shipped, or delivered', () => {
+      for (const s of [S.DISPATCHED, S.SHIPPED, S.DELIVERED]) {
         expect(canTransitionOrder(s, S.CANCELLED)).toBe(false);
       }
     });

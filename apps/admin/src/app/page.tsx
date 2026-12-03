@@ -29,7 +29,7 @@ const STAT_CARDS = [
 const STATUS_CLASS_MAP: Record<string, string> = {
   placed: 'statusPlaced',
   confirmed: 'statusConfirmed',
-  packed: 'statusPacked',
+  dispatched: 'statusPacked',
   shipped: 'statusShipped',
   delivered: 'statusDelivered',
   cancelled: 'statusCancelled',

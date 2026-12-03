@@ -18,7 +18,7 @@ import type { ScreenNavigation } from '../navigation/types';
 const getStatusStyles = (colors: ColorPalette): Record<string, { bg: string; text: string }> => ({
   placed: { bg: colors.surfaceMuted, text: colors.primary },
   confirmed: { bg: colors.statusConfirmedBg, text: colors.statusConfirmedText },
-  packed: { bg: colors.statusPackedBg, text: colors.statusPackedText },
+  dispatched: { bg: colors.statusPackedBg, text: colors.statusPackedText },
   shipped: { bg: colors.statusShippedBg, text: colors.statusShippedText },
   delivered: { bg: colors.accentBg, text: colors.accentDark },
   cancelled: { bg: colors.statusCancelledBg, text: colors.statusCancelledText },

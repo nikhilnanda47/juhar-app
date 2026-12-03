@@ -264,7 +264,7 @@ model Order {
   notes              String?   @db.Text
   idempotencyKey     String    @unique @map("idempotency_key") @db.VarChar(100)
   confirmedAt        DateTime? @map("confirmed_at") @db.Timestamptz()
-  packedAt           DateTime? @map("packed_at") @db.Timestamptz()
+  dispatchedAt       DateTime? @map("dispatched_at") @db.Timestamptz()
   shippedAt          DateTime? @map("shipped_at") @db.Timestamptz()
   deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz()
   cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz()

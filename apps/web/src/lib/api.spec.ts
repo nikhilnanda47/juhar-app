@@ -191,4 +191,14 @@ describe('web API client', () => {
     expect(store['juhar_token']).toBe('A1');
     expect(store['juhar_refresh_token']).toBe('R1');
   });
+
+  it('cancels an order: POSTs to /orders/:id/cancel with the reason', async () => {
+    serve(() => ok({ id: 'order-1', status: 'cancelled' }));
+    const api = signedIn();
+
+    await api.cancelOrder('order-1', 'Changed my mind');
+
+    expect(calls[0].path).toBe('/api/v1/orders/order-1/cancel');
+    expect(calls[0].body).toEqual({ reason: 'Changed my mind' });
+  });
 });

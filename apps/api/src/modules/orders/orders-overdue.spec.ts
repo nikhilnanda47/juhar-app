@@ -62,7 +62,7 @@ describe('OrdersService.findAllAdmin: overdue COD orders', () => {
     expect(byId(items, 'mid')).toMatchObject({ waitingMinutes: 600, overdue: false });
   });
 
-  it.each(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'])(
+  it.each(['confirmed', 'dispatched', 'shipped', 'delivered', 'cancelled'])(
     'never flags an old %s order (an admin already acted on it)',
     async (status) => {
       const { service } = setup([order('x', status, 'cod', 5 * 24 * 60)]);
