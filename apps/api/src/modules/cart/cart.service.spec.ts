@@ -6,7 +6,6 @@ import { testMedia } from '../media/test-media';
 
 const USER = 'user-1';
 const VARIANT_1 = 'variant-1';
-const VARIANT_2 = 'variant-2';
 const ITEM_1 = 'item-1';
 
 function line(id: string, quantity: number, over: Record<string, unknown> = {}) {
