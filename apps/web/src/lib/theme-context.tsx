@@ -25,6 +25,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
     if (saved === 'dark' || saved === 'light') {
       setMode(saved);
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setMode('dark');
     }
     setMounted(true);
   }, []);
