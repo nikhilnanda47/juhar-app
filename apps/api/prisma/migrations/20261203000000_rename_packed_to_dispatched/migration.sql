@@ -4,6 +4,12 @@
 -- cancel.  'packed' was ambiguous (box packed but still on shelf vs. already handed to the courier);
 -- 'dispatched' makes the point-of-no-return clear.
 
+-- ── 0. Drop the old CHECK constraint first ────────────────────────────────────
+-- The old rule does not allow 'dispatched', so the data update below would be rejected
+-- (error 23514) on any database that already has 'packed' orders. The new rule is added in step 3.
+ALTER TABLE "orders"
+  DROP CONSTRAINT "chk_orders_status_allowed";
+
 -- ── 1. Data migration ─────────────────────────────────────────────────────────
 UPDATE "orders" SET "status" = 'dispatched' WHERE "status" = 'packed';
 
@@ -35,9 +41,6 @@ BEGIN
 END $$;
 
 -- ── 3. CHECK constraint on orders.status ──────────────────────────────────────
-ALTER TABLE "orders"
-  DROP CONSTRAINT "chk_orders_status_allowed";
-
 ALTER TABLE "orders"
   ADD CONSTRAINT "chk_orders_status_allowed" CHECK ("status" IN (
     'placed','confirmed','dispatched','shipped','delivered',

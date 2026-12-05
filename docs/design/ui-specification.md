@@ -128,7 +128,7 @@ Status pills use paired background/text tokens in both themes:
 | Status token | Light (bg / text) | Dark (bg / text) |
 |--------------|-------------------|------------------|
 | Confirmed | `#FFF8E1` / `#F57F17` | `#2D2A1A` / `#FFD54F` |
-| Packed, Shipped | `#FFF3E0` / `#E65100` | `#2D2316` / `#FFB74D` |
+| Dispatched, Shipped | `#FFF3E0` / `#E65100` | `#2D2316` / `#FFB74D` |
 | Delivered | `#E8F5E9` / `#2E7D32` | `#1A2D1E` / `#66BB6A` |
 | Cancelled | `#FCE4EC` / `#C62828` | `#2D1A1E` / `#EF5350` |
 
@@ -370,7 +370,7 @@ LABEL                    ← 12px, text secondary, above input
 |--------|------------|------------|
 | Placed | `#E3F2FD` | `#1565C0` (blue) |
 | Confirmed | `#FFF8E1` | `#F57F17` (amber) |
-| Packed | `#FFF3E0` | `#E65100` (orange) |
+| Dispatched | `#FFF3E0` | `#E65100` (orange) |
 | Shipped | `#FFF3E0` | `#E65100` (orange) |
 | Delivered | `#E8F5E9` | `#2E7D32` (green) |
 | Cancelled | `#FCE4EC` | `#C62828` (red) |
@@ -384,8 +384,8 @@ LABEL                    ← 12px, text secondary, above input
 > |--------|----------------|-------------------|
 > | Placed | `#E8E8E5` bg, `#8B3A4A` text (neutral + brand, not blue) | Same colours |
 > | Confirmed | `#FFF8E1` / `#F57F17` | Same |
-> | Packed | `#FFF3E0` / `#E65100` | Same |
-> | Shipped | Packed colours | `#FFF3E0` / `#E65100` (same values) |
+> | Dispatched | `#FFF3E0` / `#E65100` | Same |
+> | Shipped | Dispatched colours | `#FFF3E0` / `#E65100` (same values) |
 > | Delivered | Warm tint (`#FFDAAB` at 40%) bg, `#795E38` text (not green) | `accentBg` tint, `#795E38` text |
 > | Cancelled | `#FCE4EC` / `#C62828` | Same |
 > | Return requested, Return approved, Returned, Refund pending | Neutral placed style, labelled "Return requested", "Return approved", "Returned", "Refund pending" | No dedicated style: falls back to the Placed style with the status text (e.g. "RETURN REQUESTED") |
@@ -1294,7 +1294,7 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 │  │  │                      ││     Connecting line: #3D8B63
 │  │  ● Confirmed  15 Nov    ││
 │  │  │                      ││
-│  │  ○ Packed               ││  ← Future: #EEEEEE unfilled
+│  │  ○ Dispatched           ││  ← Future: #EEEEEE unfilled
 │  │  │                      ││
 │  │  ○ Shipped              ││
 │  │  │                      ││

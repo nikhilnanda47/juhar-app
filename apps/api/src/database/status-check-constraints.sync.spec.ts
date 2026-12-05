@@ -64,4 +64,16 @@ describe('status CHECK constraints match the app\'s enums', () => {
     const sql = readFileSync(ORIG, 'utf8');
     expect(sql).not.toMatch(/\b(UPDATE|DELETE|INSERT|TRUNCATE|DROP)\b/i);
   });
+
+  it('the rename migration drops the old orders.status rule BEFORE it updates the data', () => {
+    // The old rule does not allow 'dispatched'. If the UPDATE ran first, a database that already has
+    // 'packed' orders would reject it (23514) and the migration would fail on a live deploy.
+    // CI starts from an empty database, so only this order check (and a real run on data) can catch it.
+    const sql = readFileSync(RENAME, 'utf8');
+    const drop = sql.search(/DROP CONSTRAINT "chk_orders_status_allowed"/);
+    const update = sql.search(/UPDATE "orders" SET "status" = 'dispatched'/);
+    expect(drop).toBeGreaterThanOrEqual(0);
+    expect(update).toBeGreaterThanOrEqual(0);
+    expect(drop).toBeLessThan(update);
+  });
 });
