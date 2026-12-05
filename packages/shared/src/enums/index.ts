@@ -2,7 +2,7 @@
 export enum OrderStatus {
   PLACED = 'placed',
   CONFIRMED = 'confirmed',
-  PACKED = 'packed',
+  DISPATCHED = 'dispatched',
   SHIPPED = 'shipped',
   DELIVERED = 'delivered',
   CANCELLED = 'cancelled',

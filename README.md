@@ -10,7 +10,7 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 - **Cart & Checkout**: Server-calculated pricing, address capture, delivery check (all of India for the pilot; checkout and address forms hold to the same rule as the product page)
 - **Payments**: Cash on Delivery (COD); UPI planned for Phase 4
 - **Inventory**: Atomic stock reservations with row-level locking, expiry cron
-- **Orders**: Full lifecycle — placed → confirmed → packed → shipped → delivered + cancellation
+- **Orders**: Full lifecycle — placed → confirmed → dispatched → shipped → delivered + cancellation
 - **Admin**: Catalog CRUD, inventory view, order management with state machine, dashboard
 - **Audience**: Sambalpur & Western Odisha, ~20–30 designs, 5–6 pieces each
 

@@ -293,7 +293,7 @@ The colours (variants) a customer saved with the heart. Nothing but the link is 
 | notes | TEXT | NULL | Customer delivery instructions |
 | idempotency_key | VARCHAR(100) | UNIQUE, NOT NULL | Prevents duplicate orders |
 | confirmed_at | TIMESTAMPTZ | NULL | |
-| packed_at | TIMESTAMPTZ | NULL | |
+| dispatched_at | TIMESTAMPTZ | NULL | |
 | shipped_at | TIMESTAMPTZ | NULL | |
 | delivered_at | TIMESTAMPTZ | NULL | |
 | cancelled_at | TIMESTAMPTZ | NULL | |
@@ -304,7 +304,7 @@ The colours (variants) a customer saved with the heart. Nothing but the link is 
 **Indexes:** `public_number` (unique), `user_id`, `status`, `payment_status`, `created_at`, `idempotency_key` (unique)  
 **Constraints:** All paise fields `>= 0`, `total_paise = subtotal_paise - discount_paise + shipping_paise + tax_paise`
 
-**Order statuses:** `placed`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `return_requested`, `return_approved`, `return_rejected`, `returned`, `refund_pending`, `refunded`
+**Order statuses:** `placed`, `confirmed`, `dispatched`, `shipped`, `delivered`, `cancelled`, `return_requested`, `return_approved`, `return_rejected`, `returned`, `refund_pending`, `refunded`
 
 > **Implementation status (2026-11-22):**
 > - `public_number` is `JUH-YYYYMMDD-NNNN`, where `NNNN` comes from the PostgreSQL sequence `order_number_seq` (`nextval`). It counts across all days (it does not restart daily), is safe for orders placed at the same moment, and can skip a number when an order fails after taking one. Orders placed before the rename may carry the old `SAJ-` prefix and are left unchanged.

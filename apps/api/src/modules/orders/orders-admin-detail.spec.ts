@@ -11,7 +11,7 @@ function order(over: any = {}) {
     subtotalPaise: 650000, shippingPaise: 0, taxPaise: 0, discountPaise: 0, totalPaise: 650000,
     notes: null, cancellationReason: null,
     addressSnapshot: { recipientName: 'Priya Mohanty', recipientPhone: '+919123456789', line1: '12 Station Road', city: 'Sambalpur', district: 'Sambalpur', state: 'Odisha', pinCode: '768001' },
-    createdAt: T('2026-11-24T05:00:00Z'), confirmedAt: T('2026-11-24T06:00:00Z'), packedAt: T('2026-11-24T08:00:00Z'),
+    createdAt: T('2026-11-24T05:00:00Z'), confirmedAt: T('2026-11-24T06:00:00Z'), dispatchedAt: T('2026-11-24T08:00:00Z'),
     shippedAt: T('2026-11-25T04:00:00Z'), deliveredAt: null, cancelledAt: null,
     user: { id: 'u1', phone: '+919876500000', name: 'Priya' },
     items: [
@@ -73,12 +73,12 @@ describe('OrdersService.findOneAdmin', () => {
     it('lists placed, then each step in time order, naming the admin who did it', async () => {
       const { service } = setup(
         order(),
-        [audit('confirmed', 'u-owner', '2026-11-24T06:00:00Z'), audit('packed', 'u-packer', '2026-11-24T08:00:00Z'), audit('shipped', 'u-packer', '2026-11-25T04:00:00Z')],
+        [audit('confirmed', 'u-owner', '2026-11-24T06:00:00Z'), audit('dispatched', 'u-packer', '2026-11-24T08:00:00Z'), audit('shipped', 'u-packer', '2026-11-25T04:00:00Z')],
         [['u-owner', '+911', 'login name 1'], ['u-packer', '+912', null]],
         [['+911', 'Owner One', 'owner'], ['+912', 'Packer Two', 'fulfillment_operator']],
       );
       const h = (await service.findOneAdmin('o1', NOW)).history;
-      expect(h.map((e) => e.status)).toEqual(['placed', 'confirmed', 'packed', 'shipped']);
+      expect(h.map((e) => e.status)).toEqual(['placed', 'confirmed', 'dispatched', 'shipped']);
       expect(h[0].by).toBeNull(); // the customer placed it
       expect(h[1].by).toEqual({ name: 'Owner One', role: 'owner' });
       expect(h[3].by).toEqual({ name: 'Packer Two', role: 'fulfillment_operator' });
@@ -87,13 +87,13 @@ describe('OrdersService.findOneAdmin', () => {
     it('still shows the steps of an old order that has no audit rows (no names)', async () => {
       const { service } = setup(order());
       const h = (await service.findOneAdmin('o1', NOW)).history;
-      expect(h.map((e) => e.status)).toEqual(['placed', 'confirmed', 'packed', 'shipped']);
+      expect(h.map((e) => e.status)).toEqual(['placed', 'confirmed', 'dispatched', 'shipped']);
       expect(h.every((e) => e.by === null)).toBe(true);
     });
 
     it('shows the reason on a cancelled order, and no admin when the customer cancelled', async () => {
       const { service } = setup(order({
-        status: 'cancelled', confirmedAt: null, packedAt: null, shippedAt: null,
+        status: 'cancelled', confirmedAt: null, dispatchedAt: null, shippedAt: null,
         cancelledAt: T('2026-11-24T07:00:00Z'), cancellationReason: 'Customer unreachable',
       }));
       const h = (await service.findOneAdmin('o1', NOW)).history;
@@ -103,7 +103,7 @@ describe('OrdersService.findOneAdmin', () => {
 
     it('names a person who is no longer an admin from their login (name, else phone)', async () => {
       const { service } = setup(
-        order({ shippedAt: null, packedAt: null }),
+        order({ shippedAt: null, dispatchedAt: null }),
         [audit('confirmed', 'u-gone', '2026-11-24T06:00:00Z')],
         [['u-gone', '+913', null]], // logged in before, has no admin record now
         [],
@@ -120,7 +120,7 @@ describe('OrdersService.findOneAdmin', () => {
   });
 
   it('says how long a placed order has been waiting, and whether it is overdue', async () => {
-    const { service } = setup(order({ status: 'placed', confirmedAt: null, packedAt: null, shippedAt: null, createdAt: T('2026-11-24T05:00:00Z') }));
+    const { service } = setup(order({ status: 'placed', confirmedAt: null, dispatchedAt: null, shippedAt: null, createdAt: T('2026-11-24T05:00:00Z') }));
     const d = await service.findOneAdmin('o1', NOW);
     expect(d.waitingMinutes).toBe(29 * 60);
     expect(d.overdue).toBe(true); // COD, placed more than 24 hours ago

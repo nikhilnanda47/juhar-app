@@ -9,7 +9,7 @@ import { appendUnique, loadAtLeast } from '../../services/paging';
 import styles from './orders.module.css';
 import { useLatest } from '../../lib/hooks';
 
-const STATUS_OPTIONS = ['all', 'placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
+const STATUS_OPTIONS = ['all', 'placed', 'confirmed', 'dispatched', 'shipped', 'delivered', 'cancelled'];
 
 // How long an order has waited, in words ("25 min", "5 h", "2 days")
 function formatWaiting(minutes: number): string {

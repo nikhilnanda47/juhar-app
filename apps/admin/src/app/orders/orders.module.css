@@ -222,7 +222,7 @@
   color: var(--warning);
 }
 
-.status_packed {
+.status_dispatched {
   background: var(--badge-packed-bg);
   color: var(--badge-packed-text);
 }
