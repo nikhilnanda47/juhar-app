@@ -186,7 +186,7 @@ Users can browse and add to cart without logging in:
 | **Inventory** | on_hand/reserved/available per SKU, atomic reservation with row lock, expiry worker, audit log |
 | **Cart** | Server-side cart, price recalculation, variant validation |
 | **Checkout** | Quote (totals + shipping + tax), stock reservation → order creation in single transaction |
-| **Orders** | State machine (Placed→Confirmed→Packed→Shipped→Delivered + cancellation/return branches), payment status tracking |
+| **Orders** | State machine (Placed→Confirmed→Dispatched→Shipped→Delivered + cancellation/return branches), payment status tracking |
 | **Payments** | Gateway integration, webhook signature verification, amount validation, idempotent processing, manual refunds |
 | **Admin** | RBAC (owner, catalog_editor, fulfillment_operator, support), audit events |
 
@@ -288,7 +288,7 @@ Expiry Worker (every 60s)
 ### 4.3 Order State Machine
 
 ```
-PLACED ──> CONFIRMED ──> PACKED ──> SHIPPED ──> DELIVERED
+PLACED ──> CONFIRMED ──> DISPATCHED ──> SHIPPED ──> DELIVERED
   │            │                                    │
   ▼            ▼                                    ▼
 CANCELLED  CANCELLED                         RETURN_REQUESTED
@@ -323,7 +323,7 @@ product_media (id, product_id FK, variant_id?, object_key, thumbnail_key, type, 
 inventory (variant_id PK FK, on_hand INT, reserved INT, unavailable INT, version INT, updated_at)
 inventory_reservations (id, variant_id FK, order_id?, qty, status, expires_at, created_at, updated_at)
 cart_items (id, user_id FK, variant_id FK, quantity, added_at, updated_at)
-orders (id, public_number UNIQUE, user_id FK, status, payment_mode, payment_status, subtotal_paise, discount_paise, shipping_paise, tax_paise, total_paise, address_snapshot JSONB, notes, idempotency_key UNIQUE, confirmed_at, packed_at, shipped_at, delivered_at, cancelled_at, cancellation_reason, created_at, updated_at)
+orders (id, public_number UNIQUE, user_id FK, status, payment_mode, payment_status, subtotal_paise, discount_paise, shipping_paise, tax_paise, total_paise, address_snapshot JSONB, notes, idempotency_key UNIQUE, confirmed_at, dispatched_at, shipped_at, delivered_at, cancelled_at, cancellation_reason, created_at, updated_at)
 order_items (id, order_id FK, variant_id FK, product_title, variant_name, sku, qty, unit_price_paise, tax_paise, total_paise, product_image_url, created_at)
 payments (id, order_id FK, gateway, provider_order_id, provider_payment_id, method, amount_paise, currency, status, failure_reason, paid_at, created_at, updated_at)
 shipments (id, order_id FK, carrier, tracking_id, tracking_url, status, estimated_delivery, dispatched_at, delivered_at, created_at, updated_at)
@@ -573,5 +573,5 @@ juhar-app/
 | 9 | WhatsApp provider | Gupshup / Wati | Tech |
 | 10 | Stock ownership | Reserved allocation to Juhar (not shared) | Ops |
 | 11 | Unconfirmed COD orders: what should happen to a COD order nobody confirms? | **Decided 2026-11-22:** keep the stock held until an admin acts (confirm, ship or cancel); the expiry worker no longer releases COD holds. **Follow-up done 2026-11-23:** a COD order still `placed` after 24 hours is flagged as overdue in the admin panel (badge, filter and dashboard count); it is never cancelled automatically. | Ops |
-| 12 | Should admins be able to cancel an order after it is packed? The state machine allows cancellation only from `placed` and `confirmed`. | Keep as is; handle post-pack problems as returns | TBD |
+| 12 | Should admins be able to cancel an order after it is dispatched? The state machine allows cancellation only from `placed` and `confirmed`. | Keep as is; handle post-pack problems as returns | TBD |
 | 13 | Real customer support / WhatsApp number. WhatsApp integration is pending, and the web order page links to a placeholder number. | Use one business number once the integration exists; hide the link until then | TBD |

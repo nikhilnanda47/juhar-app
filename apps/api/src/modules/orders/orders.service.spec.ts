@@ -2,11 +2,11 @@ import { BadRequestException, ConflictException, Logger, NotFoundException } fro
 import { testMedia } from '../media/test-media';
 import { OrdersService } from './orders.service';
 
-function setup(currentStatus: string) {
+function setup(currentStatus: string, orderOverrides: Record<string, unknown> = {}) {
   const tx = {
     order: {
       update: jest.fn().mockImplementation(({ data }) =>
-        Promise.resolve({ id: 'order-1', publicNumber: 'JUH-20261122-0001', status: data.status, items: [], shipments: [] }),
+        Promise.resolve({ id: 'order-1', publicNumber: 'JUH-20261122-0001', status: data.status, paymentStatus: data.paymentStatus ?? 'cod_pending', items: [], shipments: [] }),
       ),
     },
     shipment: { create: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({}) },
@@ -14,7 +14,7 @@ function setup(currentStatus: string) {
     auditEvent: { create: jest.fn().mockResolvedValue({}) },
   };
   const prisma = {
-    order: { findUnique: jest.fn().mockResolvedValue({ id: 'order-1', status: currentStatus }) },
+    order: { findUnique: jest.fn().mockResolvedValue({ id: 'order-1', status: currentStatus, paymentMode: 'cod', paymentStatus: 'cod_pending', ...orderOverrides }) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const inventory = {
@@ -38,9 +38,9 @@ describe('OrdersService.updateStatus and stock', () => {
     expect(inventory.releaseReservation).not.toHaveBeenCalled();
   });
 
-  it('does not touch stock when the order is packed', async () => {
+  it('does not touch stock when the order is dispatched', async () => {
     const { service, inventory } = setup('confirmed');
-    await changeTo(service, 'packed');
+    await changeTo(service, 'dispatched');
 
     expect(inventory.commitOrderReservations).not.toHaveBeenCalled();
     expect(inventory.settleShipment).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ describe('OrdersService.updateStatus and stock', () => {
 
   describe('shipping', () => {
     it('takes the units off the shelf before recording the shipment', async () => {
-      const { service, inventory, tx } = setup('packed');
+      const { service, inventory, tx } = setup('dispatched');
       await changeTo(service, 'shipped', { trackingId: 'TRK1', courierName: 'Delhivery' });
 
       expect(inventory.settleShipment).toHaveBeenCalledWith(tx, 'order-1');
@@ -60,14 +60,14 @@ describe('OrdersService.updateStatus and stock', () => {
     });
 
     it('still settles stock when no tracking ID is given', async () => {
-      const { service, inventory, tx } = setup('packed');
+      const { service, inventory, tx } = setup('dispatched');
       await changeTo(service, 'shipped');
       expect(inventory.settleShipment).toHaveBeenCalledTimes(1);
       expect(tx.shipment.create).not.toHaveBeenCalled();
     });
 
     it('changes nothing else when the stock cannot be settled', async () => {
-      const { service, inventory, tx } = setup('packed');
+      const { service, inventory, tx } = setup('dispatched');
       inventory.settleShipment.mockRejectedValue(new ConflictException('STOCK_MISMATCH: SKU-1 has 1 on hand but the order needs 2.'));
 
       await expect(changeTo(service, 'shipped', { trackingId: 'TRK1' })).rejects.toThrow('STOCK_MISMATCH');
@@ -145,6 +145,13 @@ describe('OrdersService.updateStatus and stock', () => {
       expect(inventory.settleShipment).not.toHaveBeenCalled();
     });
 
+    it('refuses to cancel an order that is already dispatched (new point-of-no-return)', async () => {
+      const { service, inventory, prisma } = setup('dispatched');
+      await expect(changeTo(service, 'cancelled', { reason: 'Changed mind' })).rejects.toThrow('Cannot transition from "dispatched" to "cancelled"');
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(inventory.releaseReservation).not.toHaveBeenCalled();
+    });
+
     it('refuses to cancel an order that is already shipped', async () => {
       const { service, inventory, prisma } = setup('shipped');
       await expect(changeTo(service, 'cancelled', { reason: 'Too late' })).rejects.toThrow('Cannot transition from "shipped" to "cancelled"');
@@ -214,5 +221,120 @@ describe('OrdersService event logging', () => {
     (prisma.order as any).findFirst = jest.fn().mockResolvedValue({ id: 'order-1', publicNumber: 'JUH-20261122-0001', status: 'placed' });
     await service.cancelMyOrder('user-9', 'order-1', { reason: 'changed my mind' } as any);
     expect(messages()).toEqual(['order JUH-20261122-0001 placed -> cancelled by the customer user=user-9']);
+  });
+});
+
+describe('OrdersService.cancelMyOrder', () => {
+  function setupCustomer(status: string, paymentMode = 'cod', paymentStatus = 'cod_pending') {
+    const parts = setup(status);
+    (parts.prisma.order as any).findFirst = jest.fn().mockResolvedValue({
+      id: 'order-1', publicNumber: 'JUH-20261122-0001', status, paymentMode, paymentStatus,
+    });
+    return parts;
+  }
+
+  it('cancels a placed order and releases all reservations', async () => {
+    const { service, inventory } = setupCustomer('placed');
+    const result = await service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any);
+    expect(result.status).toBe('cancelled');
+    expect(inventory.releaseReservation).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels a confirmed order', async () => {
+    const { service } = setupCustomer('confirmed');
+    await expect(service.cancelMyOrder('user-1', 'order-1', { reason: 'No longer needed' } as any)).resolves.toBeDefined();
+  });
+
+  it('refuses to cancel a dispatched order', async () => {
+    const { service } = setupCustomer('dispatched');
+    await expect(service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any))
+      .rejects.toThrow('Cannot cancel order in "dispatched" status');
+  });
+
+  it('refuses to cancel a shipped order', async () => {
+    const { service } = setupCustomer('shipped');
+    await expect(service.cancelMyOrder('user-1', 'order-1', { reason: 'Too late' } as any))
+      .rejects.toThrow('Cannot cancel order in "shipped" status');
+  });
+
+  it('throws NotFoundException when the order belongs to a different user', async () => {
+    const { service, prisma } = setupCustomer('placed');
+    (prisma.order as any).findFirst = jest.fn().mockResolvedValue(null);
+    await expect(service.cancelMyOrder('user-other', 'order-1', { reason: 'x' } as any))
+      .rejects.toThrow(NotFoundException);
+  });
+
+  it('records the cancellation reason and time on the order', async () => {
+    const { service, tx } = setupCustomer('placed');
+    await service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any);
+    expect(tx.order.update.mock.calls[0][0].data).toMatchObject({
+      status: 'cancelled',
+      cancellationReason: 'Changed my mind',
+      cancelledAt: expect.any(Date),
+    });
+  });
+
+  describe('refund on cancellation', () => {
+    it('marks a paid UPI order for refund when the customer cancels', async () => {
+      const { service, tx } = setupCustomer('placed', 'upi', 'success');
+      await service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any);
+      expect(tx.order.update.mock.calls[0][0].data).toMatchObject({
+        status: 'cancelled',
+        paymentStatus: 'refund_pending',
+      });
+    });
+
+    it('does not trigger a refund for a COD order (no payment collected yet)', async () => {
+      const { service, tx } = setupCustomer('placed', 'cod', 'cod_pending');
+      await service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any);
+      expect(tx.order.update.mock.calls[0][0].data).not.toHaveProperty('paymentStatus');
+    });
+
+    it('does not trigger a refund when UPI payment has not been completed', async () => {
+      const { service, tx } = setupCustomer('placed', 'upi', 'pending');
+      await service.cancelMyOrder('user-1', 'order-1', { reason: 'Changed my mind' } as any);
+      expect(tx.order.update.mock.calls[0][0].data).not.toHaveProperty('paymentStatus');
+    });
+  });
+});
+
+describe('OrdersService refund path (return → refund_pending → refunded)', () => {
+  it('marks the payment for refund when the order reaches refund_pending', async () => {
+    const { service, tx } = setup('returned');
+    await changeTo(service, 'refund_pending');
+    expect(tx.order.update.mock.calls[0][0].data).toMatchObject({ paymentStatus: 'refund_pending' });
+  });
+
+  it('marks the payment as refunded when the order reaches refunded', async () => {
+    const { service, tx } = setup('refund_pending');
+    await changeTo(service, 'refunded');
+    expect(tx.order.update.mock.calls[0][0].data).toMatchObject({ paymentStatus: 'refunded' });
+  });
+
+  it('marks a paid UPI order for refund when an admin cancels it', async () => {
+    const { service, tx } = setup('confirmed', { paymentMode: 'upi', paymentStatus: 'success' });
+    await changeTo(service, 'cancelled', { reason: 'Customer request' });
+    expect(tx.order.update.mock.calls[0][0].data).toMatchObject({
+      status: 'cancelled',
+      paymentStatus: 'refund_pending',
+    });
+  });
+
+  it('does not set paymentStatus when an admin cancels a COD order', async () => {
+    const { service, tx } = setup('confirmed', { paymentMode: 'cod', paymentStatus: 'cod_pending' });
+    await changeTo(service, 'cancelled', { reason: 'Customer request' });
+    expect(tx.order.update.mock.calls[0][0].data).not.toHaveProperty('paymentStatus');
+  });
+
+  it('the full return path produces the correct payment status transitions', async () => {
+    // returned → refund_pending: paymentStatus set to refund_pending
+    const { service: s1, tx: tx1 } = setup('returned');
+    await changeTo(s1, 'refund_pending');
+    expect(tx1.order.update.mock.calls[0][0].data.paymentStatus).toBe('refund_pending');
+
+    // refund_pending → refunded: paymentStatus set to refunded
+    const { service: s2, tx: tx2 } = setup('refund_pending');
+    await changeTo(s2, 'refunded');
+    expect(tx2.order.update.mock.calls[0][0].data.paymentStatus).toBe('refunded');
   });
 });

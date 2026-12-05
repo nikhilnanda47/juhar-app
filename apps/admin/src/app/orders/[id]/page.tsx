@@ -17,7 +17,7 @@ const when = (iso: string) =>
 const STEP_WORDS: Record<string, string> = {
   placed: 'Order placed',
   confirmed: 'Confirmed',
-  packed: 'Packed',
+  dispatched: 'Dispatched',
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',

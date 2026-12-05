@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Check, Truck, MapPin, Phone, MessageCircle, ArrowRight, Copy, Package, ShieldCheck } from 'lucide-react';
-import { loadToken, getOrder, formatPaise, type Order } from '@/lib/api';
+import { Check, Truck, MapPin, Phone, MessageCircle, ArrowRight, Copy, Package, ShieldCheck, X } from 'lucide-react';
+import { loadToken, getOrder, cancelOrder, formatPaise, type Order, messageOf } from '@/lib/api';
 import LoadFailed from '@/components/LoadFailed';
 import ProductImage from '@/components/ProductImage';
 import { describeLoadFailure, type LoadFailure } from '@/lib/load-failure';
 
-const STEPS = ['placed', 'confirmed', 'packed', 'shipped', 'delivered'];
+const STEPS = ['placed', 'confirmed', 'dispatched', 'shipped', 'delivered'];
 const STEP_LABELS: Record<string, string> = {
-  placed: 'Order Placed', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered',
+  placed: 'Order Placed', confirmed: 'Confirmed', dispatched: 'Dispatched', shipped: 'Shipped', delivered: 'Delivered',
 };
 const POST_DELIVERY_LABELS: Record<string, string> = {
   return_requested: 'Return requested', return_approved: 'Return approved', return_rejected: 'Return rejected',
@@ -18,7 +18,7 @@ const POST_DELIVERY_LABELS: Record<string, string> = {
 };
 const STEP_DESC: Record<string, string> = {
   placed: 'Your order has been received', confirmed: 'Artisan has confirmed your order',
-  packed: 'Handpacked in kora cloth', shipped: 'On its way to you', delivered: 'Delivered to your doorstep',
+  dispatched: 'Handpacked and dispatched', shipped: 'On its way to you', delivered: 'Delivered to your doorstep',
 };
 
 export default function OrderDetailPage() {
@@ -26,6 +26,9 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the order could not be loaded
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
   const load = useCallback(async () => {
     loadToken();
@@ -41,7 +44,17 @@ export default function OrderDetailPage() {
   if (!order) return <div className="flex items-center justify-center min-h-[60vh]"><p className="text-text-secondary">Order not found</p></div>;
 
   const isCancelled = order.status === 'cancelled';
+  const canCancel = order.status === 'placed' || order.status === 'confirmed';
   const postDeliveryLabel = POST_DELIVERY_LABELS[order.status];
+
+  const handleCancel = async () => {
+    setCancelling(true); setCancelError('');
+    try {
+      setOrder(await cancelOrder(order.id, 'Cancelled by customer'));
+      setConfirmCancel(false);
+    } catch (e) { setCancelError(messageOf(e, 'Could not cancel this order. Please try again.')); }
+    setCancelling(false);
+  };
   const currentIdx = postDeliveryLabel ? STEPS.length - 1 : STEPS.indexOf(order.status);
   const addr = order.addressSnapshot;
 
@@ -63,9 +76,19 @@ export default function OrderDetailPage() {
             </span>
           </div>
         </div>
+        <div className="flex items-center gap-3 mt-4 lg:mt-0">
+        {canCancel && (
+          <button
+            onClick={() => { setConfirmCancel(true); setCancelError(''); }}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-error text-error font-sans text-label-md font-medium hover:bg-error/5 transition-colors"
+          >
+            <X size={15} strokeWidth={2} />
+            Cancel Order
+          </button>
+        )}
         {/* WhatsApp — desktop inline */}
         <a href={`https://wa.me/919876543210?text=Order%20${order.publicNumber}`} target="_blank"
-          className="hidden lg:flex items-center gap-2 mt-4 lg:mt-0 bg-surface rounded-xl border border-border px-5 py-3 hover:shadow-md transition-shadow">
+          className="hidden lg:flex items-center gap-2 bg-surface rounded-xl border border-border px-5 py-3 hover:shadow-md transition-shadow">
           <div className="w-9 h-9 rounded-full bg-[rgba(37,211,102,0.1)] flex items-center justify-center">
             <MessageCircle size={20} className="text-whatsapp" strokeWidth={1.5} />
           </div>
@@ -75,7 +98,33 @@ export default function OrderDetailPage() {
           </div>
           <ArrowRight size={16} className="text-primary ml-4" />
         </a>
+        </div>
       </div>
+
+      {/* Cancel confirmation banner */}
+      {confirmCancel && (
+        <div className="card mb-6 border border-error/30 !bg-error/5">
+          <p className="font-sans text-title-sm text-text-primary mb-1">Cancel this order?</p>
+          <p className="font-sans text-body-sm text-text-secondary mb-4">This cannot be undone. The artisan will be notified.</p>
+          {cancelError && <p className="font-sans text-body-sm text-error mb-3">{cancelError}</p>}
+          <div className="flex gap-3">
+            <button
+              onClick={handleCancel}
+              disabled={cancelling}
+              className="px-5 py-2 rounded-lg bg-error text-white font-sans text-label-md font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+            >
+              {cancelling ? 'Cancelling…' : 'Yes, cancel order'}
+            </button>
+            <button
+              onClick={() => { setConfirmCancel(false); setCancelError(''); }}
+              disabled={cancelling}
+              className="px-5 py-2 rounded-lg border border-border text-text-secondary font-sans text-label-md hover:bg-surface-container-low transition-colors"
+            >
+              Keep my order
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="lg:grid lg:grid-cols-[1fr_380px] lg:gap-8">
         {/* Left column — main content */}
@@ -271,13 +320,33 @@ export default function OrderDetailPage() {
                 </span>
               </div>
               <div className="h-px bg-border my-3" />
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-sans text-title-sm text-text-primary">Total to Pay</p>
-                  <p className="font-sans text-body-sm text-text-tertiary mt-0.5">Pay cash or UPI on handover</p>
+              {order.paymentStatus === 'refund_pending' ? (
+                <div className="flex items-start justify-between bg-warning/10 rounded-xl p-3">
+                  <div>
+                    <p className="font-sans text-title-sm text-warning">Refund in Progress</p>
+                    <p className="font-sans text-body-sm text-warning/80 mt-0.5">Will be credited in 5–7 business days</p>
+                  </div>
+                  <span className="font-sans text-price-md text-warning">{formatPaise(order.totalPaise)}</span>
                 </div>
-                <span className="font-sans text-price-lg text-primary">{formatPaise(order.totalPaise)}</span>
-              </div>
+              ) : order.paymentStatus === 'refunded' ? (
+                <div className="flex items-start justify-between bg-success/10 rounded-xl p-3">
+                  <div>
+                    <p className="font-sans text-title-sm text-success">Refunded</p>
+                    <p className="font-sans text-body-sm text-success/80 mt-0.5">Refund completed</p>
+                  </div>
+                  <span className="font-sans text-price-md text-success">{formatPaise(order.totalPaise)}</span>
+                </div>
+              ) : (
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-sans text-title-sm text-text-primary">Total to Pay</p>
+                    <p className="font-sans text-body-sm text-text-tertiary mt-0.5">
+                      {order.paymentMode === 'cod' ? 'Pay cash on handover' : 'UPI payment'}
+                    </p>
+                  </div>
+                  <span className="font-sans text-price-lg text-primary">{formatPaise(order.totalPaise)}</span>
+                </div>
+              )}
             </div>
           </div>
 

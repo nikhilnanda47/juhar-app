@@ -1,9 +1,13 @@
 module.exports = {
   rootDir: 'src',
+  maxWorkers: 1,
   testRegex: '.*\\.spec\\.ts$',
   testEnvironment: 'node',
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.json' }],
+  },
+  moduleNameMapper: {
+    '^@juhar/shared$': '<rootDir>/../../../packages/shared/dist',
   },
   // The real-database tests (DB_TESTS=1) share one database and some of them count rows over the
   // whole table (orders placed, products published, low stock), so two test files running at the

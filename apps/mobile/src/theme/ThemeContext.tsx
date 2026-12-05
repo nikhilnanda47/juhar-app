@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { lightColors, darkColors, type ColorPalette } from './colors';
+import { resolveInitialTheme, type ThemeMode } from './theme-utils';
 
 const STORAGE_KEY = 'juhar_theme';
-
-type ThemeMode = 'light' | 'dark';
 
 interface ThemeContextValue {
   colors: ColorPalette;
@@ -19,11 +19,11 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>('light');
+  const [mode, setMode] = useState<ThemeMode>(() => resolveInitialTheme(null, Appearance.getColorScheme()));
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((saved) => {
-      if (saved === 'dark') setMode('dark');
+      setMode(resolveInitialTheme(saved, Appearance.getColorScheme()));
     }).catch(() => {});
   }, []);
 

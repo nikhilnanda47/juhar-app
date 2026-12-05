@@ -9,7 +9,7 @@ import { indiaDayBounds } from '../../common/time/india-day';
 import { resolveActors, type ActorName } from '../../common/audit/actor-names';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrderQueryDto, AdminOrderQueryDto, UpdateOrderStatusDto, CancelOrderDto } from './dto';
-import { canTransitionOrder, INVENTORY, OrderStatus, PAGINATION } from '@juhar/shared';
+import { canTransitionOrder, INVENTORY, OrderStatus, PaymentMode, PaymentStatus, PAGINATION } from '@juhar/shared';
 
 /** The delivery address as the checkout froze it on the order. */
 export interface AddressSnapshot {
@@ -54,7 +54,7 @@ interface DetailShipment {
   deliveredAt: Date | null;
 }
 type OrderForDetail = Order & { items?: DetailItem[]; shipments?: DetailShipment[] };
-type OrderTimes = Pick<Order, 'createdAt' | 'confirmedAt' | 'packedAt' | 'shippedAt' | 'deliveredAt' | 'cancelledAt' | 'cancellationReason'>;
+type OrderTimes = Pick<Order, 'createdAt' | 'confirmedAt' | 'dispatchedAt' | 'shippedAt' | 'deliveredAt' | 'cancelledAt' | 'cancellationReason'>;
 /** The part of an audit entry the order history reads */
 interface StatusAudit {
   actorId: string | null;
@@ -174,14 +174,18 @@ export class OrdersService {
         await this.inventoryService.releaseReservation(tx, res.id);
       }
 
-      // Update order
+      // Update order; mark payment for refund when the customer paid via UPI
+      const cancelData: Prisma.OrderUpdateInput = {
+        status: OrderStatus.CANCELLED,
+        cancelledAt: new Date(),
+        cancellationReason: dto.reason,
+      };
+      if (order.paymentMode === PaymentMode.UPI && order.paymentStatus === PaymentStatus.SUCCESS) {
+        cancelData.paymentStatus = PaymentStatus.REFUND_PENDING;
+      }
       const updated = await tx.order.update({
         where: { id: orderId },
-        data: {
-          status: OrderStatus.CANCELLED,
-          cancelledAt: new Date(),
-          cancellationReason: dto.reason,
-        },
+        data: cancelData,
         include: { items: true },
       });
 
@@ -346,7 +350,7 @@ export class OrdersService {
   private orderHistory(order: OrderTimes, audit: StatusAudit[], actors: Map<string, ActorName>) {
     const steps: { status: string; at: Date | null }[] = [
       { status: 'confirmed', at: order.confirmedAt },
-      { status: 'packed', at: order.packedAt },
+      { status: 'dispatched', at: order.dispatchedAt },
       { status: 'shipped', at: order.shippedAt },
       { status: 'delivered', at: order.deliveredAt },
       { status: 'cancelled', at: order.cancelledAt },
@@ -417,8 +421,8 @@ export class OrdersService {
           data.confirmedAt = new Date();
           await this.inventoryService.commitOrderReservations(tx, orderId);
           break;
-        case OrderStatus.PACKED:
-          data.packedAt = new Date();
+        case OrderStatus.DISPATCHED:
+          data.dispatchedAt = new Date();
           break;
         case OrderStatus.SHIPPED:
           data.shippedAt = new Date();
@@ -453,8 +457,20 @@ export class OrdersService {
           for (const res of reservations) {
             await this.inventoryService.releaseReservation(tx, res.id);
           }
+          // Trigger refund for UPI orders that have been paid
+          if (order.paymentMode === PaymentMode.UPI && order.paymentStatus === PaymentStatus.SUCCESS) {
+            data.paymentStatus = PaymentStatus.REFUND_PENDING;
+          }
           break;
         }
+        case OrderStatus.REFUND_PENDING:
+          // Order has gone through the return path and reached the refund stage;
+          // payment must be returned to the customer regardless of payment mode
+          data.paymentStatus = PaymentStatus.REFUND_PENDING;
+          break;
+        case OrderStatus.REFUNDED:
+          data.paymentStatus = PaymentStatus.REFUNDED;
+          break;
       }
 
       const updated = await tx.order.update({
@@ -546,7 +562,7 @@ export class OrdersService {
         deliveredAt: s.deliveredAt,
       })) || [],
       confirmedAt: order.confirmedAt,
-      packedAt: order.packedAt,
+      dispatchedAt: order.dispatchedAt,
       shippedAt: order.shippedAt,
       deliveredAt: order.deliveredAt,
       cancelledAt: order.cancelledAt,

@@ -1088,7 +1088,7 @@ components:
           example: JUH-20261115-0001
         status:
           type: string
-          enum: [placed, confirmed, packed, shipped, delivered, cancelled, return_requested, return_approved, return_rejected, returned, refund_pending, refunded]
+          enum: [placed, confirmed, dispatched, shipped, delivered, cancelled, return_requested, return_approved, return_rejected, returned, refund_pending, refunded]
         paymentMode:
           type: string
           enum: [upi, cod]
@@ -1384,7 +1384,7 @@ components:
       properties:
         status:
           type: string
-          enum: [confirmed, packed, shipped, delivered, cancelled, return_approved, return_rejected, returned, refund_pending, refunded]
+          enum: [confirmed, dispatched, shipped, delivered, cancelled, return_approved, return_rejected, returned, refund_pending, refunded]
         trackingId:
           type: string
           maxLength: 100
@@ -3433,7 +3433,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [placed, confirmed, packed, shipped, delivered, cancelled, return_requested, return_approved, return_rejected, returned, refund_pending, refunded]
+            enum: [placed, confirmed, dispatched, shipped, delivered, cancelled, return_requested, return_approved, return_rejected, returned, refund_pending, refunded]
         - name: overdue
           in: query
           description: >-
@@ -3588,7 +3588,7 @@ paths:
         - cancelled: releases the held/committed inventory reservations
 
         **Cancellation:** allowed only from `placed` or `confirmed` (the state machine has no
-        cancel transition from `packed` onwards). A non-blank `reason` is required; it is stored as
+        cancel transition from `dispatched` onwards). A non-blank `reason` is required; it is stored as
         `cancellation_reason` (like customer cancels via `POST /orders/{id}/cancel`) and recorded in the
         audit entry. Without it the API answers 400 `A cancellation reason is required`.
 

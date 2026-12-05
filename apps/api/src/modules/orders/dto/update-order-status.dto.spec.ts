@@ -36,12 +36,16 @@ describe('UpdateOrderStatusDto', () => {
   });
 
   describe('other changes', () => {
-    it.each(['confirmed', 'packed', 'shipped', 'delivered'])('do not need a reason (%s)', async (status) => {
+    it.each(['confirmed', 'dispatched', 'shipped', 'delivered'])('do not need a reason (%s)', async (status) => {
       await expect(validate({ status })).resolves.toBeDefined();
     });
 
     it('still validate the status itself', async () => {
       await expect(validate({ status: 'teleported' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects "packed" (renamed to "dispatched")', async () => {
+      await expect(validate({ status: 'packed' })).rejects.toThrow(BadRequestException);
     });
 
     it('still refuse unknown fields', async () => {

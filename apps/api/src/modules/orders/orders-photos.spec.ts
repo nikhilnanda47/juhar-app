@@ -44,7 +44,7 @@ describe('photos in orders', () => {
   const o = () => ({
     id: 'o1', publicNumber: 'JUH-1', status: 'placed', paymentMode: 'cod', paymentStatus: 'cod_pending',
     subtotalPaise: 300000, shippingPaise: 0, taxPaise: 0, discountPaise: 0, totalPaise: 300000, notes: null, cancellationReason: null,
-    addressSnapshot: {}, createdAt: new Date(), confirmedAt: null, packedAt: null, shippedAt: null, deliveredAt: null, cancelledAt: null,
+    addressSnapshot: {}, createdAt: new Date(), confirmedAt: null, dispatchedAt: null, shippedAt: null, deliveredAt: null, cancelledAt: null,
     user: { id: 'u1', phone: '+919876500000', name: 'Priya' },
     items: [
       { id: 'i1', variantId: 'var-red', productTitle: 'Red saree', variantName: null, sku: 'R', qty: 1, unitPricePaise: 100000, totalPaise: 100000, variant: { color: 'Red' } },

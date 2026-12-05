@@ -403,7 +403,7 @@ export interface Order {
   items: OrderItem[];
   shipments?: OrderShipment[];
   confirmedAt?: string | null;
-  packedAt?: string | null;
+  dispatchedAt?: string | null;
   shippedAt?: string | null;
   deliveredAt?: string | null;
   cancelledAt?: string | null;
@@ -467,6 +467,11 @@ export async function placeOrder(input: {
   const order = await request<Order>('/api/v1/orders', { method: 'POST', body: JSON.stringify(input) });
   notifyCartChanged(); // placing an order empties the cart
   return order;
+}
+
+export async function cancelOrder(id: string, reason: string): Promise<Order> {
+  loadToken();
+  return request<Order>(`/api/v1/orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
 }
 
 // ── Shipping rule (public) ──

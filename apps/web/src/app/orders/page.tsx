@@ -12,7 +12,7 @@ import { useOnMount } from '@/lib/hooks';
 const STATUS_STYLES: Record<string, { bgClass: string; textClass: string; label: string }> = {
   placed: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Placed' },
   confirmed: { bgClass: 'bg-status-confirmed-bg', textClass: 'text-status-confirmed-text', label: 'Confirmed' },
-  packed: { bgClass: 'bg-status-packed-bg', textClass: 'text-status-packed-text', label: 'Packed' },
+  dispatched: { bgClass: 'bg-status-packed-bg', textClass: 'text-status-packed-text', label: 'Dispatched' },
   shipped: { bgClass: 'bg-status-packed-bg', textClass: 'text-status-packed-text', label: 'Shipped' },
   delivered: { bgClass: 'bg-secondary-container/40', textClass: 'text-accent-dark', label: 'Delivered' },
   cancelled: { bgClass: 'bg-status-cancelled-bg', textClass: 'text-status-cancelled-text', label: 'Cancelled' },
