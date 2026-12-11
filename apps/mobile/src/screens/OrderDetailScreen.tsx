@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Linking, RefreshControl, Alert,
+  ActivityIndicator, Linking, RefreshControl,
 } from 'react-native';
 import {
   Check,
@@ -44,6 +44,8 @@ export default function OrderDetailScreen({ route }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the order could not be loaded
   const [cancelling, setCancelling] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
   const load = async () => {
     try { setOrder(await getOrder(orderId)); setFailure(null); } catch (err) { setFailure(describeLoadFailure(err, 'Could not load this order.')); }
@@ -72,23 +74,16 @@ export default function OrderDetailScreen({ route }: Props) {
   const canCancel = order.status === 'placed' || order.status === 'confirmed';
   const addr = order.addressSnapshot;
 
-  const handleCancel = () => {
-    Alert.alert(
-      'Cancel this order?',
-      'This cannot be undone. The artisan will be notified.',
-      [
-        { text: 'Keep my order', style: 'cancel' },
-        {
-          text: 'Cancel order', style: 'destructive',
-          onPress: async () => {
-            setCancelling(true);
-            try { setOrder(await cancelOrder(orderId, 'Cancelled by customer')); }
-            catch (err) { Alert.alert('Could not cancel', messageOf(err, 'Please try again.')); }
-            setCancelling(false);
-          },
-        },
-      ],
-    );
+  const handleCancel = async () => {
+    setCancelling(true);
+    setCancelError('');
+    try {
+      setOrder(await cancelOrder(orderId, 'Cancelled by customer'));
+      setConfirmCancel(false);
+    } catch (err) {
+      setCancelError(messageOf(err, 'Could not cancel. Please try again.'));
+    }
+    setCancelling(false);
   };
 
   return (
@@ -113,12 +108,41 @@ export default function OrderDetailScreen({ route }: Props) {
           </Text>
         </View>
         {canCancel && (
-          <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel} disabled={cancelling}>
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            onPress={() => { setConfirmCancel(true); setCancelError(''); }}
+            disabled={cancelling}
+          >
             <X size={13} color={colors.error} strokeWidth={2.5} />
-            <Text style={styles.cancelBtnText}>{cancelling ? 'Cancelling…' : 'Cancel'}</Text>
+            <Text style={styles.cancelBtnText}>Cancel</Text>
           </TouchableOpacity>
         )}
       </View>
+
+      {/* Cancel confirmation */}
+      {confirmCancel && (
+        <View style={styles.cancelConfirmCard}>
+          <Text style={styles.cancelConfirmTitle}>Cancel this order?</Text>
+          <Text style={styles.cancelConfirmBody}>This cannot be undone. The artisan will be notified.</Text>
+          {cancelError ? <Text style={styles.cancelConfirmError}>{cancelError}</Text> : null}
+          <View style={styles.cancelConfirmActions}>
+            <TouchableOpacity
+              style={styles.cancelConfirmNo}
+              onPress={() => { setConfirmCancel(false); setCancelError(''); }}
+              disabled={cancelling}
+            >
+              <Text style={styles.cancelConfirmNoText}>Keep my order</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cancelConfirmYes}
+              onPress={handleCancel}
+              disabled={cancelling}
+            >
+              <Text style={styles.cancelConfirmYesText}>{cancelling ? 'Cancelling…' : 'Yes, cancel'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* 1. Order Status */}
       <Text style={styles.sectionTitle}>Order Status</Text>
@@ -389,6 +413,26 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   stepLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
   stepLabelCurrent: { color: colors.primary },
   stepTime: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textTertiary },
+
+  cancelConfirmCard: {
+    backgroundColor: colors.errorBg, borderRadius: borderRadius.md,
+    padding: spacing.md, marginTop: spacing.md,
+    borderWidth: 1, borderColor: colors.error,
+  },
+  cancelConfirmTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, marginBottom: 4 },
+  cancelConfirmBody: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary, marginBottom: 8 },
+  cancelConfirmError: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error, marginBottom: 8 },
+  cancelConfirmActions: { flexDirection: 'row', gap: 10 },
+  cancelConfirmNo: {
+    flex: 1, paddingVertical: 10, borderRadius: borderRadius.sm,
+    backgroundColor: colors.surfaceAlt, alignItems: 'center',
+  },
+  cancelConfirmNoText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
+  cancelConfirmYes: {
+    flex: 1, paddingVertical: 10, borderRadius: borderRadius.sm,
+    backgroundColor: colors.error, alignItems: 'center',
+  },
+  cancelConfirmYesText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: '#fff' },
 
   cancelledBanner: { backgroundColor: colors.statusCancelledBg, borderRadius: 8, padding: 12 },
   cancelledText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.statusCancelledText },

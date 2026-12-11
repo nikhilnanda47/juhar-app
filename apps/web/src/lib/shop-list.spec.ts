@@ -1,5 +1,5 @@
 import {
-  NO_FILTERS, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, parseRupees,
+  NO_FILTERS, MIN_SEARCH_LENGTH, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, parseRupees,
   priceRangeError, removeFilter, shopQuery, sortLabel, type ShopFilters,
 } from './shop-list';
 import { appendUnique } from './paging';
@@ -74,6 +74,12 @@ describe('effectiveSearch', () => {
     expect(effectiveSearch('p')).toBe('');
     expect(effectiveSearch('   ')).toBe('');
     expect(effectiveSearch(undefined)).toBe('');
+  });
+
+  it('passes exactly at the two-character boundary (MIN_SEARCH_LENGTH)', () => {
+    expect(MIN_SEARCH_LENGTH).toBe(2);
+    expect(effectiveSearch('ik')).toBe('ik'); // exactly 2 chars: passes
+    expect(effectiveSearch('i')).toBe('');   // 1 char: blocked
   });
 });
 

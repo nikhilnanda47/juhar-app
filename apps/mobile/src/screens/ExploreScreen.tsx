@@ -62,12 +62,47 @@ export default function ExploreScreen({ navigation }: Props) {
   // Only the newest request may change the list (a slow answer for an old choice is dropped)
   const requestId = useRef(0);
 
+  // Search suggestions
+  const [suggestions, setSuggestions] = useState<Product[]>([]);
+  const [suggLoading, setSuggLoading] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const suggReqId = useRef(0);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Wait for a pause in typing before asking the API
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timer);
   }, [search]);
   const searchTerm = effectiveSearch(debouncedSearch); // a single letter is not searched
+
+  // Fetch suggestions when debouncedSearch changes
+  useEffect(() => {
+    const q = debouncedSearch.trim();
+    if (q.length < 2) { setSuggestions([]); setSuggLoading(false); return; }
+    const mine = ++suggReqId.current;
+    setSuggLoading(true);
+    getProducts({ search: q, limit: '8', sortBy: 'newest' })
+      .then((d) => { if (mine === suggReqId.current) setSuggestions(d.items); })
+      .catch(() => { if (mine === suggReqId.current) setSuggestions([]); })
+      .finally(() => { if (mine === suggReqId.current) setSuggLoading(false); });
+  }, [debouncedSearch]);
+
+  const showSugg = searchFocused && debouncedSearch.trim().length >= 2;
+
+  const handleSearchFocus = () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    setSearchFocused(true);
+  };
+
+  const handleSearchBlur = () => {
+    blurTimer.current = setTimeout(() => setSearchFocused(false), 200);
+  };
+
+  const closeSugg = () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    setSearchFocused(false);
+  };
 
   // The first page of the list for the current category, sort, search and filters
   const loadFirstPage = useCallback(async () => {
@@ -197,9 +232,12 @@ export default function ExploreScreen({ navigation }: Props) {
           autoCorrect={false}
           returnKeyType="search"
           accessibilityLabel="Search sarees"
+          onFocus={handleSearchFocus}
+          onBlur={handleSearchBlur}
+          onSubmitEditing={closeSugg}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Clear search">
+          <TouchableOpacity onPress={() => { setSearch(''); setSuggestions([]); closeSugg(); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Clear search">
             <X size={18} color={colors.textTertiary} strokeWidth={1.5} />
           </TouchableOpacity>
         )}
@@ -211,7 +249,54 @@ export default function ExploreScreen({ navigation }: Props) {
         </TouchableOpacity>
       </View>
 
-      {/* Category Chips */}
+      {/* Search suggestions panel */}
+      {showSugg && (
+        <View style={styles.suggPanel}>
+          {suggLoading && (
+            <View style={styles.suggCenter}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.suggLoadingText}>Searching…</Text>
+            </View>
+          )}
+          {!suggLoading && suggestions.length === 0 && (
+            <View style={styles.suggCenter}>
+              <SearchIcon size={28} color={colors.textTertiary} strokeWidth={1.5} />
+              <Text style={styles.suggEmptyTitle}>No results for &ldquo;{debouncedSearch.trim()}&rdquo;</Text>
+              <Text style={styles.suggEmptyBody}>Try a different word or browse by category</Text>
+            </View>
+          )}
+          {!suggLoading && suggestions.map((product, idx) => {
+            const price = product.startingPricePaise ?? 0;
+            const compare = product.compareAtPaise ?? null;
+            const sub = [product.fabric, product.weaveMethod].filter(Boolean).join(' · ');
+            return (
+              <TouchableOpacity
+                key={product.id}
+                style={[styles.suggRow, idx < suggestions.length - 1 && styles.suggRowBorder]}
+                onPress={() => { closeSugg(); navigation.navigate('ProductDetail', { slug: product.slug }); }}
+                activeOpacity={0.7}
+              >
+                <View style={styles.suggThumb}>
+                  <ProductImage uri={product.primaryImage?.url} alt={product.title} />
+                </View>
+                <View style={styles.suggInfo}>
+                  <Text style={styles.suggTitle} numberOfLines={1}>{product.title}</Text>
+                  {sub ? <Text style={styles.suggSub} numberOfLines={1}>{sub}</Text> : null}
+                </View>
+                <View style={styles.suggPrice}>
+                  <Text style={styles.suggPriceText}>{formatPaise(price)}</Text>
+                  {compare && compare > price && (
+                    <Text style={styles.suggCompare}>{formatPaise(compare)}</Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Category chips, sort, product grid — hidden while suggestions are open */}
+      {!showSugg && <>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -334,6 +419,7 @@ export default function ExploreScreen({ navigation }: Props) {
           )}
         </View>
       )}
+      </>}
 
       <View style={{ height: spacing.lg }} />
 
@@ -509,6 +595,34 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     paddingHorizontal: spacing.margin,
     marginTop: 2,
   },
+
+  // Suggestions panel
+  suggPanel: {
+    marginHorizontal: spacing.margin,
+    marginTop: 6,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+    maxHeight: 420,
+  },
+  suggCenter: { alignItems: 'center', paddingVertical: 24, gap: 8, paddingHorizontal: spacing.margin },
+  suggLoadingText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textTertiary },
+  suggEmptyTitle: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary, textAlign: 'center' },
+  suggEmptyBody: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
+  suggRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 10, gap: 12 },
+  suggRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  suggThumb: { width: 40, height: 56, borderRadius: borderRadius.sm, overflow: 'hidden', backgroundColor: colors.placeholder, flexShrink: 0 },
+  suggInfo: { flex: 1, minWidth: 0 },
+  suggTitle: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
+  suggSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  suggPrice: { alignItems: 'flex-end', flexShrink: 0 },
+  suggPriceText: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.accent },
+  suggCompare: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textTertiary, textDecorationLine: 'line-through' },
 
   // Search Bar
   searchBar: {
