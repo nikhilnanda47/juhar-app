@@ -201,4 +201,35 @@ describe('web API client', () => {
     expect(calls[0].path).toBe('/api/v1/orders/order-1/cancel');
     expect(calls[0].body).toEqual({ reason: 'Changed my mind' });
   });
+
+  it('fetches products with no params: GETs /api/v1/products', async () => {
+    serve(() => ok({ items: [], cursor: null, hasMore: false }));
+    const api = signedIn();
+
+    await api.getProducts();
+
+    expect(calls[0].path).toBe('/api/v1/products');
+  });
+
+  it('fetches search suggestions: sends search, limit and sort as query params', async () => {
+    serve(() => ok({ items: [{ id: 'p1', slug: 'silk-saree' }], cursor: null, hasMore: false }));
+    const api = signedIn();
+
+    const result = await api.getProducts({ search: 'ikat', limit: '8', sortBy: 'newest' });
+
+    expect(calls[0].path).toBe('/api/v1/products?search=ikat&limit=8&sortBy=newest');
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].id).toBe('p1');
+  });
+
+  it('returns an empty items array and total 0 when the server returns nothing', async () => {
+    serve(() => ok({ cursor: null, hasMore: false }));
+    const api = signedIn();
+
+    const result = await api.getProducts({ search: 'noresults' });
+
+    expect(result.items).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.hasMore).toBe(false);
+  });
 });

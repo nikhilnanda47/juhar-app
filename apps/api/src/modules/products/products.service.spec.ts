@@ -282,6 +282,67 @@ describe('ProductsService.update', () => {
   });
 });
 
+// findAll search: the query builds a Prisma OR clause on title, description, and tags.
+describe('ProductsService.findAll search', () => {
+  function setupSearch(products: any[] = []) {
+    const findMany = jest.fn(async () => products);
+    const count = jest.fn(async () => products.length);
+    const service = new ProductsService({ product: { findMany, count }, $queryRaw: jest.fn() } as any, testMedia());
+    return { service, findMany, count };
+  }
+
+  it('passes an OR clause covering title, description, and tags when search is given', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'silk' } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    expect(where.OR).toEqual([
+      { title: { contains: 'silk', mode: 'insensitive' } },
+      { description: { contains: 'silk', mode: 'insensitive' } },
+      { tags: { hasSome: ['silk'] } },
+    ]);
+  });
+
+  it('lowercases the search term in the tags clause', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'SILK' } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    const tagsClause = where.OR.find((c: any) => c.tags);
+    expect(tagsClause.tags.hasSome).toEqual(['silk']);
+  });
+
+  it('omits OR when search is not provided', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10 } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    expect(where.OR).toBeUndefined();
+  });
+
+  it('combines search with categoryId filter', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'banarasi', categoryId: 'cat-1' } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    expect(where.categoryId).toBe('cat-1');
+    expect(where.OR).toBeDefined();
+    expect(where.OR[0].title.contains).toBe('banarasi');
+  });
+
+  it('combines search with fabric filter', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'cotton', fabric: 'Cotton' } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    expect(where.fabric).toEqual({ equals: 'Cotton', mode: 'insensitive' });
+    expect(where.OR).toBeDefined();
+  });
+
+  it('the description clause is case-insensitive', async () => {
+    const { service, findMany } = setupSearch([]);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'handloom' } as any);
+    const where = (findMany.mock.calls[0] as any[])[0].where;
+    const descClause = where.OR.find((c: any) => c.description);
+    expect(descClause.description).toEqual({ contains: 'handloom', mode: 'insensitive' });
+  });
+});
+
 describe('ProductsService.findOneAdmin', () => {
   it('asks for every colour, hidden ones included, with its stock', async () => {
     const findUnique = jest.fn(async () => ({ id: 'p1', variants: [] }));
