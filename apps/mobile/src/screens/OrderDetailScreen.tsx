@@ -34,7 +34,7 @@ const POST_DELIVERY_LABELS: Record<string, string> = {
 
 interface Props { navigation: ScreenNavigation; route: { params: { orderId: string } }; }
 
-export default function OrderDetailScreen({ route }: Props) {
+export default function OrderDetailScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -242,7 +242,11 @@ export default function OrderDetailScreen({ route }: Props) {
       <View style={styles.card}>
         {order.items?.map((item, idx) => (
           <View key={item.id}>
-            <View style={styles.itemRow}>
+            <TouchableOpacity
+              style={styles.itemRow}
+              activeOpacity={0.7}
+              onPress={() => item.productSlug && navigation.push('ProductDetail', { slug: item.productSlug })}
+            >
               <View style={styles.itemThumb}>
                 <ProductImage uri={item.imageUrl} alt={item.productTitle} />
               </View>
@@ -254,7 +258,7 @@ export default function OrderDetailScreen({ route }: Props) {
                   <Text style={styles.itemPrice}>{formatPaise(item.totalPaise)}</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
             {idx < order.items.length - 1 && <View style={styles.itemDivider} />}
           </View>
         ))}

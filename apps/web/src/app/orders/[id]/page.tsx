@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { Check, Truck, MapPin, Phone, MessageCircle, ArrowRight, Copy, Package, ShieldCheck, X } from 'lucide-react';
 import { loadToken, getOrder, cancelOrder, formatPaise, type Order, messageOf } from '@/lib/api';
 import LoadFailed from '@/components/LoadFailed';
@@ -247,13 +248,16 @@ export default function OrderDetailPage() {
           <div className="card mb-6">
             {order.items?.map((item, idx) => (
               <div key={item.id}>
-                <div className="flex gap-4 py-3">
+                <Link
+                  href={item.productSlug ? `/shop/${item.productSlug}` : '#'}
+                  className="flex gap-4 py-3 group hover:bg-surface-container-low rounded-lg -mx-1 px-1 transition-colors"
+                >
                   <div className="relative w-16 h-20 lg:w-20 lg:h-[106px] rounded-lg bg-surface-container-low overflow-hidden shrink-0">
                     <ProductImage src={item.imageUrl} alt={item.productTitle} />
                   </div>
                   <div className="flex-1 flex flex-col justify-between">
                     <div>
-                      <p className="font-sans text-body-md lg:text-title-sm text-text-primary font-medium">{item.productTitle}</p>
+                      <p className="font-sans text-body-md lg:text-title-sm text-text-primary font-medium group-hover:text-primary transition-colors">{item.productTitle}</p>
                       <p className="font-sans text-body-sm text-text-tertiary mt-0.5">{item.variantName || item.sku}</p>
                     </div>
                     <div className="flex justify-between items-end">
@@ -261,7 +265,7 @@ export default function OrderDetailPage() {
                       <span className="font-sans text-price-md text-primary">{formatPaise(item.totalPaise)}</span>
                     </div>
                   </div>
-                </div>
+                </Link>
                 {idx < order.items.length - 1 && <div className="h-px bg-border" />}
               </div>
             ))}

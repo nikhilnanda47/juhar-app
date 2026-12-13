@@ -13,6 +13,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { CheckoutModule } from './modules/checkout/checkout.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { HealthController } from './health.controller';
 import { validateEnv } from './config/env.validation';
 
@@ -45,6 +46,7 @@ import { validateEnv } from './config/env.validation';
     CheckoutModule,
     OrdersModule,
     WishlistModule,
+    ReviewsModule,
     // PaymentsModule,
     // AdminModule,
   ],

@@ -11,6 +11,8 @@ export type ScreenNavigation = NativeStackNavigationProp<ParamListBase>;
 export type ExploreStackParams = {
   ExploreList: undefined;
   ProductDetail: { slug: string };
+  Reviews: { slug: string; productTitle: string };
+  WriteReview: { slug: string; productTitle: string };
 };
 
 export type CartStackParams = {
@@ -24,6 +26,9 @@ export type CartStackParams = {
 export type OrdersStackParams = {
   OrdersList: undefined;
   OrderDetail: { orderId: string };
+  ProductDetail: { slug: string };
+  Reviews: { slug: string; productTitle: string };
+  WriteReview: { slug: string; productTitle: string };
 };
 
 export type AccountStackParams = {
