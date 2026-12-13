@@ -381,7 +381,7 @@ describe('ReviewsService', () => {
       prisma.review.findUnique.mockResolvedValue(makeReview());
       prisma.review.update.mockResolvedValue(makeReview({ status: 'hidden' }));
 
-      const result = await service.adminHide(REVIEW_ID);
+      await service.adminHide(REVIEW_ID);
 
       expect(prisma.review.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: REVIEW_ID }, data: { status: 'hidden' } }),

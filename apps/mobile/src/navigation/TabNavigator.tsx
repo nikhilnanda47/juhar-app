@@ -44,7 +44,7 @@ function ExploreStackScreen() {
     }}>
       <ExploreStack.Screen name="ExploreList" component={ExploreScreen} options={{ headerShown: false }} />
       <ExploreStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
-      <ExploreStack.Screen name="Reviews" component={ReviewsScreen} options={({ route }) => ({ headerTitle: 'Reviews' })} />
+      <ExploreStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />
       <ExploreStack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerTitle: 'Write a Review' }} />
     </ExploreStack.Navigator>
   );

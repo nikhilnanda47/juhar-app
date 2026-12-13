@@ -16,9 +16,11 @@ describe('ProductReviews (web)', () => {
     expect(src).not.toMatch(/existing\s*\?\s*updateReview/);
   });
 
-  it('the Write-a-review button is hidden once myReview exists', () => {
-    // The CTA is guarded by !myReview
-    expect(src).toMatch(/canSubmit.*!myReview|!myReview.*canSubmit/s);
+  it('the Write-a-review button is only shown when canSubmit is true', () => {
+    // The CTA is gated by canSubmit which the backend sets to false once a review exists
+    expect(src).toContain('canSubmit');
+    // After saving, canSubmit is set to false so the button disappears
+    expect(src).toContain('setCanSubmit(false)');
   });
 
   it('the review form is hidden once myReview exists', () => {

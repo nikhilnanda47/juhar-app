@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException,
+  ConflictException, ForbiddenException,
   Injectable, NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
