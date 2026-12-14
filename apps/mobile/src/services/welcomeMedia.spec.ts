@@ -1,0 +1,25 @@
+import { welcomePhotoUrl } from './welcomeMedia';
+
+describe('welcomePhotoUrl', () => {
+  it('points at welcome/slide-N.jpg in the media bucket', () => {
+    expect(welcomePhotoUrl(0, 'https://media.juhar.co.in')).toBe('https://media.juhar.co.in/welcome/slide-1.jpg');
+    expect(welcomePhotoUrl(2, 'https://pub-abc.r2.dev')).toBe('https://pub-abc.r2.dev/welcome/slide-3.jpg');
+  });
+  it('ignores a trailing slash and spaces', () => {
+    expect(welcomePhotoUrl(1, '  https://media.juhar.co.in/ ')).toBe('https://media.juhar.co.in/welcome/slide-2.jpg');
+  });
+  it('is null when no media address is set, so the built-in pictures are used', () => {
+    expect(welcomePhotoUrl(0, undefined)).toBeNull();
+    expect(welcomePhotoUrl(0, '')).toBeNull();
+    expect(welcomePhotoUrl(0, '   ')).toBeNull();
+  });
+  it('is null for an address that is not usable, never an error (the app must still start)', () => {
+    expect(welcomePhotoUrl(0, 'not a url')).toBeNull();
+    expect(welcomePhotoUrl(0, 'ftp://media.juhar.co.in')).toBeNull();
+    expect(welcomePhotoUrl(0, 'https://REPLACE-WITH-MEDIA-URL')).toBeNull();
+  });
+  it('is null for a page number that does not exist', () => {
+    expect(welcomePhotoUrl(-1, 'https://media.juhar.co.in')).toBeNull();
+    expect(welcomePhotoUrl(3, 'https://media.juhar.co.in')).toBeNull();
+  });
+});

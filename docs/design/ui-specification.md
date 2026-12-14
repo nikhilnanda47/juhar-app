@@ -665,6 +665,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 - Colours are the app's own (the headline in the main text colour, the button and active dot in primary burgundy); the dark theme uses the dark wordmark and the dark palette
 - The photo takes the space left on the screen, at most 1.17 times its width, so a short phone gets a shorter photo and the button stays on screen
 - The faint band of ikat diamonds along the bottom edge is drawn in the primary colour at 10% strength (14% in dark mode)
+- The three photos come from the media bucket (Cloudflare R2): `welcome/slide-1.jpg`, `welcome/slide-2.jpg`, `welcome/slide-3.jpg`, read through the build setting `EXPO_PUBLIC_MEDIA_URL` (the bucket's public address). Replacing a photo in the bucket changes the app without a new build. Until the setting is made, or if a photo cannot be loaded, the placeholder pictures built into the app are shown, so the screen is never empty
 - Swipe left/right or tap the dots to change page; the photos cross-fade
 - Pages 1–2: "Next →" primary button; Page 3: "Start Exploring →" primary button
 - "Skip →" top-right always visible → goes to Home

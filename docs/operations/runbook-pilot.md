@@ -87,6 +87,8 @@ install). The install and build commands come from the project's `vercel.json`.
 ### Android app (`apps/mobile/eas.json`, profile `pilot`)
 
 Put the API's address in `EXPO_PUBLIC_API_URL` of the `pilot` profile. The Share button builds its links from `EXPO_PUBLIC_WEB_URL` (the website's address; `https://juhar.co.in` when unset), so set it in the profile while the website lives on another address. A build with a missing, placeholder or
+
+The three Welcome-screen photos are read from the media bucket (R2): upload them as `welcome/slide-1.jpg`, `welcome/slide-2.jpg` and `welcome/slide-3.jpg`, and set `EXPO_PUBLIC_MEDIA_URL` in the profile to the bucket's public address (the same value the API has as `MEDIA_PUBLIC_URL`, no trailing slash). Without it, or if a photo cannot be loaded, the app shows the placeholder pictures built into it. Photos about 1500px wide (a portrait, roughly 6:7) look best.
 non-`https` address refuses to run. See tracker item 56.
 
 ## 3. First deploy, step by step

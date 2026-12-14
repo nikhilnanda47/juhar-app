@@ -6,6 +6,7 @@ import {
 import { ArrowRight } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, type ColorPalette, spacing } from '../theme';
+import { welcomePhotoUrl } from '../services/welcomeMedia';
 
 // Everything on the screen except the picture (wordmark and Skip, headline and text, dots, button, gaps) needs about this
 // much height, so the picture gets what is left: up to 1.17 times the card's width, and no less than 200 so it stays a picture.
@@ -21,6 +22,10 @@ const WORDMARK_ASPECT = 520 / 138;
 // A soft band of ikat diamonds along the bottom edge, drawn in the brand colour at low strength.
 const IKAT_BAND = require('../../assets/welcome/ikat-band.png');
 const IKAT_ASPECT = 1170 / 200;
+
+// The photos are loaded from the media bucket (see services/welcomeMedia.ts). Each slide's `photo` is the built-in
+// placeholder shown until the bucket's photo is set up, or if it cannot be loaded.
+const MEDIA_BASE = process.env.EXPO_PUBLIC_MEDIA_URL;
 
 const SLIDES = [
   {
@@ -43,6 +48,12 @@ const SLIDES = [
   },
 ];
 
+function remotePhoto(index: number, failed: boolean): { uri: string } | null {
+  if (failed) return null;
+  const uri = welcomePhotoUrl(index, MEDIA_BASE);
+  return uri ? { uri } : null;
+}
+
 interface Props {
   onComplete: () => void;
 }
@@ -59,6 +70,7 @@ export default function WelcomeScreen({ onComplete }: Props) {
     Math.min(cardWidth * PICTURE_ASPECT_MAX, windowHeight - SPACE_AROUND_PICTURE - insets.top - Math.max(0, insets.bottom - 22)),
   );
   const [current, setCurrent] = useState(0);
+  const [photoFailed, setPhotoFailed] = useState<boolean[]>(() => SLIDES.map(() => false));
   const fadeAnims = useRef(SLIDES.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))).current;
   const textOpacity = useRef(new Animated.Value(1)).current;
   const textTranslate = useRef(new Animated.Value(0)).current;
@@ -128,7 +140,13 @@ export default function WelcomeScreen({ onComplete }: Props) {
             key={i}
             style={[styles.slideVisual, { opacity: fadeAnims[i], zIndex: i === current ? 1 : 0 }]}
           >
-            <Image source={s.photo} style={styles.slidePhoto} resizeMode="cover" accessibilityLabel={s.photoAlt} />
+            <Image
+              source={remotePhoto(i, photoFailed[i]) ?? s.photo}
+              style={styles.slidePhoto}
+              resizeMode="cover"
+              accessibilityLabel={s.photoAlt}
+              onError={() => setPhotoFailed((prev) => prev.map((f, k) => (k === i ? true : f)))}
+            />
           </Animated.View>
         ))}
       </View>
