@@ -6,14 +6,18 @@ import { Instagram, Mail } from 'lucide-react';
 
 const SITE = 'https://juhar.co.in';
 
+// The same words on the page, in the search result and in the preview when the link is shared
+const INTRO =
+  'Rooted in Western Odisha. Woven with tradition. Crafted for timeless elegance. Discover the beauty of authentic Sambalpuri handloom, coming soon to your doorstep.';
+
 export const metadata: Metadata = {
   title: 'Juhar — Handwoven Sambalpuri Sarees, Coming Soon',
-  description: 'Juhar brings handwoven Sambalpuri sarees from the weavers of Western Odisha to your doorstep. Our store opens soon.',
+  description: INTRO,
   // Every address on the site shows this page while it is closed; only the home address is meant to be found in search
   alternates: { canonical: `${SITE}/` },
   openGraph: {
     title: 'Juhar — Coming Soon',
-    description: 'Handwoven Sambalpuri sarees from the weavers of Western Odisha. Our store opens soon.',
+    description: INTRO,
     url: `${SITE}/`,
     siteName: 'Juhar',
     type: 'website',
@@ -22,7 +26,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Juhar — Coming Soon',
-    description: 'Handwoven Sambalpuri sarees from the weavers of Western Odisha. Our store opens soon.',
+    description: INTRO,
     images: [`${SITE}/brand/og-juhar.jpg`],
   },
 };
@@ -30,12 +34,6 @@ export const metadata: Metadata = {
 // Our Instagram page. Set NEXT_PUBLIC_INSTAGRAM_URL (Vercel) to point the button somewhere else.
 const INSTAGRAM_URL = process.env.NEXT_PUBLIC_INSTAGRAM_URL || 'https://www.instagram.com/juhar.official/';
 const EMAIL = 'hello@juhar.co.in';
-
-const PILLARS = [
-  'Handwoven in Western Odisha',
-  'Straight from the weaver',
-  'Delivered to your door',
-];
 
 export default function ComingSoonPage() {
   return (
@@ -65,22 +63,12 @@ export default function ComingSoonPage() {
           Something handwoven is on its way.
         </h1>
         <p className="font-sans text-body-lg text-text-secondary mb-8 max-w-xl">
-          Rooted in Western Odisha. Woven with tradition. Crafted for timeless elegance. Discover the beauty of
-          authentic Sambalpuri handloom, coming soon to your doorstep.
+          {INTRO}
         </p>
 
         <span className="inline-block rounded-full border border-accent text-accent-dark dark:text-accent px-5 py-2 font-sans text-label-md uppercase tracking-widest mb-10">
           Coming soon
         </span>
-
-        <ul className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-center items-center gap-3 sm:gap-x-8 text-body-md text-text-secondary mb-10">
-          {PILLARS.map((p) => (
-            <li key={p} className="flex items-center gap-2 whitespace-nowrap">
-              <span aria-hidden="true" className="text-accent">&#9670;</span>
-              {p}
-            </li>
-          ))}
-        </ul>
 
         {INSTAGRAM_URL && (
           <a
