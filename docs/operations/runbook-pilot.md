@@ -217,6 +217,7 @@ It needs an empty, disposable database and takes a few minutes. Add `SKIP_FRONTE
 |---|---|
 | `railway.json`, `nixpacks.toml` | How Railway builds and starts the API, runs the migrations first, and checks `/health` |
 | `apps/web/vercel.json`, `apps/admin/vercel.json` | How Vercel installs and builds the website and the admin |
+| `apps/web/src/middleware.ts`, `apps/web/src/app/coming-soon/page.tsx` | The Coming Soon switch and the page it shows (section 2) |
 | `apps/api/scripts/migrate-deploy.js` | Applies migrations through `DIRECT_URL` (never through the pooler) |
 | `apps/api/prisma/create-admin.ts` | Creates or updates one admin: their login and their staff record, linked; safe to repeat (run it again to correct a name or role) |
 | `apps/api/src/config/production-checks.ts` | Stops a live API that has weak secrets or a pooler address without `pgbouncer=true` |

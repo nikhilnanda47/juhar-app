@@ -21,7 +21,7 @@
 - AI recommendations, AR try-on
 - Microservices, Kafka, Kubernetes
 - Nationwide fulfillment
-- Reviews, personalization, loyalty, push campaigns (the wishlist is built: see the Wishlist rows below)
+- Personalization, loyalty, push campaigns (the wishlist and the ratings and reviews are built: see the Wishlist and Reviews rows below)
 
 > **Implementation status (2026-11-22):** The responsive customer website (`apps/web`, Next.js 14) was added after this scope was written (see 3.2). It is a storefront without dedicated SEO work. Everything else in the list above remains out of scope.
 
@@ -77,13 +77,15 @@
 
 Login Phone, OTP Verify, and Name Capture are inline states within the Profile/Account screen — not separate screen files. Phone input with +91 prefix, 6-digit OTP, and name capture with skip option.
 
-**Core Shopping Flow (8 screens — implemented)**
+**Core Shopping Flow (10 screens — implemented)**
 
 | Screen | P0 Features |
 |---|---|
 | Home | Sub-header "Juhar ଜୁହାର୍" + "WESTERN ODISHA", 16:9 hero with gradient overlay, 2×2 collection grid with gradient name overlay, horizontal New Arrivals with low stock text |
 | Explore | "Shop" title (Noto Serif 22px), search bar with shadow + filter icon, category chips, count row, product cards with wishlist heart overlay, origin badge, stock status |
 | Product Detail | 3:4 hero with "GI CERTIFIED LOOM" badge, dot pagination, scarcity pill, price + discount pill, color swatches, PIN code check, details table, delivery items, "You may also like" scroll, sticky Add to Bag (green on success). Guests can add to bag (local guest cart, see 3.3); login is required at checkout |
+| Reviews & Ratings | Opens from the "Reviews & Ratings" row on the product page (stars and count, or "No reviews yet"). Average and five-star bars, review cards with "Verified Purchase", "Load more reviews", and a "Write a Review" button for a customer whose order of that saree was delivered |
+| Write a Review | Five tappable stars with a word (Poor to Excellent), optional Summary and "Why this rating?" fields, Submit Review (disabled until a star is chosen), then "Thank you!" and Done. One review per saree; no editing afterwards |
 | Cart | Back circle + "My Bag (N)", free shipping progress meter, item cards with thumbnails + stepper (minus removes at qty 0) + "Save to Wishlist", price details (no coupon box: there is no coupon system yet), sticky bar with savings |
 | Checkout — Address | "Saved Addresses" with count badge, address cards with radio + "Default" badge + delivery estimate, "Add New Address" button, assurance note, sticky "Deliver Here" |
 | Checkout — Add Address | Reassurance banner, shadow inputs (no border), +91 phone prefix, label chips (Home/Office/Other), custom checkbox, sticky "Save Address" |
@@ -139,6 +141,7 @@ No Internet, App Update Required, Maintenance, My Addresses (standalone), Search
 | `/orders` | Orders list | Table layout with filter chips |
 | `/orders/[id]` | Order detail — timeline, tracking | Horizontal timeline + 2-col sidebar |
 | `/account` | Profile / Login / OTP | Split-panel auth; 2-col profile |
+| `/coming-soon` | The pre-launch page every address shows while `COMING_SOON=true` (see below) | Centered logo page, no header or bottom bar |
 
 **Key features:**
 - **Responsive:** Bottom nav on mobile (hidden `lg:`), desktop nav in header
@@ -149,6 +152,8 @@ No Internet, App Update Required, Maintenance, My Addresses (standalone), Search
 - **Order states:** the order detail page shows a cancelled banner (date + reason) for cancelled orders and a return/refund notice above a completed timeline for post-delivery statuses; the orders list has a badge for each status
 - **Build constraint:** pages that call `useSearchParams()` (`/checkout/review`, `/order-success`) render their content inside a `<Suspense>` boundary, which `next build` requires for static prerendering
 - **Zoom:** pinch-zoom is allowed (the viewport does not disable scaling)
+- **Ratings and reviews:** the product page shows the average, a bar per star and the reviews (10 at a time, "Verified purchase"); a logged-in customer whose order of that saree was delivered can write one review and delete it again. The order detail page links each item to its saree. API: Reviews rows in section 6; design: LLD 2.8c and 7.5.
+- **Coming Soon page (pre-launch):** `apps/web/src/middleware.ts` shows one branded page (`/coming-soon`: logo, short text, Instagram button, email) at every website address while the Vercel Production variable `COMING_SOON=true`, and lets pages through when it is removed (then redeploy). Team access with `/?preview=<PREVIEW_SECRET>` (30-day cookie, `/?preview=off` to leave); only `/` stays indexable, other addresses are `noindex`. Website only: the API, admin panel and app are unaffected. The shop pages live in the `app/(site)/` route group, which supplies the header and bottom bar (`SiteShell`); the page itself sits outside it. Settings and go-live step: the [runbook](../operations/runbook-pilot.md); design: LLD 7.4.
 
 **Theming and dark mode (implemented)**
 
@@ -311,7 +316,7 @@ CANCELLED  CANCELLED                         RETURN_REQUESTED
 
 ## 5. Database Schema (Pilot)
 
-18 tables — single PostgreSQL database:
+20 tables — single PostgreSQL database:
 
 ```
 users (id UUID PK, phone UNIQUE, name, email, verified_at, status, created_at, updated_at)
@@ -332,6 +337,8 @@ refunds (id, order_id FK, return_id? FK, payment_id FK, gateway_refund_id, amoun
 admin_users (id, phone UNIQUE, name, email, role, status, last_login_at, created_at, updated_at)
 audit_events (id, actor_type, actor_id, action, entity_type, entity_id, before_state JSONB, after_state JSONB, metadata JSONB, created_at)
 webhook_events (id, provider, provider_event_id UNIQUE, event_type, payload JSONB, status, processed_at, error_message, created_at)
+wishlist_items (id, user_id FK, variant_id FK, added_at; UNIQUE(user_id, variant_id))
+reviews (id, product_id FK, user_id FK, order_id? FK, rating INT CHECK 1-5, title?, body?, status published|hidden, created_at, updated_at; UNIQUE(product_id, user_id))
 ```
 
 Key constraints: integer paise for money, UTC timestamps, UUID PKs, indexes on SKU/slug/phone/order status/public_number. See `docs/architecture/database-design.md` for full column details, types, and constraints.
@@ -362,6 +369,13 @@ Key constraints: integer paise for money, UTC timestamps, UUID PKs, indexes on S
 | POST | /api/v1/wishlist | Customer | Save one colour (409 if already saved) |
 | DELETE | /api/v1/wishlist/:variantId | Customer | Remove one colour (404 if not saved) |
 | GET | /api/v1/wishlist/:variantId/check | Customer | Is this colour saved? |
+| GET | /api/v1/products/:slug/reviews | Public | Published reviews of a saree, newest first, 10 a page (`?cursor=`) |
+| GET | /api/v1/products/:slug/reviews/summary | Public | Average rating and count per star |
+| POST | /api/v1/products/:slug/reviews | Customer | Write a review (only after the saree was delivered; once per saree) |
+| GET | /api/v1/products/:slug/reviews/my | Customer | My review of this saree |
+| GET | /api/v1/products/:slug/reviews/can-review | Customer | Can I write one now? |
+| PATCH | /api/v1/products/:slug/reviews | Customer | Change my review (the apps do not offer it) |
+| DELETE | /api/v1/products/:slug/reviews | Customer | Delete my review |
 | PATCH | /api/v1/cart/items/:id | Customer | Update cart item quantity |
 | DELETE | /api/v1/cart/items/:id | Customer | Remove from cart |
 | GET | /api/v1/config/shipping | Public | Shipping rule (flat charge, free-above amount) for the apps to display |
@@ -392,12 +406,14 @@ Key constraints: integer paise for money, UTC timestamps, UUID PKs, indexes on S
 | PATCH | /api/v1/admin/orders/:id/status | Admin | Update order status |
 | POST | /api/v1/admin/orders/:id/refund | Admin | Initiate refund |
 | GET | /api/v1/admin/reports/orders | Admin | Orders & revenue report |
+| PATCH | /api/v1/admin/reviews/:id/hide | Admin (owner, catalog_editor) | Hide a review (kept, but not shown or counted) |
+| DELETE | /api/v1/admin/reviews/:id | Admin (owner, catalog_editor) | Delete a review |
 | GET | /api/v1/admin/reports/stock | Admin | Stock summary |
 | GET | /api/v1/admin/reports/top-products | Admin | Top selling products |
 | GET | /api/v1/admin/users | Admin (owner) | List admin users |
 | POST | /api/v1/admin/users | Admin (owner) | Create admin user |
 
-**48 endpoints in the table above.** `docs/api/openapi.yaml` is the detailed reference and lists 61 operations (51 implemented, 10 planned): it also documents endpoints that are implemented but not in this table (for example `GET /auth/me`, `GET /admin/categories`, `GET /admin/inventory/{variantId}`, `GET /delivery/check`). Errors: `{success, error: {code, message, details?}, requestId}` with 400/401/403/404/409/429 statuses. See `docs/api/openapi.yaml` for full request/response schemas.
+**63 endpoints in the table above.** `docs/api/openapi.yaml` is the detailed reference and lists 70 operations (60 implemented, 10 planned): it also documents endpoints that are implemented but not in this table (for example `GET /auth/me`, `GET /admin/categories`, `GET /admin/inventory/{variantId}`, `GET /delivery/check`). Errors: `{success, error: {code, message, details?}, requestId}` with 400/401/403/404/409/429 statuses. See `docs/api/openapi.yaml` for full request/response schemas.
 
 > **Implementation status (2026-11-22):** The API implements the auth, profile, address, catalog, cart, checkout, customer-order and admin category/product/order endpoints in the table. **Not implemented yet:** `POST /orders/:id/return`, `POST /payments/:orderId/initiate`, `POST /webhooks/payments`, `POST /admin/orders/:id/refund`, the three `/admin/reports/*` endpoints and both `/admin/users` endpoints. **Differences:** inventory is exposed as `GET /admin/inventory/:variantId`, `GET /admin/inventory/:variantId/history` and `POST /admin/inventory/adjust` (the table shows `GET /admin/inventory` and `POST /admin/inventory/adjustments`); `GET /admin/categories` and `GET /auth/me` exist but are not listed. The table above remains the design target.
 

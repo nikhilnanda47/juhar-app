@@ -102,7 +102,7 @@
 **Setup:**
 1. Create a new Vercel project, connect GitHub repo
 2. Set root directory to `apps/web` and keep "Include source files outside of the Root Directory" on (`apps/web/vercel.json` sets the install and build commands for the monorepo)
-3. Set env variable: `NEXT_PUBLIC_API_URL=https://api.juhar.co.in`
+3. Set env variable: `NEXT_PUBLIC_API_URL=https://api.juhar.co.in`. While the store is not open, also set `COMING_SOON=true` and `PREVIEW_SECRET=<a long random word>` for the **Production** environment only (the website then shows the Coming Soon page; remove `COMING_SOON` and redeploy to open the store; see the runbook, section 2)
 4. Add custom domain `juhar.co.in` and `www.juhar.co.in`
 5. Every push to `main` auto-deploys
 
@@ -383,7 +383,7 @@ PAYMENT_GATEWAY=mock
 > - **CORS:** when `CORS_ORIGINS` is set, it **replaces** the built-in list of local origins (`localhost:3001`, `3002` and `8081`), it does not add to it. Production must therefore list every browser origin that calls the API (customer website, `www`, admin panel, and any others).
 > - **OTP:** `OTP_PROVIDER` is read at startup but only `mock` (fixed code `123456`) is supported yet; the `MSG91_*` values have no effect. With `NODE_ENV=production` the API refuses to start while the provider is `mock` or unset, **unless `MOCK_OTP_ALLOWED_PHONES` lists the closed pilot's numbers** (only those can sign in). So the one pilot environment can be live and tested by the team before launch; opening it to customers needs a real provider (see HLD section 9).
 > - **Storage and payments:** the `R2_*`, `PAYMENT_GATEWAY` and `RAZORPAY_*` values belong to modules that are not built yet.
-> - **Web and admin:** `NEXT_PUBLIC_API_URL` (set in the Vercel projects, see 2.2 and 2.3) is the only variable these apps read.
+> - **Web and admin:** `NEXT_PUBLIC_API_URL` (set in the Vercel projects, see 2.2 and 2.3) is the only variable the admin reads. The website also reads `COMING_SOON` and `PREVIEW_SECRET` (the pre-launch Coming Soon page, Production only) and, optionally, `NEXT_PUBLIC_INSTAGRAM_URL`.
 
 ---
 

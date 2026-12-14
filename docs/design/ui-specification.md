@@ -504,13 +504,13 @@ The web app (`localhost:3001`) mirrors all mobile app features with responsive l
 | Tablet (md) | 640–768px | 2–3 columns | Card grids, larger touch targets (h-14) |
 | Desktop (lg) | 1024px+ | 4–5 columns | Full-width, side-by-side layouts, table views |
 
-### 12.1 Web Pages (11 routes)
+### 12.1 Web Pages (the shop routes, plus the Coming Soon page)
 
 | Route | Mobile Layout | Desktop Layout |
 |-------|---------------|----------------|
 | `/` (Home) | Sub-header + hero + horizontal scroll arrivals | Full-width hero + 4-col grid |
 | `/shop` | Search + chips + 2-col grid | Search (max-w-xl) + filter chips + 5-col grid |
-| `/shop/[slug]` | Stacked image → info + sticky bottom CTA | 55/45 split (sticky image + thumbnails / info + inline CTA) |
+| `/shop/[slug]` | Stacked image → info + sticky bottom CTA, ratings and reviews below | 55/45 split (sticky image + thumbnails / info + inline CTA), ratings and reviews below (see 13.23) |
 | `/cart` | Stacked items + price summary | 2-col (items / sticky price sidebar) |
 | `/checkout/address` | Stacked address cards | 2-col grid cards + sticky summary sidebar |
 | `/checkout/address/new` | Stacked form fields | Numbered sections + 4-col fields + live preview sidebar |
@@ -519,6 +519,7 @@ The web app (`localhost:3001`) mirrors all mobile app features with responsive l
 | `/orders` | Card list | Table layout with filter chips + column headers |
 | `/orders/[id]` | Vertical timeline + stacked sections | Horizontal timeline + 2-col (content / sticky sidebar) |
 | `/account` | App-like profile card + tiles + menu | Split-panel login; 2-col profile (sidebar / content grid) |
+| `/coming-soon` | Logo, headline, intro, tag, Instagram, email; fits one phone screen | Same, centered (see "Website: Coming Soon page") |
 
 ### 12.2 Web-specific Components
 
@@ -564,6 +565,35 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 - **A saree that does not exist** (removed, or an old shared link): the saree page says "This saree is not available" with **Continue shopping**, instead of spinning forever.
 - **Could not load** (`components/LoadFailed.tsx`, used on the saree page, an order's page, the order-placed page and Account): "You're offline" with **Try again** when the browser cannot reach the server, "Something went wrong" plus the API's message and Reference line for other failures. A customer who is signed in and loses the signal on the Account page is **no longer signed out**.
 - All of them use `components/StatusPage.tsx` (icon in a soft circle, serif heading, text, buttons) and the theme colours, so they work in dark mode and at phone width.
+
+### Website: Coming Soon page (pre-launch)
+
+Shown at every website address while `COMING_SOON=true` (switch and go-live steps: runbook; design of the switch: LLD 7.4). No header, cart or bottom bar.
+
+```
+┌─────────────────────────────┐
+│                             │
+│      [ Juhar logo ]         │  ← crest + JUHAR + "A TRADITION WORTH WEARING"
+│                             │     one picture, ≤ 360px wide (80% of a phone)
+│  Something handwoven is     │  ← Noto Serif, headline-lg
+│  on its way.                │
+│                             │
+│  Rooted in Western Odisha.  │  ← DM Sans 16/26, text-secondary, max-w-xl
+│  Woven with tradition. ...  │
+│                             │
+│     ( COMING SOON )         │  ← pill: accent outline, uppercase, tracking-widest
+│                             │
+│  [ ◎ Follow our journey ]   │  ← btn-primary, opens Instagram in a new tab
+│    ✉ hello@juhar.co.in      │  ← text link, mailto
+│                             │
+│  © Juhar. All rights        │  ← 12px, text-tertiary
+└─────────────────────────────┘
+```
+
+- **Words:** headline "Something handwoven is on its way."; intro "Rooted in Western Odisha. Woven with tradition. Crafted for timeless elegance. Discover the beauty of authentic Sambalpuri handloom, coming soon to your doorstep." The intro is one string in `coming-soon/page.tsx` (`INTRO`) and is also the search description and the link-preview text, so edit it there. No "GI certified" or "fair-trade" claims on this page.
+- **Light and dark:** two logo pictures (`public/brand/juhar-logo-light.webp` on white, `juhar-logo-dark.webp` on near-black `#140B09`), and the page takes the matching background so the picture merges into it (the usual surface tokens would show a box edge). It follows the saved theme (`juhar_theme`); there is no toggle and the device setting is not followed, like the rest of the site.
+- **Icons and preview:** the tab icon, home-screen icon and `favicon.ico` are the logo's crest (the lettering is unreadable that small); link previews use `public/brand/og-juhar.jpg` (1200x630, the light logo centred on white).
+- **Not built yet:** a "Notify me" box.
 
 ---
 
@@ -955,6 +985,9 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 │  🔄 7-day returns           │
 │  💵 Cash on delivery        │
 │  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
+│  Reviews & Ratings        › │  ← Row: ★★★★☆ 4.0 · 13 reviews,
+│  ★★★★☆ 4.0 · 13 reviews     │     or "No reviews yet — be the first!"
+│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
 │  You may also like          │  ← Horizontal scroll, 160px cards
 │  ┌────────┐ ┌────────┐ ┌───│     Same category, max 6
 │  │  img   │ │  img   │ │   │     Excludes current product
@@ -980,6 +1013,7 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 - Wishlist: requires login, scale animation (0.8→1.2→1.0, 200ms)
 - Share: no login required. **App:** the phone's share sheet (WhatsApp, Messages, ...) with the link `https://juhar.co.in/shop/<saree>` and nothing else (no title, no line of text, and the link only once, so "Copy" in the sheet pastes just an address) (the website address is the build setting `EXPO_PUBLIC_WEB_URL`; the public address when unset); where there is no share sheet (the browser preview) the link is copied and "Link copied" is shown. **Website:** on a phone (a finger is the main pointer) the browser's share sheet gets only the link (no title); on a computer, even one whose browser has a share sheet, the link alone (this site's own address plus the saree page, one line) is copied and "Link copied" shows for a moment, so it can be pasted straight into an address bar. Closing the share sheet shows nothing. Both layouts of the website's product page have the button.
 - PIN check: 6-digit, numeric. Check asks the API (`GET /delivery/check`): a served PIN shows "Delivery in 5–7 days" and "Cash on delivery available"; a PIN with no real postal zone shows "That does not look like a valid PIN code" and an army post office PIN shows "We cannot deliver to …" (red, no delivery promise); a network failure shows the usual error with its Reference. Typing again clears the answer. The pilot delivers all over India. The same rule is applied when an address is saved and at checkout.
+- Reviews & Ratings row (app): tap opens the Reviews screen (13.23). The stars and count are read again every time the product page comes back into view, so a review just written shows without reopening the saree. On the website the reviews are on the page itself, below the details (13.23).
 - Variant change updates price/stock/images
 - Add to Bag: login check → checkmark animation (500ms) → text restores
 - Shimmer skeleton on load
@@ -1341,6 +1375,7 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 └─────────────────────────────┘
 ```
 
+- Tap an item to open its saree (app and website), which is the way from a delivered order to the Reviews screen and its "Write a Review" button
 - No cancel button (removed from scope)
 - WhatsApp: `wa.me/91XXXXXXXXXX?text=Order%20JUH-00000042`
 
@@ -1504,6 +1539,75 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 - Question: 14px medium, `#1A1A1A`; Answer: 14px, `#6B6B6B`
 - Row height: 52px collapsed, auto expanded
 - Content hardcoded in app (no CMS for pilot)
+
+---
+
+### 13.23 Reviews & Ratings (Screen 23)
+
+**Purpose:** read what other customers said, and (after delivery) write one review. App: `ReviewsScreen`, opened from the row on the product page. Website: the section under the product details (`components/ProductReviews.tsx`).
+
+```
+┌─────────────────────────────┐
+│  ←   Reviews                │
+│                             │
+│   4.0     5 ★ ████████  6   │  ← Average (large, accent) + five stars + "13 reviews";
+│  ★★★★☆    4 ★ █████     4   │     a bar and count per star
+│ 13 reviews 3 ★ ██        1   │
+│            2 ★ ██        1   │
+│            1 ★ ██        1   │
+│                             │
+│  ★★★★★  ✓ Verified Purchase │  ← Review card: stars, tag, title (semibold), text,
+│  Great                      │     reviewer name · date
+│  Beautiful saree, the weave │
+│  is exactly as shown.       │
+│  Ritu Mohanty · 14 Dec 2026 │
+│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
+│  ...                        │
+│     Load more reviews       │  ← After every 10
+├─────────────────────────────┤
+│ ┌─────────────────────────┐ │  ← Only for a customer whose order of this saree was
+│ │     Write a Review      │ │     delivered and who has not reviewed it yet
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+- **No reviews:** "No reviews yet." (website: "No reviews yet. Buy this saree and be the first to review it!" when logged in). The summary block is hidden.
+- **Write a Review button:** only when the API's `can-review` is true. Logged-out visitors and customers without a delivered order do not see it (no message either).
+- **Reviewer name:** the full name saved on the profile (shown to everybody), or "Customer" when there is none.
+- **Text is plain text:** HTML or script typed into a review is shown as typed. Long unbroken text wraps (website: `break-words`, `overflow-wrap:anywhere`).
+- **Website, your own review:** after writing one it shows first with a "Your review" tag and a Delete link (no confirmation yet). Deleting brings the "+ Write a review" button back. There is no edit anywhere in the UI.
+- **App:** no delete of your own review yet.
+- **Colours:** theme tokens only (accent for stars and bars, success for "Verified purchase"), so dark mode is readable.
+
+### 13.24 Write a Review (Screen 24)
+
+**Purpose:** one review per saree, after delivery. App: `WriteReviewScreen` (header "Write a Review"). Website: the "Write a review" form that opens in place.
+
+```
+┌─────────────────────────────┐
+│  ←   Write a Review         │
+│  Pasapali Silk Saree        │  ← the saree's name
+│                             │
+│       Tap to rate           │
+│     ★ ★ ★ ★ ☆               │  ← Tap a star (required)
+│     Very Good               │  ← Poor · Fair · Good · Very Good · Excellent
+│  Tell us more (optional)    │
+│  ┌─────────────────────────┐│
+│  │ Summary                 ││  ← optional, up to 100 characters
+│  └─────────────────────────┘│
+│  ┌─────────────────────────┐│
+│  │ Why this rating?        ││  ← optional, up to 2000 characters
+│  └─────────────────────────┘│
+│  ┌─────────────────────────┐│
+│  │     Submit Review       ││  ← disabled until a star is chosen
+│  └─────────────────────────┘│
+└─────────────────────────────┘
+```
+
+- **After sending (app):** a "Thank you!" panel ("Your review has been submitted.") with Done, which returns to the Reviews screen showing the new review (and no Write button any more). **Website:** the form closes and the review appears first, marked "Your review".
+- **Website form:** "Your rating" stars, "Summary (optional)", "Tell others about this product…", button "Submit review". Sending without a star shows "Please select a star rating." (it clears when a star is chosen).
+- **Rules shown as errors in plain words:** not delivered yet ("You can only review a product after it has been delivered to you."), already reviewed ("You have already submitted a review for this product.").
+- **No editing** after submission, in either app.
 
 ---
 

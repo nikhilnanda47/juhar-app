@@ -9,7 +9,7 @@ info:
     ## Implementation status
     Operations marked `x-status: planned` are part of the target design but are **not implemented yet**
     (Phase 4: payments, webhooks, returns, refunds; Phase 5: reports, admin users, admin inventory list).
-    This spec lists **51 implemented** and **10 planned** operations (61 in total). Unmarked operations match the code in `apps/api`.
+    This spec lists **60 implemented** and **10 planned** operations (70 in total). Unmarked operations match the code in `apps/api`.
 
     ## Conventions
     - All monetary values are in **integer paise** (1 INR = 100 paise)
@@ -58,6 +58,8 @@ tags:
     description: Shopping cart
   - name: Wishlist
     description: Saved items (the heart)
+  - name: Reviews
+    description: Ratings and reviews on a saree (reading is public; writing needs a delivered order)
   - name: Checkout
     description: Quote and order placement
   - name: Orders
@@ -70,6 +72,8 @@ tags:
     description: Admin stock management
   - name: "Admin: Orders"
     description: Admin order operations
+  - name: "Admin: Reviews"
+    description: Hide or delete a customer's review (owner, catalog_editor)
   - name: "Admin: Reports"
     description: Admin reporting
   - name: "Admin: Users"
@@ -595,6 +599,84 @@ components:
                 weaveMethod:
                   type: string
                   nullable: true
+
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        title:
+          type: string
+          nullable: true
+        body:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        verified:
+          type: boolean
+          description: >-
+            True when the review is tied to a delivered order ("Verified purchase"). Every review written through the API is.
+        reviewer:
+          type: string
+          description: The customer's name as saved on their profile, or `Customer` when they have none. Shown to everyone.
+
+    ReviewSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          nullable: true
+          description: Average of the published ratings, one decimal place; null when there are none
+        total:
+          type: integer
+          description: Number of published reviews (hidden ones are not counted)
+        breakdown:
+          type: object
+          description: How many published reviews gave each rating
+          properties:
+            "1": { type: integer }
+            "2": { type: integer }
+            "3": { type: integer }
+            "4": { type: integer }
+            "5": { type: integer }
+
+    ReviewsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+        hasMore:
+          type: boolean
+        nextCursor:
+          type: string
+          nullable: true
+          description: >-
+            The `createdAt` (ISO date) of the last review on this page. Send it back as `cursor` for the next page.
+            Anything that is not a date is refused with 400 `INVALID_CURSOR`.
+
+    CreateReviewBody:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        title:
+          type: string
+          maxLength: 100
+        body:
+          type: string
+          maxLength: 2000
 
     ProductDetail:
       type: object
@@ -1157,6 +1239,10 @@ components:
           type: integer
         totalPaise:
           type: integer
+        productSlug:
+          type: string
+          nullable: true
+          description: The saree's slug, so the order screens can open the product (and from there its reviews). Null when the product no longer exists.
         productImageUrl:
           type: string
           nullable: true
@@ -2460,6 +2546,169 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/products/{slug}/reviews:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Reviews]
+      summary: Published reviews of a saree
+      description: >-
+        Public, newest first, 10 per page. Hidden reviews are never returned. Page on with the
+        `nextCursor` of the previous page (`?cursor=`). A `cursor` that is not a date is a 400
+        `INVALID_CURSOR`. 404 `PRODUCT_NOT_FOUND` for an unknown or unpublished saree.
+      operationId: getProductReviews
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: The `nextCursor` of the previous page
+      responses:
+        "200":
+          description: A page of reviews
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ReviewsPage'
+        "400":
+          description: The cursor is not a date (`INVALID_CURSOR`)
+        "404":
+          description: Unknown or unpublished saree (`PRODUCT_NOT_FOUND`)
+    post:
+      tags: [Reviews]
+      summary: Write a review
+      description: >-
+        Only a customer with a **delivered** order that contains this saree can review it (403
+        `MUST_PURCHASE_BEFORE_REVIEWING` otherwise), and only once per saree (409 `ALREADY_REVIEWED`,
+        also when two requests arrive together: the database's unique key decides). Rating 1 to 5
+        (whole number); the title (up to 100) and text (up to 2000 characters) are optional.
+        Anything else in the body is refused.
+      operationId: createReview
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewBody'
+      responses:
+        "201":
+          description: The review as saved (`id`, `rating`, `title`, `body`, `createdAt`)
+        "400":
+          description: Validation error
+        "403":
+          description: No delivered order for this saree (`MUST_PURCHASE_BEFORE_REVIEWING`)
+        "404":
+          description: Unknown or unpublished saree (`PRODUCT_NOT_FOUND`)
+        "409":
+          description: Already reviewed (`ALREADY_REVIEWED`)
+    patch:
+      tags: [Reviews]
+      summary: Change your review
+      description: >-
+        Same body as writing one. **The apps do not offer this** (the product rule is one review,
+        not editable once submitted), but the API still accepts it; 404 `REVIEW_NOT_FOUND` when
+        the customer has no review of this saree.
+      operationId: updateReview
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewBody'
+      responses:
+        "200":
+          description: The review as saved
+        "404":
+          description: No review of this saree (`REVIEW_NOT_FOUND`)
+    delete:
+      tags: [Reviews]
+      summary: Delete your review
+      description: >-
+        Removes the customer's own review (the website offers this; the app does not yet). They can
+        then write a new one. 404 `REVIEW_NOT_FOUND` when there is none.
+      operationId: deleteOwnReview
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: "`{ deleted: true }`"
+        "404":
+          description: No review of this saree (`REVIEW_NOT_FOUND`)
+  /api/v1/products/{slug}/reviews/summary:
+    get:
+      tags: [Reviews]
+      summary: Average rating and count per star
+      description: Public. Counts published reviews only. `average` is null when there are none.
+      operationId: getReviewSummary
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The summary
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - properties:
+                      data:
+                        $ref: '#/components/schemas/ReviewSummary'
+        "404":
+          description: Unknown or unpublished saree (`PRODUCT_NOT_FOUND`)
+  /api/v1/products/{slug}/reviews/my:
+    get:
+      tags: [Reviews]
+      summary: My review of this saree
+      description: "`{ review }`, with `review` null when the customer has not written one."
+      operationId: getMyReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "`{ review: { id, rating, title, body, createdAt } | null }`"
+        "404":
+          description: Unknown or unpublished saree (`PRODUCT_NOT_FOUND`)
+  /api/v1/products/{slug}/reviews/can-review:
+    get:
+      tags: [Reviews]
+      summary: Can this customer write a review now?
+      description: >-
+        `{ canReview }`: true when the customer has a delivered order with this saree and has not
+        reviewed it yet. What the apps use to show or hide the "Write a review" button.
+      operationId: canReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "`{ canReview: boolean }`"
   /api/v1/orders:
     post:
       tags: [Checkout]
@@ -3659,6 +3908,50 @@ paths:
   # ────────────────────────────────────────────
   # ADMIN: REPORTS
   # ────────────────────────────────────────────
+  /api/v1/admin/reviews/{id}/hide:
+    patch:
+      tags: ["Admin: Reviews"]
+      summary: Hide a review
+      description: >-
+        Sets the review to `hidden`: it disappears from the saree's list and from the average and
+        count, but stays in the database (and the customer still cannot write another). Roles:
+        owner, catalog_editor (other roles get 403). `id` must be a UUID (400 otherwise); 404
+        `REVIEW_NOT_FOUND`. There is no admin screen for this yet.
+      operationId: adminHideReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: "`{ id, status: hidden }`"
+        "400":
+          description: The id is not a UUID
+        "403":
+          description: The admin's role may not do this
+        "404":
+          description: No such review (`REVIEW_NOT_FOUND`)
+  /api/v1/admin/reviews/{id}:
+    delete:
+      tags: ["Admin: Reviews"]
+      summary: Delete a review for good
+      description: >-
+        Removes the row. The customer can then write a new review of that saree. Roles: owner,
+        catalog_editor. There is no admin screen for this yet.
+      operationId: adminDeleteReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        "200":
+          description: "`{ deleted: true }`"
+        "400":
+          description: The id is not a UUID
+        "403":
+          description: The admin's role may not do this
+        "404":
+          description: No such review (`REVIEW_NOT_FOUND`)
   /api/v1/admin/reports/orders:
     get:
       tags: ["Admin: Reports"]
