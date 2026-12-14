@@ -460,6 +460,64 @@ export async function getProductBySlug(slug: string): Promise<Product> {
   return request<Product>(`/api/v1/products/${slug}`);
 }
 
+// ── Reviews ──
+
+export interface Review {
+  id: string;
+  rating: number;
+  title: string | null;
+  body: string | null;
+  createdAt: string;
+  verified: boolean;
+  reviewer: string;
+}
+
+export interface ReviewSummary {
+  average: number | null;
+  total: number;
+  breakdown: Record<number, number>;
+}
+
+export interface ReviewsPage {
+  items: Review[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export async function getReviewSummary(slug: string): Promise<ReviewSummary> {
+  return request<ReviewSummary>(`/api/v1/products/${slug}/reviews/summary`);
+}
+
+export async function getReviews(slug: string, cursor?: string): Promise<ReviewsPage> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return request<ReviewsPage>(`/api/v1/products/${slug}/reviews${q}`);
+}
+
+export async function getMyReview(slug: string): Promise<{ review: Review | null }> {
+  await loadToken();
+  return request<{ review: Review | null }>(`/api/v1/products/${slug}/reviews/my`);
+}
+
+export async function canReview(slug: string): Promise<{ canReview: boolean }> {
+  await loadToken();
+  return request<{ canReview: boolean }>(`/api/v1/products/${slug}/reviews/can-review`);
+}
+
+export async function submitReview(slug: string, data: { rating: number; title?: string; body?: string }): Promise<Review> {
+  await loadToken();
+  return request<Review>(`/api/v1/products/${slug}/reviews`, { method: 'POST', body: JSON.stringify(data) });
+}
+
+export async function updateReview(slug: string, data: { rating: number; title?: string; body?: string }): Promise<Review> {
+  await loadToken();
+  return request<Review>(`/api/v1/products/${slug}/reviews`, { method: 'PATCH', body: JSON.stringify(data) });
+}
+
+export async function deleteReview(slug: string): Promise<void> {
+  await loadToken();
+  await request(`/api/v1/products/${slug}/reviews`, { method: 'DELETE' });
+}
+
 // ── Order endpoints ──
 
 /** The address the customer chose at checkout, frozen on the order */
@@ -483,6 +541,7 @@ export interface OrderItem {
   qty: number;
   unitPricePaise: number;
   totalPaise: number;
+  productSlug?: string | null;
   /** the small photo of the saree; the reply to placing an order has none, the order page does */
   imageUrl?: string | null;
 }

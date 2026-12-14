@@ -28,6 +28,7 @@ import { describeLoadFailure, type LoadFailure } from '@/lib/load-failure';
 import { useWishlist } from '@/lib/wishlist-context';
 import { readLocalCart, saveLocalCart } from '@/lib/cart-events';
 import { shareProduct } from '@/lib/share';
+import ProductReviews from '@/components/ProductReviews';
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -499,6 +500,9 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Reviews */}
+        {product && <ProductReviews slug={product.slug} />}
 
         {/* You may also like */}
         {relatedProducts.length > 0 && (

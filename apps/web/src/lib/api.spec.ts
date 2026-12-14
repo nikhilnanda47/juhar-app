@@ -233,3 +233,91 @@ describe('web API client', () => {
     expect(result.hasMore).toBe(false);
   });
 });
+
+describe('web API client — reviews', () => {
+  it('getReviewSummary: GETs /api/v1/products/:slug/reviews/summary (public)', async () => {
+    serve(() => ok({ average: 4.2, total: 6, breakdown: { 1: 0, 2: 1, 3: 0, 4: 2, 5: 3 } }));
+    const api = signedIn();
+
+    const result = await api.getReviewSummary('kantha-silk');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews/summary');
+    expect(result.average).toBe(4.2);
+    expect(result.total).toBe(6);
+  });
+
+  it('getReviews: GETs /api/v1/products/:slug/reviews and returns paginated items', async () => {
+    const reviewStub = { id: 'r1', rating: 5, title: 'Lovely', body: null, createdAt: '2026-12-01T10:00:00Z', verified: true, reviewer: 'Alice' };
+    serve(() => ok({ items: [reviewStub], hasMore: false, nextCursor: null }));
+    const api = signedIn();
+
+    const page = await api.getReviews('kantha-silk');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews');
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0].reviewer).toBe('Alice');
+  });
+
+  it('getReviews: appends cursor query param for the next page', async () => {
+    serve(() => ok({ items: [], hasMore: false, nextCursor: null }));
+    const api = signedIn();
+
+    await api.getReviews('kantha-silk', '2026-12-01T10:00:00.000Z');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews?cursor=2026-12-01T10%3A00%3A00.000Z');
+  });
+
+  it('getMyReview: GETs /reviews/my with auth header', async () => {
+    serve(() => ok({ review: null }));
+    const api = signedIn('TOK');
+
+    const result = await api.getMyReview('kantha-silk');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews/my');
+    expect(calls[0].auth).toBe('Bearer TOK');
+    expect(result.review).toBeNull();
+  });
+
+  it('submitReview: POSTs to /reviews with rating, title, body', async () => {
+    serve(() => ok({ id: 'r1', rating: 4, title: 'Nice', body: 'Great quality.' }));
+    const api = signedIn('TOK');
+
+    await api.submitReview('kantha-silk', { rating: 4, title: 'Nice', body: 'Great quality.' });
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews');
+    expect(calls[0].body).toEqual({ rating: 4, title: 'Nice', body: 'Great quality.' });
+  });
+
+  it('updateReview: PATCHes /reviews with updated data', async () => {
+    serve(() => ok({ id: 'r1', rating: 5 }));
+    const api = signedIn('TOK');
+
+    await api.updateReview('kantha-silk', { rating: 5 });
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews');
+    expect(calls[0].body).toMatchObject({ rating: 5 });
+    const req = (global as any).fetch.mock.calls[0][1] as RequestInit;
+    expect(req.method).toBe('PATCH');
+  });
+
+  it('deleteReview: DELETEs /reviews with auth', async () => {
+    serve(() => ok({ deleted: true }));
+    const api = signedIn('TOK');
+
+    await api.deleteReview('kantha-silk');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews');
+    const req = (global as any).fetch.mock.calls[0][1] as RequestInit;
+    expect(req.method).toBe('DELETE');
+  });
+
+  it('canReview: GETs /reviews/can-review with auth', async () => {
+    serve(() => ok({ canReview: true }));
+    const api = signedIn('TOK');
+
+    const result = await api.canReview('kantha-silk');
+
+    expect(calls[0].path).toBe('/api/v1/products/kantha-silk/reviews/can-review');
+    expect(result.canReview).toBe(true);
+  });
+});
