@@ -632,39 +632,42 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ```
 ┌─────────────────────────────┐
-│                      Skip → │  ← Ghost button, top-right
+│  JUHAR(wordmark)    Skip →  │  ← Gold-vine JUHAR wordmark left, Skip right
 │                             │
-│    ┌───────────────────┐    │
-│    │   Illustration    │    │  ← Simple, flat, minimal color
-│    │   or Product      │    │
-│    │   Photo           │    │
-│    └───────────────────┘    │
+│  ┌───────────────────────┐  │
+│  │                       │  │
+│  │      Photograph       │  │  ← Large rounded photo (radius 28)
+│  │                       │  │
+│  └───────────────────────┘  │
 │                             │
-│    Handwoven with care      │  ← Noto Serif, 24px
+│     Rooted in Tradition     │  ← Noto Serif, 28px
 │                             │
-│    Sambalpuri sarees made   │  ← DM Sans, 14px, #6B6B6B
-│    by master weavers from   │     Center-aligned
-│    Western Odisha.          │
+│   Discover the timeless     │  ← DM Sans, 16px, centered
+│   beauty of Sambalpuri...   │
 │                             │
-│         ● ○ ○               │  ← Active dot: #8B3A4A
+│         ━━ ○ ○              │  ← Active dot: a burgundy pill
 │                             │
 │  ┌─────────────────────────┐│
-│  │     Start Shopping      ││  ← Page 3 only; Pages 1-2: "Next →"
-│  └─────────────────────────┘│
+│  │       Next  →           ││  ← Full-width pill button;
+│  └─────────────────────────┘│     page 3: "Start Exploring →"
+│  ◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇  │  ← Faint ikat band along the bottom edge
 └─────────────────────────────┘
 ```
 
 **3 Pages:**
 
-| Page | Headline | Subtext |
-|------|----------|---------|
-| 1 | Handwoven with care | Sambalpuri sarees made by master weavers from Western Odisha. |
-| 2 | Direct from the loom | No middlemen. Fair prices for weavers, honest prices for you. |
-| 3 | Delivered to your door | Cash on delivery. Easy returns. 5–7 day shipping. |
+| Page | Photo | Headline | Subtext |
+|------|-------|----------|---------|
+| 1 | A weaver at a handloom | Rooted in Tradition | Discover the timeless beauty of Sambalpuri sarees, woven with generations of skill and heritage. |
+| 2 | Folded Sambalpuri sarees | A World of Sambalpuri | Discover a wide collection of Sambalpuri sarees, from everyday elegance to timeless festive weaves. |
+| 3 | A woman browsing on her phone at home | Tradition at Your Doorstep | Shop your favourite Sambalpuri sarees from the comfort of your home, delivered right to your doorstep. |
 
-- Swipe between pages, dot indicators scale active (1.0→1.3)
-- Pages 1–2: "Next →" ghost button; Page 3: "Start Shopping" primary button
-- "Skip" top-right always visible → goes to Home
+- Colours are the app's own (the headline in the main text colour, the button and active dot in primary burgundy); the dark theme uses the dark wordmark and the dark palette
+- The photo takes the space left on the screen, at most 1.17 times its width, so a short phone gets a shorter photo and the button stays on screen
+- The faint band of ikat diamonds along the bottom edge is drawn in the primary colour at 10% strength (14% in dark mode)
+- Swipe left/right or tap the dots to change page; the photos cross-fade
+- Pages 1–2: "Next →" primary button; Page 3: "Start Exploring →" primary button
+- "Skip →" top-right always visible → goes to Home
 - After completion/skip: `hasOnboarded = true` in AsyncStorage, never shown again
 
 ---
