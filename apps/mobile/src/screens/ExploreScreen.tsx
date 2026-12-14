@@ -9,7 +9,7 @@ import { useTopPadding } from '../utils/safeArea';
 import {
   getCategories, getProducts, getProductFilters, formatPaise,
   type Category, type Product, type ProductFilterOptions, messageOf} from '../services/api';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import { appendUnique } from '../services/paging';
 import {
@@ -34,13 +34,22 @@ export default function ExploreScreen({ navigation }: Props) {
   const topPad = useTopPadding(56);
   // two cards per row, sized from the grid's real width once it is on screen (see HomeScreen's collection tiles)
   const [gridWidth, setGridWidth] = useState(0);
-  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - spacing.margin * 2 - spacing.gutter) / 2) : 0;
+  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - spacing.margin * 2 - spacing.gutter - 2) / 2) : 0; // 2 px of slack, as on Home
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const { refreshWishlist } = useWishlist();
   // the hearts are read again whenever the Shop comes back into view (something may have changed elsewhere)
   useFocusEffect(useCallback(() => { refreshWishlist(); }, [refreshWishlist]));
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // A tap on a Home collection tile arrives as a category in the screen's parameters: choose that chip, then clear the
+  // parameter so it is applied once (the chips can then be changed freely, and tapping the same tile again works)
+  const wantedSlug = (useRoute().params as { categorySlug?: string } | undefined)?.categorySlug;
+  useEffect(() => {
+    if (!wantedSlug || categories.length === 0) return; // wait for the chips to load
+    const match = categories.find((c) => c.slug === wantedSlug);
+    if (match) setSelectedCategory(match.id);
+    navigation.setParams({ categorySlug: undefined });
+  }, [wantedSlug, categories, navigation]);
   const [sort, setSort] = useState<ShopSort>('newest');
   const [sortOpen, setSortOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -811,6 +820,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.margin,
     gap: spacing.gutter,
   },

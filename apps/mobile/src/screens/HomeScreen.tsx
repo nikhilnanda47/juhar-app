@@ -28,7 +28,7 @@ export default function HomeScreen() {
   // two collection tiles per row: sized from the grid's real width once it is on screen (a width worked out at start-up was
   // wrong in a window of another size, and percentage widths did not draw on the phone)
   const [gridWidth, setGridWidth] = useState(0);
-  const tileSize = gridWidth > 0 ? Math.floor((gridWidth - spacing.gutter) / 2) : 0;
+  const tileSize = gridWidth > 0 ? Math.floor((gridWidth - spacing.gutter - 2) / 2) : 0; // 2 px of slack: a rounded-up width must never push the second tile onto a new row
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -314,6 +314,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   collectionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: spacing.gutter,
   },
   collectionCard: {

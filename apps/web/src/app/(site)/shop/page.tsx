@@ -17,6 +17,7 @@ export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [addressRead, setAddressRead] = useState(false); // the category in the page address has been read (the first list waits for it)
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sort, setSort] = useState<ShopSort>('newest');
@@ -41,8 +42,31 @@ export default function ShopPage() {
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const suggReqId = useRef(0);
 
+  // The Home page's collection tiles link here as /shop?category=<slug>: open on that category
   useEffect(() => {
-    getCategories().then((c) => setCategories(c.filter((cat) => cat.active !== false))).catch(() => {});
+    setActiveCategory(new URLSearchParams(window.location.search).get('category'));
+    setAddressRead(true);
+  }, []);
+
+  // Choosing a category (or All) also updates the address, so the page can be shared or reloaded
+  const chooseCategory = (slug: string | null) => {
+    setActiveCategory(slug);
+    window.history.replaceState(null, '', slug ? `/shop?category=${encodeURIComponent(slug)}` : '/shop');
+  };
+
+  useEffect(() => {
+    getCategories()
+      .then((c) => {
+        const list = c.filter((cat) => cat.active !== false);
+        setCategories(list);
+        // a link to a category that does not exist (an old or mistyped one) shows all the sarees instead of waiting forever
+        const wanted = new URLSearchParams(window.location.search).get('category');
+        if (wanted && !list.some((cat) => cat.slug === wanted)) {
+          setActiveCategory(null);
+          window.history.replaceState(null, '', '/shop');
+        }
+      })
+      .catch(() => setActiveCategory(null)); // without the category list the choice cannot be applied
   }, []);
 
   // What the filters can be chosen from (read from the catalog, so a choice always matches something)
@@ -99,6 +123,7 @@ export default function ShopPage() {
   // filters really changed", so a new but identical filters object does not reload the list.)
   const appliedRef = useLatest(appliedFilters);
   useEffect(() => {
+    if (!addressRead) return; // the category in the address is not read yet
     if (activeCategory && !categoryId) return; // categories are still loading
     const mine = ++requestId.current;
     setLoading(true);
@@ -113,7 +138,7 @@ export default function ShopPage() {
       })
       .catch(() => { if (mine === requestId.current) setLoadError('Could not load sarees. Please try again.'); })
       .finally(() => { if (mine === requestId.current) setLoading(false); });
-  }, [categoryId, activeCategory, searchTerm, sort, filtersKey, appliedRef]);
+  }, [addressRead, categoryId, activeCategory, searchTerm, sort, filtersKey, appliedRef]);
 
   const loadMore = async () => {
     if (!cursor || loadingMore) return;
@@ -298,7 +323,7 @@ export default function ShopPage() {
               ? 'bg-primary text-white shadow-sm'
               : 'bg-surface text-text-secondary hover:bg-surface-container-low'
           }`}
-          onClick={() => setActiveCategory(null)}
+          onClick={() => chooseCategory(null)}
         >
           All
         </button>
@@ -310,7 +335,7 @@ export default function ShopPage() {
                 ? 'bg-primary text-white shadow-sm'
                 : 'bg-surface text-text-secondary hover:bg-surface-container-low'
             }`}
-            onClick={() => setActiveCategory(cat.slug)}
+            onClick={() => chooseCategory(cat.slug)}
           >
             {cat.name}
           </button>
@@ -402,7 +427,7 @@ export default function ShopPage() {
           </p>
           {(searchTerm || filterCount > 0 || activeCategory) && (
             <button
-              onClick={() => { setSearch(''); setFilters(NO_FILTERS); setActiveCategory(null); }}
+              onClick={() => { setSearch(''); setFilters(NO_FILTERS); chooseCategory(null); }}
               className="btn-outline px-8"
             >
               Browse all
