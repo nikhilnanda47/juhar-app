@@ -52,6 +52,10 @@ export default function ExploreScreen({ navigation }: Props) {
     if (match) setSelectedCategory(match.id);
     navigation.setParams({ categorySlug: undefined });
   }, [wantedSlug, categories, navigation]);
+  // The Home search bar opens the Shop with the search box ready to type in: focus it once the screen has loaded, then clear the
+  // parameter so it happens once
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const wantSearchFocus = !!(useRoute().params as { focusSearch?: boolean } | undefined)?.focusSearch;
   const [sort, setSort] = useState<ShopSort>('newest');
   const [sortOpen, setSortOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -66,6 +70,15 @@ export default function ExploreScreen({ navigation }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true); // first load of the screen
+  useEffect(() => {
+    if (!wantSearchFocus || loading) return;
+    // focus first, then clear the parameter (clearing it re-runs this effect, which must not cancel the focus)
+    const t = setTimeout(() => {
+      searchRef.current?.focus();
+      navigation.setParams({ focusSearch: undefined });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [wantSearchFocus, loading, navigation]);
   const [listLoading, setListLoading] = useState(false); // a new category, sort, search or filter is loading
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -234,6 +247,7 @@ export default function ExploreScreen({ navigation }: Props) {
       <View style={styles.searchBar}>
         <SearchIcon size={20} color={colors.textTertiary} strokeWidth={1.5} />
         <TextInput
+          ref={searchRef}
           style={styles.searchInput}
           placeholder="Search handwoven sarees, weaves..."
           placeholderTextColor={colors.textTertiary}

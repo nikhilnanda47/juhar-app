@@ -1,4 +1,4 @@
-import { welcomePhotoUrl } from './welcomeMedia';
+import { welcomePhotoUrl } from './siteMedia';
 
 describe('welcomePhotoUrl', () => {
   it('points at welcome/slide-N.jpg in the media bucket', () => {
@@ -21,5 +21,19 @@ describe('welcomePhotoUrl', () => {
   it('is null for a page number that does not exist', () => {
     expect(welcomePhotoUrl(-1, 'https://media.juhar.co.in')).toBeNull();
     expect(welcomePhotoUrl(3, 'https://media.juhar.co.in')).toBeNull();
+  });
+});
+
+import { homeBannerUrl } from './siteMedia';
+
+describe('homeBannerUrl', () => {
+  it('points at home/banner-N.jpg in the media bucket', () => {
+    expect(homeBannerUrl(0, 'https://media.juhar.co.in')).toBe('https://media.juhar.co.in/home/banner-1.jpg');
+    expect(homeBannerUrl(2, 'https://media.juhar.co.in/')).toBe('https://media.juhar.co.in/home/banner-3.jpg');
+  });
+  it('is null without a usable media address or for a banner that does not exist', () => {
+    expect(homeBannerUrl(0, undefined)).toBeNull();
+    expect(homeBannerUrl(0, 'nope')).toBeNull();
+    expect(homeBannerUrl(3, 'https://media.juhar.co.in')).toBeNull();
   });
 });

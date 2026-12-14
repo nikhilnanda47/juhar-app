@@ -511,7 +511,7 @@ The web app (`localhost:3001`) mirrors all mobile app features with responsive l
 
 | Route | Mobile Layout | Desktop Layout |
 |-------|---------------|----------------|
-| `/` (Home) | Sub-header + hero + horizontal scroll arrivals | Full-width hero + 4-col grid |
+| `/` (Home) | Sub-header + hero + horizontal scroll arrivals (the app's Home is the layout in 13.9) | Full-width hero + 4-col grid |
 | `/shop` | Search + chips + 2-col grid | Search (max-w-xl) + filter chips + 5-col grid |
 | `/shop/[slug]` | Stacked image → info + sticky bottom CTA, ratings and reviews below | 55/45 split (sticky image + thumbnails / info + inline CTA), ratings and reviews below (see 13.23) |
 | `/cart` | Stacked items + price summary | 2-col (items / sticky price sidebar) |
@@ -854,45 +854,50 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ### 13.9 Home (Screen 9)
 
-**Purpose:** Main landing. Collections + new arrivals.
+**Purpose:** Main landing. Search, a banner, collections and new arrivals.
 
 ```
 ┌─────────────────────────────┐
-│    Juhar                   │  ← Noto Serif, 24px, #8B3A4A
+│ JUHAR(wordmark)          ♡  │  ← Wordmark left; heart = wishlist
+│ ┌─────────────────────────┐ │
+│ │ 🔍 Search sarees, ...   │ │  ← Pill search bar; tap opens Shop with
+│ └─────────────────────────┘ │     the search box ready to type in
+│ ┌─────────────────────────┐ │
+│ │ ROOTED IN TRADITION     │ │  ← Banner, 190px tall, swipe sideways
+│ │ ─                 [photo]│ │     Burgundy panel fading into a photo
+│ │ Discover the      [photo]│ │
+│ │ Beauty of         [photo]│ │
+│ │ Sambalpuri        [photo]│ │
+│ │ (Explore Collection →)  │ │  ← Outlined button
+│ └─────────────────────────┘ │
+│           ━━ ○ ○            │  ← Banner dots
 │                             │
-│  ┌─────────────────────────┐│
-│  │     Hero Image          ││  ← Full-width, 16:9, 12px radius
-│  │     (featured saree)    ││     Tappable → Explore filtered
-│  └─────────────────────────┘│
+│ Shop by Collection View all→│  ← Noto Serif, 22px + link
+│ ┌──────────┐ ┌──────────┐   │
+│ │  photo   │ │  photo   │   │  ← 2×2 grid, 12px gap; photo on top,
+│ │ Everyday │ │Signature │   │     name in a card strip below
+│ └──────────┘ └──────────┘   │     Tap → Shop on that collection
+│ ┌──────────┐ ┌──────────┐   │
+│ │ Heritage │ │Celebrat. │   │
+│ └──────────┘ └──────────┘   │
 │                             │
-│    Collections              │  ← Noto Serif, 18px
-│                             │
-│  ┌──────────┐ ┌──────────┐ │  ← 2×2 grid, 12px gap
-│  │  Silk    │ │  Cotton  │ │     1:1 ratio, 12px radius
-│  └──────────┘ └──────────┘ │     Name: 14px, white, dark gradient
-│  ┌──────────┐ ┌──────────┐ │     Tap → Explore filtered
-│  │  Pasapali│ │  Ikat    │ │
-│  └──────────┘ └──────────┘ │
-│                             │
-│    New Arrivals    See all →│  ← Section title + ghost link
-│                             │
-│  ┌────────┐ ┌────────┐ ┌───│  ← Horizontal scroll, 160px cards
-│  │  img   │ │  img   │ │   │     12px gap, standard product card
-│  │  3:4   │ │  3:4   │ │   │     Latest 8 from API
-│  ├────────┤ ├────────┤ ├───│
-│  │Name    │ │Name    │ │   │
-│  │₹3,500  │ │₹2,800  │ │   │
-│  └────────┘ └────────┘ └───│
-│                             │
-├─────────────────────────────┤
-│ Home  Shop  Cart Orders Acc │
+│ New Arrivals       View all→│
+│ ┌──────────┐ ┌──────────┐   │  ← 2-column grid, 6 sarees, 4:3 photo,
+│ │ img    ♡ │ │ img    ♡ │   │     heart on the photo
+│ │ Name     │ │ Name     │   │
+│ │ ₹2,200   │ │ ₹5,200   │   │
+│ └──────────┘ └──────────┘   │
 └─────────────────────────────┘
+        (floating tab bar)
 ```
 
-- **Pictures (website and app):** the hero shows the photo of the newest saree that has one, with the "Handwoven archive / Sambalpuri Baandha Silk" text over a dark gradient. Each collection tile shows the photo of its category's newest published saree (`coverImage` on `GET /categories`; a category's own `imageUrl` wins when set). While there is no photo the box keeps its soft placeholder colour. A dedicated banner picture can replace the hero later.
+- **Header:** the JUHAR wordmark (light and dark versions) and a heart that opens the wishlist (the sign-in prompt if the customer is not signed in). The old "WESTERN ODISHA" label and refresh button are gone (pull down to refresh).
+- **Search bar:** a pill-shaped button, not a text box: tapping it opens the Shop tab with the cursor in its search box.
+- **Banner:** three slides, swiped sideways with dots below; each slide has a small gold eyebrow line, a Noto Serif headline, an outlined button and a photo on the right; tapping anywhere on it opens the Shop. Slide 1: "ROOTED IN TRADITION / Discover the Beauty of Sambalpuri / Explore Collection"; slides 2 and 3 are first drafts ("NEW ARRIVALS / Fresh from the Loom / See What’s New" and "HANDWOVEN IN ODISHA / Every Saree Tells a Story / Shop Sarees"). The photos come from the media bucket as `home/banner-1.jpg`, `home/banner-2.jpg`, `home/banner-3.jpg` (build setting `EXPO_PUBLIC_MEDIA_URL`); until then, or if one cannot be loaded, the placeholder pictures built into the app are shown. Colours are the app's own (burgundy panel, bronze accents).
+- **Shop by Collection:** each tile shows the photo of its category's newest published saree (`coverImage` on `GET /categories`; a category's own `imageUrl` wins when set), with the category name in a card strip below it. While there is no photo the box keeps its soft placeholder colour.
+- **New Arrivals:** the newest 6 sarees in two columns, each card with the saree's photo (4:3), a heart that saves the whole saree (filled when any colour of it is saved), its name, price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line.
 - Pull-to-refresh with branded spinner
 - Shimmer skeleton on first load
-- Sections separated by 32px whitespace
 - No trust badges, no authenticity section, no footer strip
 
 ---
