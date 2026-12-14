@@ -45,6 +45,10 @@ describe('coming soon gate: switch on', () => {
     expect(middleware(req('/')).headers.get('x-robots-tag')).toBeNull();
   });
 
+  it.each(['/brand/juhar-logo-light.webp', '/brand/og-juhar.jpg', '/favicon.ico', '/robots.txt'])('never gates the file %s', (path) => {
+    expect(passesThrough(middleware(req(path)))).toBe(true);
+  });
+
   it('serves /coming-soon itself', () => {
     expect(passesThrough(middleware(req('/coming-soon')))).toBe(true);
   });

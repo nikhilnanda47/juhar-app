@@ -17,6 +17,10 @@ const LANDING = '/coming-soon';
 
 export function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
+
+  // Pictures, icons and other files (the logo on the Coming Soon page itself) are never gated. Real pages have no dot.
+  if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next();
+
   const closed = process.env.COMING_SOON === 'true';
 
   if (!closed) {

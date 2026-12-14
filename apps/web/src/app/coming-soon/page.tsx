@@ -17,6 +17,13 @@ export const metadata: Metadata = {
     url: `${SITE}/`,
     siteName: 'Juhar',
     type: 'website',
+    images: [{ url: `${SITE}/brand/og-juhar.jpg`, width: 1200, height: 630, alt: 'Juhar — a tradition worth wearing' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Juhar — Coming Soon',
+    description: 'Handwoven Sambalpuri sarees from the weavers of Western Odisha. Our store opens soon.',
+    images: [`${SITE}/brand/og-juhar.jpg`],
   },
 };
 
@@ -30,35 +37,33 @@ const PILLARS = [
   'Delivered to your door',
 ];
 
-function Motif() {
-  // A row of small diamonds, a nod to the borders of a Sambalpuri saree
-  return (
-    <svg width="120" height="12" viewBox="0 0 120 12" fill="none" aria-hidden="true" className="text-accent">
-      <line x1="0" y1="6" x2="34" y2="6" stroke="currentColor" strokeWidth="1" />
-      {[46, 60, 74].map((x) => (
-        <path key={x} d={`M${x} 1 L${x + 5} 6 L${x} 11 L${x - 5} 6 Z`} fill="currentColor" />
-      ))}
-      <line x1="86" y1="6" x2="120" y2="6" stroke="currentColor" strokeWidth="1" />
-    </svg>
-  );
-}
-
 export default function ComingSoonPage() {
   return (
-    <main className="flex-1 flex flex-col items-center justify-center text-center px-6 py-16 min-h-screen bg-background">
+    // The logo pictures carry their own background (white, and a near-black), so the page takes the same colours
+    // and the picture merges into it
+    <main className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 min-h-screen bg-white dark:bg-[#140b09]">
       <div className="max-w-2xl w-full flex flex-col items-center">
-        <span className="label-upper mb-6">WESTERN ODISHA</span>
+        <img
+          src="/brand/juhar-logo-light.webp"
+          alt="Juhar — a tradition worth wearing"
+          width={1000}
+          height={1000}
+          className="block dark:hidden w-[min(80vw,360px)] sm:w-[360px] h-auto mb-4 select-none"
+          draggable={false}
+        />
+        <img
+          src="/brand/juhar-logo-dark.webp"
+          alt="Juhar — a tradition worth wearing"
+          width={1000}
+          height={1000}
+          loading="lazy"
+          className="hidden dark:block w-[min(80vw,360px)] sm:w-[360px] h-auto mb-4 select-none"
+          draggable={false}
+        />
 
-        <h1 className="flex items-baseline justify-center gap-3 mb-6">
-          <span className="font-serif text-5xl sm:text-6xl text-primary">Juhar</span>
-          <span className="font-sans text-xl sm:text-2xl text-on-surface-variant/80">ଜୁହାର୍</span>
-        </h1>
-
-        <Motif />
-
-        <p className="font-serif text-headline-lg-mobile sm:text-headline-lg text-text-primary mt-8 mb-4">
+        <h1 className="font-serif text-headline-lg-mobile sm:text-headline-lg text-text-primary mb-4">
           Something handwoven is on its way.
-        </p>
+        </h1>
         <p className="font-sans text-body-lg text-text-secondary mb-8 max-w-xl">
           Juhar is how we say hello in Western Odisha. We are bringing Sambalpuri handloom sarees from our weavers
           to your doorstep, and our store opens soon.
