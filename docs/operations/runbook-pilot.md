@@ -66,6 +66,20 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 The value is baked into the build. **After changing it, redeploy.**
 
+**Coming Soon page (website only).** While the store is not open, the website shows a branded Coming Soon page at every address
+(the API, admin panel and mobile app are not affected). Set these on the **website** project, in the **Production**
+environment only, so preview deployments stay open for testing:
+
+| Name | Value |
+|---|---|
+| `COMING_SOON` | `true` shows the Coming Soon page to every visitor. Delete it or set it to `false` to open the store. |
+| `PREVIEW_SECRET` | a long random word. Opening `https://juhar.co.in/?preview=<that word>` once lets that browser see the real site for 30 days (`/?preview=off` goes back to the visitor view). With it unset, nobody can get past the page. |
+| `NEXT_PUBLIC_INSTAGRAM_URL` | optional, for example `https://www.instagram.com/<handle>`: shows the "Follow our journey" button |
+
+Redeploy after changing any of them. The page and the switch live in `apps/web/src/app/coming-soon/page.tsx` and
+`apps/web/src/middleware.ts`. Only the home address is left open to search engines; every other address carries `noindex`
+while the page is up.
+
 Project settings for each Vercel project: **Root Directory** = `apps/web` (or `apps/admin`), and keep
 **Include source files outside of the Root Directory** switched on (the monorepo needs `packages/shared` and the root
 install). The install and build commands come from the project's `vercel.json`.
@@ -154,7 +168,8 @@ Migrations run **before** the new code starts, and the old code keeps running un
 
 ## 7. Opening the site to customers
 
-Only when all of these are true:
+Only when all of these are true (then turn the Coming Soon page off: remove `COMING_SOON` from the website's Production
+variables and redeploy):
 
 - Real SMS is working (tracker item 27): `OTP_PROVIDER` is the real provider and **`MOCK_OTP_ALLOWED_PHONES` is removed**.
 - Database backups are on and a restore has been tried (item 68).

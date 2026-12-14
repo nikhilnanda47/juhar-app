@@ -1,0 +1,100 @@
+import type { Metadata } from 'next';
+import { Instagram, Mail } from 'lucide-react';
+
+// The page every visitor to the website sees while the store is not open yet (see src/middleware.ts for the switch).
+// Outside the (site) group on purpose: no header, cart or bottom bar, since there is nothing to shop yet.
+
+const SITE = 'https://juhar.co.in';
+
+export const metadata: Metadata = {
+  title: 'Juhar — Handwoven Sambalpuri Sarees, Coming Soon',
+  description: 'Juhar brings handwoven Sambalpuri sarees from the weavers of Western Odisha to your doorstep. Our store opens soon.',
+  // Every address on the site shows this page while it is closed; only the home address is meant to be found in search
+  alternates: { canonical: `${SITE}/` },
+  openGraph: {
+    title: 'Juhar — Coming Soon',
+    description: 'Handwoven Sambalpuri sarees from the weavers of Western Odisha. Our store opens soon.',
+    url: `${SITE}/`,
+    siteName: 'Juhar',
+    type: 'website',
+  },
+};
+
+// Optional: set NEXT_PUBLIC_INSTAGRAM_URL (e.g. https://www.instagram.com/yourhandle) and the button appears.
+const INSTAGRAM_URL = process.env.NEXT_PUBLIC_INSTAGRAM_URL;
+const EMAIL = 'hello@juhar.co.in';
+
+const PILLARS = [
+  'Handwoven in Western Odisha',
+  'Straight from the weaver',
+  'Delivered to your door',
+];
+
+function Motif() {
+  // A row of small diamonds, a nod to the borders of a Sambalpuri saree
+  return (
+    <svg width="120" height="12" viewBox="0 0 120 12" fill="none" aria-hidden="true" className="text-accent">
+      <line x1="0" y1="6" x2="34" y2="6" stroke="currentColor" strokeWidth="1" />
+      {[46, 60, 74].map((x) => (
+        <path key={x} d={`M${x} 1 L${x + 5} 6 L${x} 11 L${x - 5} 6 Z`} fill="currentColor" />
+      ))}
+      <line x1="86" y1="6" x2="120" y2="6" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export default function ComingSoonPage() {
+  return (
+    <main className="flex-1 flex flex-col items-center justify-center text-center px-6 py-16 min-h-screen bg-background">
+      <div className="max-w-2xl w-full flex flex-col items-center">
+        <span className="label-upper mb-6">WESTERN ODISHA</span>
+
+        <h1 className="flex items-baseline justify-center gap-3 mb-6">
+          <span className="font-serif text-5xl sm:text-6xl text-primary">Juhar</span>
+          <span className="font-sans text-xl sm:text-2xl text-on-surface-variant/80">ଜୁହାର୍</span>
+        </h1>
+
+        <Motif />
+
+        <p className="font-serif text-headline-lg-mobile sm:text-headline-lg text-text-primary mt-8 mb-4">
+          Something handwoven is on its way.
+        </p>
+        <p className="font-sans text-body-lg text-text-secondary mb-8 max-w-xl">
+          Juhar is how we say hello in Western Odisha. We are bringing Sambalpuri handloom sarees from our weavers
+          to your doorstep, and our store opens soon.
+        </p>
+
+        <span className="inline-block rounded-full border border-accent text-accent-dark dark:text-accent px-5 py-2 font-sans text-label-md uppercase tracking-widest mb-10">
+          Coming soon
+        </span>
+
+        <ul className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-center items-center gap-3 sm:gap-x-8 text-body-md text-text-secondary mb-10">
+          {PILLARS.map((p) => (
+            <li key={p} className="flex items-center gap-2 whitespace-nowrap">
+              <span aria-hidden="true" className="text-accent">&#9670;</span>
+              {p}
+            </li>
+          ))}
+        </ul>
+
+        {INSTAGRAM_URL && (
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary px-8 mb-4"
+          >
+            <Instagram size={18} aria-hidden="true" />
+            Follow our journey
+          </a>
+        )}
+        <a href={`mailto:${EMAIL}`} className="inline-flex items-center gap-2 text-body-md text-text-secondary hover:text-primary">
+          <Mail size={16} aria-hidden="true" />
+          {EMAIL}
+        </a>
+      </div>
+
+      <p className="mt-16 text-body-sm text-text-tertiary">&copy; Juhar. All rights reserved.</p>
+    </main>
+  );
+}
