@@ -462,7 +462,7 @@ Used for: filters, sort options, address selection on larger screens
 - No floating animated elements
 - No spinners (use skeleton shimmer) — except pull-to-refresh branded spinner
 - Ease curves: `ease-out` for enters, `ease-in` for exits
-- Pulsing reserved for splash screen loading dots only
+- Pulsing is not used on the splash screen any more (it has a loading bar)
 
 ### Implementation: `AnimatedUI.tsx`
 
@@ -475,7 +475,7 @@ Reusable animation components in `apps/mobile/src/components/AnimatedUI.tsx`:
 | `ScalePress` | Scale to 0.97 on press, spring back on release | Home hero, interactive cards |
 | `StaggeredList` | Renders children with incremental delay | List animations |
 | `BounceIn` | Spring scale 0→1 with opacity | OrderSuccess checkmark |
-| `Pulse` | Subtle infinite scale pulse (splash dots only) | SplashScreen |
+| `Pulse` | Subtle infinite scale pulse | (not currently used) |
 
 ---
 
@@ -610,24 +610,19 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 ┌─────────────────────────────┐
 │                             │
 │                             │
-│                             │
-│                             │
-│          [Juhar Logo]      │  ← Centered, Noto Serif
-│           ଜୁହାର୍              │  ← Odia script below, 14px caption
-│                             │
-│                             │
-│                             │
+│     [ Juhar full logo ]     │  ← Emblem, JUHAR wordmark and
+│   A TRADITION WORTH WEARING │     tagline, one picture
+│       ━━━━━━━━━───          │  ← Thin loading bar, fills while the app opens
 │                             │
 │                             │
 └─────────────────────────────┘
 ```
 
-- Background: `#FAFAF7`
-- "Juhar" wordmark: Noto Serif, 32px, `#8B3A4A`
-- "ଜୁହାର୍" subtitle: DM Sans, 14px, `#6B6B6B`
-- Duration: 1.5–2s (or until API health check returns)
-- Animation: Logo fades in (opacity 0→1, 400ms ease-out), cross-fade to next screen
-- No tagline, no illustration, no decorative background
+- Logo: the full Juhar logo (emblem, JUHAR wordmark and tagline) as one picture, about 82% of the screen width (at most 340px), centred slightly above the middle. The light and dark pictures are the same ones the website uses
+- Background: white in light mode, `#140B09` in dark mode (the same colour as the picture's own background, so no edge shows)
+- Loading bar: 132px wide, 3px tall, under the logo. Burgundy fill on a faint track (bronze in dark mode). It appears after the logo and fills over the 2.5 seconds before the app opens
+- Duration: 2.5s
+- Animation: the logo fades in and grows slightly (opacity 0→1, scale 0.96→1, 900ms ease-out)
 
 ---
 
