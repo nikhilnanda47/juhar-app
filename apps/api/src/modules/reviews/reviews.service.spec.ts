@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ReviewsService } from './reviews.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -186,6 +186,14 @@ describe('ReviewsService', () => {
           where: expect.objectContaining({ createdAt: { lt: new Date(cursorDate) } }),
         }),
       );
+    });
+
+    it('rejects a cursor that is not a date with 400 INVALID_CURSOR instead of a server error', async () => {
+      prisma.product.findUnique.mockResolvedValue(publishedProduct());
+
+      await expect(service.list(SLUG, 'not-a-date')).rejects.toThrow(BadRequestException);
+      await expect(service.list(SLUG, 'not-a-date')).rejects.toThrow('INVALID_CURSOR');
+      expect(prisma.review.findMany).not.toHaveBeenCalled();
     });
 
     it('returns an empty page for a product with no reviews', async () => {

@@ -43,6 +43,7 @@ const CATALOG: Record<string, Wording> = {
   MUST_PURCHASE_BEFORE_REVIEWING: 'You can only review a product after it has been delivered to you.',
   ALREADY_REVIEWED: 'You have already submitted a review for this product.',
   REVIEW_NOT_FOUND: 'We could not find that review. It may have already been removed.',
+  INVALID_CURSOR: 'That page link is not valid. Please reload the reviews and try again.',
 
   // Stock handling (admin side)
   STOCK_WOULD_GO_NEGATIVE: 'That would take the stock below what is already reserved for customers\' orders. Cancel or ship those orders first, or choose a bigger number.',

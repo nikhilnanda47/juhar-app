@@ -1,10 +1,11 @@
 import {
-  Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards,
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { JwtAuthGuard, AdminAuthGuard, RolesGuard } from '../auth/guards';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 // ── Public & customer endpoints ──
@@ -78,19 +79,20 @@ export class ReviewsController {
 @ApiTags('Admin: Reviews')
 @Controller('api/v1/admin/reviews')
 @UseGuards(JwtAuthGuard, AdminAuthGuard, RolesGuard)
+@Roles('owner', 'catalog_editor')
 @ApiBearerAuth()
 export class ReviewsAdminController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
   @Patch(':id/hide')
   @ApiOperation({ summary: 'Hide a review (soft-delete visible to admin only)' })
-  hide(@Param('id') id: string) {
+  hide(@Param('id', ParseUUIDPipe) id: string) {
     return this.reviewsService.adminHide(id);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Permanently delete a review' })
-  delete(@Param('id') id: string) {
+  delete(@Param('id', ParseUUIDPipe) id: string) {
     return this.reviewsService.adminDelete(id);
   }
 }

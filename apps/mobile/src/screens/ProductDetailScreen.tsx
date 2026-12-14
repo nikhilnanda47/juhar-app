@@ -112,6 +112,18 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
     }, [])
   );
 
+  // The rating summary is read every time this screen comes back into view (not just when the saree loads), so a review
+  // written on the Reviews screens shows up here straight away instead of after the saree is reopened.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getReviewSummary(slug)
+        .then((sum) => { if (!cancelled) setReviewSummary(sum); })
+        .catch(() => {});
+      return () => { cancelled = true; };
+    }, [slug])
+  );
+
   // Arriving from a saved item (or a heart on the shop): open on the colour that is saved, so the
   // heart reads "saved" instead of showing another colour as not saved
   useEffect(() => {
@@ -131,10 +143,6 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       try {
         const related = await getProducts({ limit: '6' });
         setRelatedProducts((related.items || []).filter((p) => p.slug !== slug).slice(0, 6));
-      } catch {}
-      try {
-        const sum = await getReviewSummary(slug);
-        setReviewSummary(sum);
       } catch {}
     } catch (err) {
       setError(messageOf(err, 'Product not found'));

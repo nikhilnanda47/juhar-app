@@ -1,5 +1,5 @@
 import {
-  ConflictException, ForbiddenException,
+  BadRequestException, ConflictException, ForbiddenException,
   Injectable, NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -59,10 +59,18 @@ export class ReviewsService {
   async list(slug: string, cursor?: string) {
     const productId = await this.resolveProductId(slug);
 
+    // The cursor is the createdAt of the last review on the previous page (an ISO date).
+    // Anything else is a bad request, not a server error.
+    let before: Date | undefined;
+    if (cursor) {
+      before = new Date(cursor);
+      if (Number.isNaN(before.getTime())) throw new BadRequestException('INVALID_CURSOR');
+    }
+
     const where: Prisma.ReviewWhereInput = {
       productId,
       status: 'published',
-      ...(cursor ? { createdAt: { lt: new Date(cursor) } } : {}),
+      ...(before ? { createdAt: { lt: before } } : {}),
     };
 
     const reviews = await this.prisma.review.findMany({

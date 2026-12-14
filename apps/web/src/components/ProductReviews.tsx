@@ -13,20 +13,20 @@ function SummaryBar({ summary }: { summary: ReviewSummary }) {
   return (
     <div className="flex gap-6 items-center mb-6">
       <div className="text-center min-w-[72px]">
-        <div className="text-4xl font-bold text-amber-500">{summary.average?.toFixed(1) ?? '—'}</div>
+        <div className="text-4xl font-bold text-accent">{summary.average?.toFixed(1) ?? '—'}</div>
         <StarRating value={Math.round(summary.average ?? 0)} size={16} />
-        <div className="text-xs text-gray-500 mt-1">{summary.total} review{summary.total !== 1 ? 's' : ''}</div>
+        <div className="text-xs text-text-tertiary mt-1">{summary.total} review{summary.total !== 1 ? 's' : ''}</div>
       </div>
       <div className="flex-1 space-y-1">
         {[5, 4, 3, 2, 1].map((star) => {
           const count = summary.breakdown[star] ?? 0;
           const pct = summary.total > 0 ? Math.round((count / summary.total) * 100) : 0;
           return (
-            <div key={star} className="flex items-center gap-2 text-xs text-gray-600">
+            <div key={star} className="flex items-center gap-2 text-xs text-text-secondary">
               <span className="w-4 text-right">{star}</span>
-              <span style={{ color: '#f59e0b' }}>★</span>
-              <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden">
-                <div className="bg-amber-400 h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
+              <span className="text-accent">★</span>
+              <div className="flex-1 bg-surface-container-high rounded-full h-2 overflow-hidden">
+                <div className="bg-accent h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
               </div>
               <span className="w-6 text-right">{count}</span>
             </div>
@@ -63,11 +63,11 @@ function ReviewForm({ slug, onSaved }: {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="border border-gray-200 rounded-xl p-4 mb-6 bg-gray-50">
-      <h3 className="font-semibold mb-3 text-gray-800">Write a review</h3>
+    <form onSubmit={handleSubmit} className="border border-border rounded-xl p-4 mb-6 bg-surface-container-low">
+      <h3 className="font-semibold mb-3 text-text-primary">Write a review</h3>
       <div className="mb-3">
-        <span className="text-sm text-gray-600 mr-2">Your rating</span>
-        <StarRating value={rating} interactive onChange={setRating} size={28} />
+        <span className="text-sm text-text-secondary mr-2">Your rating</span>
+        <StarRating value={rating} interactive onChange={(v) => { setRating(v); setError(''); }} size={28} />
       </div>
       <input
         type="text"
@@ -75,7 +75,7 @@ function ReviewForm({ slug, onSaved }: {
         value={title}
         maxLength={100}
         onChange={(e) => setTitle(e.target.value)}
-        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        className="w-full border border-border bg-surface text-text-primary rounded-lg px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-accent"
       />
       <textarea
         placeholder="Tell others about this product…"
@@ -83,13 +83,13 @@ function ReviewForm({ slug, onSaved }: {
         maxLength={2000}
         rows={4}
         onChange={(e) => setBody(e.target.value)}
-        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
+        className="w-full border border-border bg-surface text-text-primary rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-accent resize-none"
       />
-      {error && <p className="text-red-600 text-sm mb-2">{error}</p>}
+      {error && <p className="text-error text-sm mb-2">{error}</p>}
       <button
         type="submit"
         disabled={submitting}
-        className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-5 py-2 rounded-lg disabled:opacity-60"
+        className="bg-accent hover:bg-accent-dark text-white text-sm font-semibold px-5 py-2 rounded-lg disabled:opacity-60"
       >
         {submitting ? 'Submitting…' : 'Submit review'}
       </button>
@@ -98,36 +98,36 @@ function ReviewForm({ slug, onSaved }: {
 }
 
 // ── Single review card ────────────────────────────────────
-function ReviewCard({ review, isOwn, onDelete }: { review: Review; isOwn: boolean; onDelete?: () => void }) {
+function ReviewCard({ review, isOwn, onDelete }: { review: Review; isOwn: boolean; onDelete?: () => void | Promise<void> }) {
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
     if (!onDelete) return;
     setDeleting(true);
-    onDelete();
+    Promise.resolve(onDelete()).finally(() => setDeleting(false));
   };
 
   return (
-    <div className="border-b border-gray-100 pb-4 mb-4 last:border-0 last:mb-0">
+    <div className="border-b border-border pb-4 mb-4 min-w-0 last:border-0 last:mb-0">
       <div className="flex items-center gap-2 mb-1">
         <StarRating value={review.rating} size={14} />
         {review.verified && (
-          <span className="text-xs text-green-600 font-medium bg-green-50 px-1.5 py-0.5 rounded">Verified purchase</span>
+          <span className="text-xs text-success font-medium bg-success/10 px-1.5 py-0.5 rounded">Verified purchase</span>
         )}
         {isOwn && (
-          <span className="text-xs text-amber-600 font-medium bg-amber-50 px-1.5 py-0.5 rounded">Your review</span>
+          <span className="text-xs text-accent font-medium bg-accent/10 px-1.5 py-0.5 rounded">Your review</span>
         )}
       </div>
-      {review.title && <p className="font-semibold text-sm text-gray-800 mb-1">{review.title}</p>}
-      {review.body && <p className="text-sm text-gray-600 leading-relaxed mb-2">{review.body}</p>}
-      <div className="flex items-center gap-3 text-xs text-gray-400">
+      {review.title && <p className="font-semibold text-sm text-text-primary mb-1 break-words [overflow-wrap:anywhere]">{review.title}</p>}
+      {review.body && <p className="text-sm text-text-secondary leading-relaxed mb-2 break-words [overflow-wrap:anywhere]">{review.body}</p>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary">
         <span>{review.reviewer}</span>
         <span>·</span>
         <span>{new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
         {isOwn && onDelete && (
           <>
             <span>·</span>
-            <button onClick={handleDelete} disabled={deleting} className="text-red-500 hover:underline">
+            <button onClick={handleDelete} disabled={deleting} className="text-error hover:underline">
               {deleting ? 'Deleting…' : 'Delete'}
             </button>
           </>
@@ -209,7 +209,7 @@ export default function ProductReviews({ slug }: { slug: string }) {
 
   return (
     <section className="mt-10">
-      <h2 className="text-xl font-bold mb-4 text-gray-900">Reviews & Ratings</h2>
+      <h2 className="text-xl font-bold mb-4 text-text-primary">Reviews & Ratings</h2>
 
       {summary && summary.total > 0 && <SummaryBar summary={summary} />}
 
@@ -217,7 +217,7 @@ export default function ProductReviews({ slug }: { slug: string }) {
       {loggedIn && canSubmit && !showForm && (
         <button
           onClick={() => setShowForm(true)}
-          className="mb-5 text-sm font-semibold text-amber-600 border border-amber-400 rounded-lg px-4 py-2 hover:bg-amber-50"
+          className="mb-5 text-sm font-semibold text-accent border border-accent rounded-lg px-4 py-2 hover:bg-accent/10"
         >
           + Write a review
         </button>
@@ -239,7 +239,7 @@ export default function ProductReviews({ slug }: { slug: string }) {
       ))}
 
       {reviews.length === 0 && !myReview && (
-        <p className="text-gray-400 text-sm py-4">
+        <p className="text-text-tertiary text-sm py-4">
           {loggedIn
             ? 'No reviews yet. Buy this saree and be the first to review it!'
             : 'No reviews yet.'}
@@ -250,7 +250,7 @@ export default function ProductReviews({ slug }: { slug: string }) {
         <button
           onClick={loadMore}
           disabled={loadingMore}
-          className="text-sm text-amber-600 hover:underline disabled:opacity-60 mt-2"
+          className="text-sm text-accent hover:underline disabled:opacity-60 mt-2"
         >
           {loadingMore ? 'Loading…' : 'Load more reviews'}
         </button>
