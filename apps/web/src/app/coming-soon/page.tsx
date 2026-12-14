@@ -27,8 +27,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Optional: set NEXT_PUBLIC_INSTAGRAM_URL (e.g. https://www.instagram.com/yourhandle) and the button appears.
-const INSTAGRAM_URL = process.env.NEXT_PUBLIC_INSTAGRAM_URL;
+// Our Instagram page. Set NEXT_PUBLIC_INSTAGRAM_URL (Vercel) to point the button somewhere else.
+const INSTAGRAM_URL = process.env.NEXT_PUBLIC_INSTAGRAM_URL || 'https://www.instagram.com/juhar.official/';
 const EMAIL = 'hello@juhar.co.in';
 
 const PILLARS = [

@@ -74,7 +74,7 @@ environment only, so preview deployments stay open for testing:
 |---|---|
 | `COMING_SOON` | `true` shows the Coming Soon page to every visitor. Delete it or set it to `false` to open the store. |
 | `PREVIEW_SECRET` | a long random word. Opening `https://juhar.co.in/?preview=<that word>` once lets that browser see the real site for 30 days (`/?preview=off` goes back to the visitor view). With it unset, nobody can get past the page. |
-| `NEXT_PUBLIC_INSTAGRAM_URL` | optional, for example `https://www.instagram.com/<handle>`: shows the "Follow our journey" button |
+| `NEXT_PUBLIC_INSTAGRAM_URL` | optional: where the "Follow our journey" button points. Unset, it points to https://www.instagram.com/juhar.official/ |
 
 Redeploy after changing any of them. The page and the switch live in `apps/web/src/app/coming-soon/page.tsx` and
 `apps/web/src/middleware.ts`. Only the home address is left open to search engines; every other address carries `noindex`
