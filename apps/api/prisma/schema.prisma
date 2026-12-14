@@ -24,6 +24,7 @@ model User {
   cartItems     CartItem[]
   orders        Order[]
   wishlistItems WishlistItem[]
+  reviews       Review[]
   /// set when this login is also a staff member (every admin is a user; see AdminUser.userId)
   adminUser     AdminUser?
 
@@ -105,6 +106,7 @@ model Product {
   category Category        @relation(fields: [categoryId], references: [id])
   variants ProductVariant[]
   media    ProductMedia[]
+  reviews  Review[]
 
   @@index([categoryId])
   @@index([publishStatus])
@@ -279,6 +281,7 @@ model Order {
   returns      Return[]
   refunds      Refund[]
   reservations InventoryReservation[]
+  reviews      Review[]
 
   @@index([userId, createdAt])
   @@index([status])
@@ -288,7 +291,7 @@ model Order {
 }
 
 // ─────────────────────────────────────────────
-// 11. ORDER ITEMS
+// 11b. ORDER ITEMS
 // ─────────────────────────────────────────────
 model OrderItem {
   id              String   @id @default(uuid()) @db.Uuid
@@ -421,7 +424,33 @@ model Refund {
 }
 
 // ─────────────────────────────────────────────
-// 16. ADMIN USERS
+// 16. REVIEWS
+// ─────────────────────────────────────────────
+model Review {
+  id           String   @id @default(uuid()) @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  orderId      String?  @map("order_id") @db.Uuid
+  rating       Int      // 1–5
+  title        String?  @db.VarChar(100)
+  body         String?  @db.Text
+  /// published (visible), hidden (admin-muted)
+  status       String   @default("published") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+  order   Order?  @relation(fields: [orderId], references: [id])
+
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+  @@index([userId])
+  @@map("reviews")
+}
+
+// ─────────────────────────────────────────────
+// 17. ADMIN USERS
 // ─────────────────────────────────────────────
 model AdminUser {
   id          String    @id @default(uuid()) @db.Uuid

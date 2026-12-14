@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StackActions } from '@react-navigation/native';
 import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +14,8 @@ import { startCartRefresh } from '../services/cartRefresh';
 import HomeScreen from '../screens/HomeScreen';
 import ExploreScreen from '../screens/ExploreScreen';
 import ProductDetailScreen from '../screens/ProductDetailScreen';
+import ReviewsScreen from '../screens/ReviewsScreen';
+import WriteReviewScreen from '../screens/WriteReviewScreen';
 import CartScreen from '../screens/CartScreen';
 import SelectAddressScreen from '../screens/SelectAddressScreen';
 import AddAddressScreen from '../screens/AddAddressScreen';
@@ -43,6 +46,8 @@ function ExploreStackScreen() {
     }}>
       <ExploreStack.Screen name="ExploreList" component={ExploreScreen} options={{ headerShown: false }} />
       <ExploreStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
+      <ExploreStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />
+      <ExploreStack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerTitle: 'Write a Review' }} />
     </ExploreStack.Navigator>
   );
 }
@@ -78,6 +83,9 @@ function OrdersStackScreen() {
     }}>
       <OrdersStack.Screen name="OrdersList" component={OrdersScreen} options={{ headerShown: false }} />
       <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ headerTitle: 'Order Details' }} />
+      <OrdersStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
+      <OrdersStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />
+      <OrdersStack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerTitle: 'Write a Review' }} />
     </OrdersStack.Navigator>
   );
 }
@@ -212,7 +220,17 @@ export default function TabNavigator() {
         name="Orders"
         component={OrdersStackScreen}
         listeners={({ navigation }) => ({
-          tabPress: (e) => { e.preventDefault(); navigation.navigate('Orders', { screen: 'OrdersList' }); },
+          tabPress: (e) => {
+            e.preventDefault();
+            // Pop the Orders stack back to its root before switching to it,
+            // so a ProductDetail pushed from OrderDetail doesn't persist across tab switches.
+            const state = navigation.getState();
+            const ordersRoute = state?.routes?.find((r: { name: string; state?: { key?: string } }) => r.name === 'Orders');
+            if (ordersRoute?.state?.key) {
+              navigation.dispatch({ ...StackActions.popToTop(), target: ordersRoute.state.key });
+            }
+            navigation.navigate('Orders');
+          },
         })}
       />
       <Tab.Screen

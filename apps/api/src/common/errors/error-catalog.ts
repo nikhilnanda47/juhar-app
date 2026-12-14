@@ -38,6 +38,13 @@ const CATALOG: Record<string, Wording> = {
   ALREADY_IN_WISHLIST: 'This saree is already in your wishlist.',
   WISHLIST_ITEM_NOT_FOUND: 'That saree is not in your wishlist.',
 
+  // Reviews
+  PRODUCT_NOT_FOUND: 'We could not find this product. It may have been removed.',
+  MUST_PURCHASE_BEFORE_REVIEWING: 'You can only review a product after it has been delivered to you.',
+  ALREADY_REVIEWED: 'You have already submitted a review for this product.',
+  REVIEW_NOT_FOUND: 'We could not find that review. It may have already been removed.',
+  INVALID_CURSOR: 'That page link is not valid. Please reload the reviews and try again.',
+
   // Stock handling (admin side)
   STOCK_WOULD_GO_NEGATIVE: 'That would take the stock below what is already reserved for customers\' orders. Cancel or ship those orders first, or choose a bigger number.',
   STOCK_NO_CHANGE: 'That would not change the stock.',

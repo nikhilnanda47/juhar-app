@@ -44,6 +44,7 @@ interface DetailItem {
   qty: number;
   unitPricePaise: number;
   totalPaise: number;
+  productSlug?: string | null;
 }
 interface DetailShipment {
   id: string;
@@ -139,12 +140,14 @@ export class OrdersService {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, userId },
       include: {
-        items: true,
+        items: { include: { variant: { select: { product: { select: { slug: true } } } } } },
         shipments: true,
       },
     });
     if (!order) throw new NotFoundException('Order not found');
-    const detail = this.toOrderDetail(order);
+    // inject productSlug before formatting
+    const itemsWithSlug = order.items.map((i) => ({ ...i, productSlug: i.variant?.product?.slug ?? null }));
+    const detail = this.toOrderDetail({ ...order, items: itemsWithSlug });
     // a small photo next to each saree (the colour's own photo when there is one)
     const photos = await this.media.thumbnailsForVariants(order.items.map((i) => i.variantId));
     return { ...detail, items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })) };
@@ -552,6 +555,7 @@ export class OrdersService {
         qty: i.qty,
         unitPricePaise: i.unitPricePaise,
         totalPaise: i.totalPaise,
+        productSlug: i.productSlug ?? null,
       })) || [],
       shipments: order.shipments?.map((s) => ({
         id: s.id,

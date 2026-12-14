@@ -16,6 +16,7 @@ import { addToLocalCart } from '../services/localCart';
 import {
   getProductBySlug,
   getProducts,
+  getReviewSummary,
   formatPaise,
   addToCart,
   checkDelivery,
@@ -24,6 +25,7 @@ import {
   type DeliveryCheck,
   type Product,
   type ProductVariant,
+  type ReviewSummary,
 } from '../services/api';
 import { useWishlist } from '../contexts/WishlistContext';
 import { showAlert } from '../utils/showAlert';
@@ -70,6 +72,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const [pinErrorRef, setPinErrorRef] = useState('');
   const pinRequest = useRef(0); // only the newest question may show its answer
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
   // The photo gallery: a row of full-width photos you swipe through, with dots underneath
   const [photoIndex, setPhotoIndex] = useState(0);
   const [heroWidth, setHeroWidth] = useState(0);
@@ -107,6 +110,18 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
     useCallback(() => {
       setAddedToCart(false);
     }, [])
+  );
+
+  // The rating summary is read every time this screen comes back into view (not just when the saree loads), so a review
+  // written on the Reviews screens shows up here straight away instead of after the saree is reopened.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getReviewSummary(slug)
+        .then((sum) => { if (!cancelled) setReviewSummary(sum); })
+        .catch(() => {});
+      return () => { cancelled = true; };
+    }, [slug])
   );
 
   // Arriving from a saved item (or a heart on the shop): open on the colour that is saved, so the
@@ -460,6 +475,32 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
 
         <View style={styles.divider} />
 
+        {/* Reviews — tap to open the dedicated reviews screen */}
+        <TouchableOpacity
+          style={styles.reviewsRow}
+          activeOpacity={0.7}
+          onPress={() => product && navigation.push('Reviews', { slug, productTitle: product.title })}
+        >
+          <View style={styles.reviewsRowLeft}>
+            <Text style={styles.reviewsRowTitle}>Reviews & Ratings</Text>
+            {reviewSummary && reviewSummary.total > 0 ? (
+              <View style={styles.reviewsRowMeta}>
+                <Text style={styles.reviewsStars}>
+                  {'★'.repeat(Math.round(reviewSummary.average ?? 0))}{'☆'.repeat(5 - Math.round(reviewSummary.average ?? 0))}
+                </Text>
+                <Text style={styles.reviewsRowCount}>
+                  {reviewSummary.average?.toFixed(1)} · {reviewSummary.total} review{reviewSummary.total !== 1 ? 's' : ''}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.reviewsRowCount}>No reviews yet — be the first!</Text>
+            )}
+          </View>
+          <ChevronLeft size={18} color={colors.textTertiary} style={{ transform: [{ rotate: '180deg' }] }} />
+        </TouchableOpacity>
+
+        <View style={styles.divider} />
+
         {/* You May Also Like */}
         {relatedProducts.length > 0 && (
           <View style={styles.relatedSection}>
@@ -642,6 +683,15 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   taxNote: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 6 },
 
   // Shared
+  reviewsRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+  },
+  reviewsRowLeft: { flex: 1 },
+  reviewsRowTitle: { fontSize: 15, fontFamily: 'DMSans-SemiBold', color: colors.textPrimary, marginBottom: 4 },
+  reviewsRowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reviewsStars: { color: '#F59E0B', fontSize: 14, letterSpacing: 1 },
+  reviewsRowCount: { fontSize: 13, color: colors.textSecondary, fontFamily: 'DMSans-Regular' },
   divider: { height: 1, backgroundColor: colors.borderMedium },
   section: { paddingHorizontal: spacing.margin, paddingVertical: spacing.md },
   sectionHeaderRow: {
