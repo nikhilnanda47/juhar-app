@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme, type ColorPalette } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import { spacing, borderRadius } from '../theme';
 import { getProducts, getCategories, formatPaise, type Product, type Category } from '../services/api';
@@ -23,6 +24,7 @@ import type { ScreenNavigation } from '../navigation/types';
 export default function HomeScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(56);
   // two collection tiles per row: sized from the grid's real width once it is on screen (a width worked out at start-up was
@@ -65,7 +67,7 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 100 + tabOffset }]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
       }

@@ -6,6 +6,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { MapPin, Plus, Phone, Pencil, ShieldCheck, ArrowRight, Leaf } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, type Address } from '../services/api';
 import type { ScreenNavigation } from '../navigation/types';
 
@@ -13,6 +14,7 @@ interface Props { navigation: ScreenNavigation; }
 
 export default function SelectAddressScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -130,11 +132,11 @@ export default function SelectAddressScreen({ navigation }: Props) {
           </View>
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
 
       {selected && (
-        <View style={styles.stickyBar}>
+        <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
           <View style={styles.stickyInfo}>
             <Text style={styles.stickyLabel}>
               Deliver to: <Text style={styles.stickyValue}>{selectedAddr?.label || 'Address'} ({selectedAddr?.pinCode})</Text>

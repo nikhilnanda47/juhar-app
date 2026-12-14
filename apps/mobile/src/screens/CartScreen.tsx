@@ -10,6 +10,7 @@ import {
   ChevronLeft, Truck, ArrowRight, Leaf,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import RefreshButton from '../components/RefreshButton';
 import LoadFailed from '../components/LoadFailed';
@@ -36,6 +37,7 @@ import type { ScreenNavigation } from '../navigation/types';
 export default function CartScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(48);
   const [cart, setCart] = useState<CartResponse | null>(null);
@@ -212,11 +214,11 @@ export default function CartScreen() {
           )}
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
 
       {/* Sticky Bottom Bar */}
-      <View style={styles.stickyBar}>
+      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
         <View style={styles.stickyLeft}>
           <Text style={styles.stickyLabel}>PAYABLE TOTAL</Text>
           <View style={styles.stickyPriceRow}>

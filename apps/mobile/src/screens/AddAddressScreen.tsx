@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Truck, Check } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { createAddress, updateAddress, referenceOf, messageOf, type Address } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
 import type { ScreenNavigation } from '../navigation/types';
@@ -19,6 +20,7 @@ export default function AddAddressScreen({ navigation, route }: Props) {
   const address = route?.params?.address;
   const editing = !!address;
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [recipientName, setRecipientName] = useState(address?.recipientName ?? '');
   const [recipientPhone, setRecipientPhone] = useState((address?.recipientPhone ?? '').replace(/^\+91/, ''));
@@ -75,7 +77,7 @@ export default function AddAddressScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 + tabOffset }]} keyboardShouldPersistTaps="handled">
         <View style={styles.banner}>
           <Truck size={18} color={colors.accent} strokeWidth={2} />
           <Text style={styles.bannerText}>Handcrafted weaves are shipped with insured, climate-safe packaging.</Text>
@@ -157,7 +159,7 @@ export default function AddAddressScreen({ navigation, route }: Props) {
         <View style={{ height: 110 }} />
       </ScrollView>
 
-      <View style={styles.stickyBar}>
+      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
         {started && !isValid && (
           <Text style={styles.hintText}>Still needed to save: {problems.join(', ')}.</Text>
         )}

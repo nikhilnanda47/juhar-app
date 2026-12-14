@@ -340,15 +340,16 @@ LABEL                    ← 12px, text secondary, above input
 ```
 
 - 5 tabs: Home, Shop, Cart, Orders, Account
-- **A floating rounded bar**: inset 16px from each side of the screen, lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), soft shadow, no border
+- **A floating glass bar**: inset 16px from each side of the screen, lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), thin edge line
+- **Frosted glass**: the bar is translucent and blurs what is behind it, so product cards and text show through softly as the screen scrolls under it (a warm ivory tint over the blur in light mode, a dark tint in dark mode)
+- **Solid ivory fallback**: where a live blur can make scrolling slow, the bar is a solid ivory bar (solid dark grey in dark mode) with a soft shadow, same shape. Used on Android, and on any phone where the person turned on "Reduce transparency"
 - **Icons + small labels below** (always visible)
 - Active: a soft pill behind the icon and label (burgundy at about 12% opacity; stronger in dark mode), filled icon + primary burgundy color + burgundy label
 - Inactive: outlined icon + text tertiary + grey label
-- Surface background (white in light mode, dark grey in dark mode); the app background shows around the bar
 - Cart tab: small count badge (burgundy circle, white number)
 - Height: 68px (the same on every phone; the gap below grows with the phone's bottom strip)
 - Label size: 10px, medium weight
-- The bar takes its own space under the screen (it does not float over content), so sticky bars such as Add to Bag and Proceed to Checkout sit directly above it
+- The bar floats over the screens, so every screen leaves room under its last item, and sticky bars (Add to Bag, Proceed to Checkout, Write a Review) sit directly above it
 - **Tapping a tab always opens that tab's first screen** (Shop → the product list, Orders → the orders list, and so on), even when the customer is deep inside it
 
 ### 9.5 Navigation Header

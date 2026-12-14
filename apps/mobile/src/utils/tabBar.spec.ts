@@ -1,4 +1,4 @@
-import { activeTabTint, tabBarMetrics } from './tabBar';
+import { activeTabTint, glassMode, tabBarFootprint, tabBarMetrics } from './tabBar';
 
 describe('tabBarMetrics', () => {
   it('floats the bar 12px above the bottom where the phone has no bottom strip (the browser, older phones)', () => {
@@ -29,5 +29,26 @@ describe('activeTabTint', () => {
   });
   it('falls back to no tint for a colour it cannot add opacity to', () => {
     expect(activeTabTint('rgb(1,2,3)')).toBe('transparent');
+  });
+});
+
+describe('tabBarFootprint', () => {
+  it('is the bar, the gap under it and a small gap above it, so sticky bars and content clear the floating bar', () => {
+    expect(tabBarFootprint(0)).toBe(68 + 12 + 8);
+    expect(tabBarFootprint(34)).toBe(68 + 34 + 8); // an iPhone with a home bar
+  });
+});
+
+describe('glassMode', () => {
+  it('blurs on iPhones and in the browser', () => {
+    expect(glassMode('ios', false)).toBe('blur');
+    expect(glassMode('web', false)).toBe('blur');
+  });
+  it('uses the solid ivory bar on Android, where a live blur can make scrolling slow', () => {
+    expect(glassMode('android', false)).toBe('solid');
+  });
+  it('uses the solid ivory bar when the person turned on Reduce transparency', () => {
+    expect(glassMode('ios', true)).toBe('solid');
+    expect(glassMode('web', true)).toBe('solid');
   });
 });

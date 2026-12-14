@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { submitReview, messageOf } from '../services/api';
 import type { ScreenNavigation } from '../navigation/types';
 
@@ -24,6 +25,7 @@ function StarPicker({ value, onChange }: { value: number; onChange: (v: number) 
 
 export default function WriteReviewScreen() {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const navigation = useNavigation<ScreenNavigation>();
   const route = useRoute<{ key: string; name: string; params: RouteParams }>();
   const { slug, productTitle } = route.params;
@@ -112,7 +114,7 @@ export default function WriteReviewScreen() {
       </ScrollView>
 
       {/* Fixed submit button */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { marginBottom: tabOffset }]}>
         <TouchableOpacity
           style={[styles.submitBtn, (submitting || rating === 0) && styles.submitBtnDisabled]}
           onPress={handleSubmit}

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Truck, Phone, ArrowRight, Package, Handshake } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, getCart, placeOrder, formatPaise, referenceOf, messageOf, type Address, type CartResponse } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
 import ProductImage from '../components/ProductImage';
@@ -19,6 +20,7 @@ interface Props {
 
 export default function OrderReviewScreen({ navigation, route }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { addressId } = route.params;
   const [address, setAddress] = useState<Address | null>(null);
@@ -195,18 +197,18 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
           <Text style={styles.trustText}>Direct fair-trade remuneration guaranteed to weavers</Text>
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
 
       {error ? (
-        <View style={styles.errorBanner}>
+        <View style={[styles.errorBanner, { bottom: 96 + tabOffset }]}>
           <Text style={styles.errorBannerText}>{`Order failed: ${error}`}</Text>
           <ErrorReference id={errorRef} />
         </View>
       ) : null}
 
       {/* Sticky Bottom */}
-      <View style={styles.stickyBar}>
+      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
         <View>
           <Text style={styles.stickyLabel}>{shippingPaise === null ? 'Subtotal' : 'To Pay'}</Text>
           <Text style={styles.stickyPrice}>{formatPaise(totalPaise)}</Text>

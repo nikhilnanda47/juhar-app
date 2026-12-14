@@ -10,6 +10,7 @@ import {
   Package, RefreshCw, Banknote, ShoppingBag, Zap,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import { FadeInUp } from '../components/AnimatedUI';
 import { addToLocalCart } from '../services/localCart';
@@ -51,6 +52,7 @@ type ScrollViewHandle = React.ComponentProps<typeof ScrollView> extends { ref?: 
 export default function ProductDetailScreen({ route, navigation }: Props) {
   const { slug } = route.params;
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(48);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [product, setProduct] = useState<Product | null>(null);
@@ -532,7 +534,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
 
       {/* Toast notification */}
@@ -540,6 +542,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         <RNAnimated.View
           style={[
             styles.toast,
+            { bottom: 100 + tabOffset },
             {
               opacity: toastAnim,
               transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
@@ -552,7 +555,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       )}
 
       {/* Sticky Bottom Bar */}
-      <View style={styles.stickyBar}>
+      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
         <View style={styles.stickyPriceCol}>
           <Text style={styles.stickyPriceLabel}>PRICE</Text>
           <Text style={styles.stickyPrice}>

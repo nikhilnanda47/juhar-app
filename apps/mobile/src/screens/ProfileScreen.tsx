@@ -8,6 +8,7 @@ import {
   LogOut, ChevronRight, FileText, Settings, Sun, Moon, ArrowLeft,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -41,6 +42,7 @@ type Screen = 'loading' | 'loadFailed' | 'login' | 'otp' | 'profile' | 'editName
 export default function ProfileScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors, isDark, toggleTheme } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(56);
   const safeTop = useSafeAreaInsets().top;
@@ -233,7 +235,7 @@ export default function ProfileScreen() {
             )}
           </TouchableOpacity>
         </View>
-        <View style={styles.authContent}>
+        <View style={[styles.authContent, { paddingBottom: 80 + tabOffset }]}>
           <User size={48} color={colors.textTertiary} strokeWidth={1.5} />
           <Text style={styles.authTitle}>Log in to your account</Text>
           <Text style={styles.authSubtext}>Enter your phone number to continue.</Text>
@@ -291,7 +293,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
           <Text style={styles.authPageTitle}>Account</Text>
         </View>
-        <View style={styles.authContent}>
+        <View style={[styles.authContent, { paddingBottom: 80 + tabOffset }]}>
           <Text style={styles.authTitle}>Verify your number</Text>
           <Text style={styles.authSubtext}>
             OTP sent to{' '}
@@ -349,7 +351,7 @@ export default function ProfileScreen() {
   if (screen === 'editName') {
     return (
       <View style={styles.authContainer}>
-        <View style={styles.authContent}>
+        <View style={[styles.authContent, { paddingBottom: 80 + tabOffset }]}>
           <Text style={styles.authTitle}>Welcome to Juhar</Text>
           <Text style={styles.authSubtext}>What should we call you?</Text>
 
@@ -392,7 +394,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       style={styles.scrollContainer}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: safeTop }]}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: safeTop, paddingBottom: 100 + tabOffset }]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => {
           setRefreshing(true);

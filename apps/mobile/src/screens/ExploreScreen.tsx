@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Search as SearchIcon, SlidersHorizontal, Heart, ChevronDown, Check, X } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import {
   getCategories, getProducts, getProductFilters, formatPaise,
@@ -30,6 +31,7 @@ interface Props {
 
 export default function ExploreScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(56);
   // two cards per row, sized from the grid's real width once it is on screen (see HomeScreen's collection tiles)
@@ -215,7 +217,7 @@ export default function ExploreScreen({ navigation }: Props) {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 100 + tabOffset }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
       {/* Title Row */}

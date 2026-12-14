@@ -7,6 +7,7 @@ import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tabBarMetrics, activeTabTint } from '../utils/tabBar';
+import GlassTabBarBackground from './GlassTabBarBackground';
 import { loadToken, getCart } from '../services/api';
 import { getLocalCart, localCartToResponse } from '../services/localCart';
 import { onCartChanged } from '../services/cartEvents';
@@ -195,23 +196,21 @@ export default function TabNavigator() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
         tabBarButton: (props) => <PillTabButton {...props} tint={activeTabTint(colors.primary, isDark)} />,
-        // A floating rounded bar, inset from the screen edges. It still takes its own space under the screen
-        // (it is not drawn over it), so no screen needs extra bottom padding or hides content behind it.
+        // A floating glass bar, drawn over the screens so what they scroll shows through it. Each screen leaves room for
+        // it under its last item (see useTabBarOffset).
+        tabBarBackground: () => <GlassTabBarBackground />,
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          position: 'absolute',
+          left: tabBar.marginHorizontal,
+          right: tabBar.marginHorizontal,
+          bottom: tabBar.marginBottom,
+          backgroundColor: 'transparent',
           borderTopWidth: 0,
           height: tabBar.height,
-          marginHorizontal: tabBar.marginHorizontal,
-          marginBottom: tabBar.marginBottom,
           borderRadius: tabBar.borderRadius,
           paddingTop: 0,
           paddingBottom: 0,
           paddingHorizontal: 6,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          elevation: 10,
         },
         tabBarItemStyle: { flex: 1 },
         tabBarLabelStyle: {
