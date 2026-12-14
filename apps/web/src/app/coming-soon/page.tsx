@@ -65,8 +65,8 @@ export default function ComingSoonPage() {
           Something handwoven is on its way.
         </h1>
         <p className="font-sans text-body-lg text-text-secondary mb-8 max-w-xl">
-          Juhar is how we say hello in Western Odisha. We are bringing Sambalpuri handloom sarees from our weavers
-          to your doorstep, and our store opens soon.
+          Juhar is the greeting of Western Odisha, offered with folded hands. We are bringing you Sambalpuri sarees
+          woven by hand in the region&apos;s weaving villages. Our store opens soon.
         </p>
 
         <span className="inline-block rounded-full border border-accent text-accent-dark dark:text-accent px-5 py-2 font-sans text-label-md uppercase tracking-widest mb-10">
