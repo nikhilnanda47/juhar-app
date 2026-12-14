@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { AppState, Pressable } from 'react-native';
+import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
 import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tabBarMetrics } from '../utils/tabBar';
+import { tabBarMetrics, activeTabTint } from '../utils/tabBar';
 import { loadToken, getCart } from '../services/api';
 import { getLocalCart, localCartToResponse } from '../services/localCart';
 import { onCartChanged } from '../services/cartEvents';
@@ -108,8 +108,36 @@ function AccountStackScreen() {
   );
 }
 
+// One tab of the floating bar: the icon and label sit on a soft rounded pill that is tinted when the tab is active.
+function PillTabButton({ tint, ...props }: BottomTabBarButtonProps & { tint: string }) {
+  const selected = !!props['aria-selected'];
+  return (
+    <Pressable
+      onPress={props.onPress}
+      onLongPress={props.onLongPress ?? undefined}
+      testID={props.testID}
+      role={props.role}
+      aria-label={props['aria-label']}
+      aria-selected={selected}
+      style={[
+        props.style,
+        {
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginVertical: 6,
+          marginHorizontal: 2,
+          borderRadius: 24,
+          backgroundColor: selected ? tint : 'transparent',
+        },
+      ]}
+    >
+      {props.children}
+    </Pressable>
+  );
+}
+
 export default function TabNavigator() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabBar = tabBarMetrics(useSafeAreaInsets().bottom);
   const [cartCount, setCartCount] = useState(0);
   const latestRefresh = useRef(0);
@@ -166,14 +194,26 @@ export default function TabNavigator() {
         },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
+        tabBarButton: (props) => <PillTabButton {...props} tint={activeTabTint(colors.primary, isDark)} />,
+        // A floating rounded bar, inset from the screen edges. It still takes its own space under the screen
+        // (it is not drawn over it), so no screen needs extra bottom padding or hides content behind it.
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
+          borderTopWidth: 0,
           height: tabBar.height,
-          paddingBottom: tabBar.paddingBottom,
-          paddingTop: 10,
+          marginHorizontal: tabBar.marginHorizontal,
+          marginBottom: tabBar.marginBottom,
+          borderRadius: tabBar.borderRadius,
+          paddingTop: 0,
+          paddingBottom: 0,
+          paddingHorizontal: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.12,
+          shadowRadius: 16,
+          elevation: 10,
         },
+        tabBarItemStyle: { flex: 1 },
         tabBarLabelStyle: {
           fontFamily: 'DMSans-Medium',
           fontSize: 10,

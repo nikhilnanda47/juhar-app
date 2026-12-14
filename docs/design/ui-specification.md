@@ -340,13 +340,15 @@ LABEL                    ← 12px, text secondary, above input
 ```
 
 - 5 tabs: Home, Shop, Cart, Orders, Account
+- **A floating rounded bar**: inset 16px from each side of the screen, lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), soft shadow, no border
 - **Icons + small labels below** (always visible)
-- Active: filled icon + primary burgundy color + burgundy label
+- Active: a soft pill behind the icon and label (burgundy at about 12% opacity; stronger in dark mode), filled icon + primary burgundy color + burgundy label
 - Inactive: outlined icon + text tertiary + grey label
-- White background, subtle top border (`#EEEEEE`)
+- Surface background (white in light mode, dark grey in dark mode); the app background shows around the bar
 - Cart tab: small count badge (burgundy circle, white number)
-- Height: 56px + safe area padding
+- Height: 68px (the same on every phone; the gap below grows with the phone's bottom strip)
 - Label size: 10px, medium weight
+- The bar takes its own space under the screen (it does not float over content), so sticky bars such as Add to Bag and Proceed to Checkout sit directly above it
 - **Tapping a tab always opens that tab's first screen** (Shop → the product list, Orders → the orders list, and so on), even when the customer is deep inside it
 
 ### 9.5 Navigation Header

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import TabNavigator from './src/navigation/TabNavigator';
@@ -41,11 +41,21 @@ function AppInner() {
     );
   }
 
+  // The app's own background behind the screens and around the floating tab bar (the default is white, which showed as a
+  // white strip behind the bar in dark mode)
+  const navTheme = {
+    ...DefaultTheme,
+    dark: isDark,
+    colors: { ...DefaultTheme.colors, background: theme.background, card: theme.surface, border: theme.border, text: theme.textPrimary, primary: theme.primary },
+  };
+
   return (
-    <NavigationContainer>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <TabNavigator />
-    </NavigationContainer>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <NavigationContainer theme={navTheme}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <TabNavigator />
+      </NavigationContainer>
+    </View>
   );
 }
 
