@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl, TextInput, Modal,
+  ActivityIndicator, RefreshControl, TextInput,
 } from 'react-native';
 import { Search as SearchIcon, SlidersHorizontal, Heart, ChevronDown, Check, X } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
@@ -14,11 +14,12 @@ import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import { appendUnique } from '../services/paging';
 import {
-  NO_FILTERS, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, priceRangeError,
+  NO_FILTERS, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips,
   removeFilter, shopQuery, sortButtonLabel, type ShopFilters, type ShopSort,
 } from '../services/shopList';
 import { FadeInUp } from '../components/AnimatedUI';
 import Wordmark from '../components/Wordmark';
+import ShopFilterSheet from '../components/ShopFilterSheet';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
@@ -61,7 +62,6 @@ export default function ExploreScreen({ navigation }: Props) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filters, setFilters] = useState<ShopFilters>(NO_FILTERS); // the filters in use
-  const [draft, setDraft] = useState<ShopFilters>(NO_FILTERS); // what is being chosen in the sheet
   const [filterOptions, setFilterOptions] = useState<ProductFilterOptions | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -180,16 +180,13 @@ export default function ExploreScreen({ navigation }: Props) {
     setSort(next);
   };
 
-  const openSheet = () => {
-    setDraft(filters);
-    setSheetOpen(true);
-  };
+  const openSheet = () => setSheetOpen(true);
 
-  const applyFilters = () => {
-    if (priceRangeError(draft)) return;
-    setFilters(draft);
-    setSheetOpen(false);
-  };
+  // How many sarees a choice of filters in the sheet would show (the category, search and sort stay as they are)
+  const countFor = useCallback(
+    (f: ShopFilters) => getProducts(shopQuery({ categoryId: selectedCategory, search: searchTerm, sort, filters: f, limit: 1 })).then((page) => page.total),
+    [selectedCategory, searchTerm, sort],
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -217,7 +214,6 @@ export default function ExploreScreen({ navigation }: Props) {
   };
 
   const chips = filterChips(filters);
-  const draftError = priceRangeError(draft);
 
   if (loading && !refreshing) {
     return (
@@ -461,73 +457,14 @@ export default function ExploreScreen({ navigation }: Props) {
       <View style={{ height: spacing.lg }} />
 
       {/* Filter sheet */}
-      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
-        <View style={styles.sheetBackdrop}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setSheetOpen(false)} accessibilityLabel="Close filters" />
-          <View style={styles.sheet}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Filters</Text>
-              <TouchableOpacity onPress={() => setSheetOpen(false)} accessibilityLabel="Close filters">
-                <X size={22} color={colors.textPrimary} strokeWidth={1.5} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ paddingBottom: spacing.md }}>
-              {([
-                ['fabric', 'Fabric', filterOptions?.fabrics ?? []],
-                ['weaveMethod', 'Weave', filterOptions?.weaveMethods ?? []],
-                ['color', 'Colour', filterOptions?.colors ?? []],
-              ] as const).map(([key, label, options]) => (
-                options.length > 0 && (
-                  <View key={key} style={styles.sheetGroup}>
-                    <Text style={styles.sheetGroupLabel}>{label}</Text>
-                    <View style={styles.optionWrap}>
-                      {options.map((o) => {
-                        const on = draft[key] === o;
-                        return (
-                          <TouchableOpacity
-                            key={o}
-                            style={[styles.optionChip, on && styles.optionChipOn]}
-                            onPress={() => setDraft({ ...draft, [key]: on ? null : o })}
-                            accessibilityLabel={`${label} ${o}`}
-                          >
-                            <Text style={[styles.optionChipText, on && styles.optionChipTextOn]}>{o}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-                )
-              ))}
-              <View style={styles.sheetGroup}>
-                <Text style={styles.sheetGroupLabel}>Price (₹)</Text>
-                <View style={styles.priceRow}>
-                  {([['minRupees', 'Lowest'], ['maxRupees', 'Highest']] as const).map(([key, label]) => (
-                    <TextInput
-                      key={key}
-                      style={styles.priceInput}
-                      placeholder={label}
-                      placeholderTextColor={colors.textTertiary}
-                      keyboardType="number-pad"
-                      value={draft[key]}
-                      onChangeText={(text) => setDraft({ ...draft, [key]: text })}
-                      accessibilityLabel={`${label} price`}
-                    />
-                  ))}
-                </View>
-                {!!draftError && <Text style={styles.priceError}>{draftError}</Text>}
-              </View>
-            </ScrollView>
-            <View style={styles.sheetActions}>
-              <TouchableOpacity style={styles.clearBtn} onPress={() => setDraft(NO_FILTERS)}>
-                <Text style={styles.clearBtnText}>Clear all</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.applyBtn, !!draftError && { opacity: 0.5 }]} onPress={applyFilters} disabled={!!draftError}>
-                <Text style={styles.applyBtnText}>Show sarees</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <ShopFilterSheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        filters={filters}
+        options={filterOptions}
+        onApply={setFilters}
+        countFor={countFor}
+      />
     </ScrollView>
   );
 }
@@ -742,36 +679,6 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.primary,
   },
   activeFilterText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.primary },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: colors.background, borderTopLeftRadius: 16, borderTopRightRadius: 16,
-    paddingHorizontal: spacing.margin, paddingTop: spacing.md, paddingBottom: spacing.lg,
-  },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
-  sheetTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 20, color: colors.textPrimary },
-  sheetGroup: { marginTop: spacing.md },
-  sheetGroupLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.textSecondary, marginBottom: 8, letterSpacing: 0.3 },
-  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  optionChip: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: borderRadius.full,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
-  optionChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  optionChipText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary },
-  optionChipTextOn: { color: colors.white },
-  priceRow: { flexDirection: 'row', gap: 12 },
-  priceInput: {
-    flex: 1, height: 44, borderRadius: 8, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surface, paddingHorizontal: 12, fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textPrimary,
-  },
-  priceError: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.error, marginTop: 6 },
-  sheetActions: { flexDirection: 'row', gap: 12, marginTop: spacing.md },
-  clearBtn: {
-    flex: 1, height: 46, borderRadius: 8, borderWidth: 1, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-  },
-  clearBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
-  applyBtn: { flex: 2, height: 46, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  applyBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
   browseAllBtn: {
     marginTop: spacing.md, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 6, borderWidth: 1, borderColor: colors.primary,
   },
