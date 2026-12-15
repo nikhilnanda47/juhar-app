@@ -67,6 +67,8 @@ export default function HomeScreen() {
   // wrong in a window of another size, and percentage widths did not draw on the phone)
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - spacing.gutter - 2) / 2) : 0; // 2 px of slack: a rounded-up width must never push the second tile onto a new row
+  // New Arrivals slide sideways: about two and a bit cards are visible, so the next one peeks in from the right edge
+  const arrivalWidth = Math.min(220, Math.floor(bannerWidth * 0.44));
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -225,8 +227,16 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
         {newArrivals.length > 0 ? (
-          <View style={styles.arrivalsGrid}>
-            {tileSize > 0 && newArrivals.slice(0, ARRIVALS_SHOWN).map((product) => {
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.arrivalsScroll}
+            contentContainerStyle={styles.arrivalsRow}
+            snapToInterval={arrivalWidth + spacing.gutter}
+            snapToAlignment="start"
+            decelerationRate="fast"
+          >
+            {newArrivals.slice(0, ARRIVALS_SHOWN).map((product) => {
               const price = product.startingPricePaise ?? 0;
               const compare = product.compareAtPaise ?? null;
               const lowStock = product.totalStock !== undefined && product.totalStock > 0 && product.totalStock <= 3;
@@ -235,7 +245,7 @@ export default function HomeScreen() {
               return (
                 <TouchableOpacity
                   key={product.id}
-                  style={[styles.arrivalCard, { width: tileSize }]}
+                  style={[styles.arrivalCard, { width: arrivalWidth }]}
                   activeOpacity={0.85}
                   onPress={() => navigation.navigate('Shop', {
                     screen: 'ProductDetail',
@@ -270,7 +280,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         ) : (
           <View style={styles.shimmerRow}>
             {[0, 1].map((i) => (
@@ -408,10 +418,13 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   },
 
   // ── New Arrivals ──
-  arrivalsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+  // the row runs to both screen edges (cancelling the section's side padding) so cards slide off the edge, and the first
+  // card still lines up with the rest of the page
+  arrivalsScroll: {
+    marginHorizontal: -spacing.margin,
+  },
+  arrivalsRow: {
+    paddingHorizontal: spacing.margin,
     gap: spacing.gutter,
   },
   arrivalCard: {

@@ -883,7 +883,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 │ └──────────┘ └──────────┘   │
 │                             │
 │ New Arrivals       View all→│
-│ ┌──────────┐ ┌──────────┐   │  ← 2-column grid, 6 sarees, 4:3 photo,
+│ ┌──────────┐ ┌──────────┐ ┌─  │  ← one row that slides sideways, 6 sarees, 4:3 photo,
 │ │ img    ♡ │ │ img    ♡ │   │     heart on the photo
 │ │ Name     │ │ Name     │   │
 │ │ ₹2,200   │ │ ₹5,200   │   │
@@ -896,7 +896,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 - **Search bar:** a pill-shaped button, not a text box: tapping it opens the Shop tab with the cursor in its search box.
 - **Banner:** three slides, swiped sideways with dots below; each slide has a small gold eyebrow line, a Noto Serif headline, an outlined button and a photo on the right; tapping anywhere on it opens the Shop. Slide 1: "ROOTED IN TRADITION / Discover the Beauty of Sambalpuri / Explore Collection"; slides 2 and 3 are first drafts ("NEW ARRIVALS / Fresh from the Loom / See What’s New" and "HANDWOVEN IN ODISHA / Every Saree Tells a Story / Shop Sarees"). The photos come from the media bucket as `home/banner-1.jpg`, `home/banner-2.jpg`, `home/banner-3.jpg` (build setting `EXPO_PUBLIC_MEDIA_URL`); until then, or if one cannot be loaded, the banner shows its burgundy panel with the text and a soft placeholder box where the photo goes. Colours are the app's own (burgundy panel, bronze accents).
 - **Shop by Collection:** each tile shows the photo of its category's newest published saree (`coverImage` on `GET /categories`; a category's own `imageUrl` wins when set), with the category name in a card strip below it. While there is no photo the box keeps its soft placeholder colour.
-- **New Arrivals:** the newest 6 sarees in two columns, each card with the saree's photo (4:3), a heart that saves the whole saree (filled when any colour of it is saved), its name, price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line.
+- **New Arrivals:** the newest 6 sarees in one row that slides sideways (about two and a bit cards fit, so the next one peeks in from the right edge, and the row snaps card by card; cards are 44% of the page width, at most 220px), each card with the saree's photo (4:3), a heart that saves the whole saree (filled when any colour of it is saved), its name, price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line.
 - Pull-to-refresh with branded spinner
 - Shimmer skeleton on first load
 - No trust badges, no authenticity section, no footer strip
