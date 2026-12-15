@@ -6,7 +6,7 @@ import {
   Animated as RNAnimated, Platform, Share, useWindowDimensions,
 } from 'react-native';
 import {
-  ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowRight, Heart, Share as ShareIcon, Check, CheckCircle,
+  ChevronLeft, X, ChevronDown, ChevronUp, ChevronRight, ArrowRight, Heart, Share as ShareIcon, Check, CheckCircle,
   Package, RefreshCw, Banknote, ShoppingCart, Zap, Maximize2, MapPin, Leaf, HandHeart, Sparkles, ShieldCheck, RotateCcw,
   FileText, Layers, Crown, Truck, Star, CalendarDays, BadgeIndianRupee,
 } from 'lucide-react-native';
@@ -97,13 +97,20 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const [toastVisible, setToastVisible] = useState(false);
   const toastAnim = useRef(new RNAnimated.Value(0)).current;
 
+  // The green "Added to your cart" message at the top: it fades in, stays a moment and fades out; the cross closes it at once.
   const showToast = () => {
+    toastAnim.stopAnimation();
+    toastAnim.setValue(0);
     setToastVisible(true);
     RNAnimated.sequence([
-      RNAnimated.timing(toastAnim, { toValue: 1, duration: 300, useNativeDriver: Platform.OS !== 'web' }),
-      RNAnimated.delay(2200),
-      RNAnimated.timing(toastAnim, { toValue: 0, duration: 300, useNativeDriver: Platform.OS !== 'web' }),
-    ]).start(() => setToastVisible(false));
+      RNAnimated.timing(toastAnim, { toValue: 1, duration: 250, useNativeDriver: Platform.OS !== 'web' }),
+      RNAnimated.delay(2800),
+      RNAnimated.timing(toastAnim, { toValue: 0, duration: 250, useNativeDriver: Platform.OS !== 'web' }),
+    ]).start(({ finished }) => { if (finished) setToastVisible(false); });
+  };
+  const hideToast = () => {
+    toastAnim.stopAnimation();
+    RNAnimated.timing(toastAnim, { toValue: 0, duration: 150, useNativeDriver: Platform.OS !== 'web' }).start(() => setToastVisible(false));
   };
 
   const photos = (product?.media ?? []).filter((m) => (m.type ?? 'image') === 'image');
@@ -650,20 +657,26 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       <KeyboardDoneBar />
       <PhotoViewer visible={viewerOpen} photos={photos} startIndex={photoIndex} title={product.title} onClose={() => setViewerOpen(false)} />
 
-      {/* Toast notification */}
+      {/* "Added to your cart": a green message over the top of the photo, with a cross to close it */}
       {toastVisible && (
         <RNAnimated.View
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
           style={[
             styles.toast,
-            { bottom: 100 + tabOffset },
+            { top: topPad + 58 },
+            windowWidth < 360 && { left: 24, right: 24 }, // on a very narrow phone the message needs the room to stay on one line
             {
               opacity: toastAnim,
-              transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
+              transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
             },
           ]}
         >
-          <Check size={16} color="#fff" strokeWidth={2.5} />
-          <Text style={styles.toastText}>Added to cart!</Text>
+          <View style={styles.toastCheck}><Check size={16} color="#1E6B2E" strokeWidth={3} /></View>
+          <Text style={styles.toastText}>Added to your cart</Text>
+          <TouchableOpacity onPress={hideToast} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close message">
+            <X size={20} color="#fff" strokeWidth={2.25} />
+          </TouchableOpacity>
         </RNAnimated.View>
       )}
 
@@ -672,7 +685,6 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         <TouchableOpacity
           style={[
             styles.addToCartBtn,
-            addedToCart && styles.addToCartSuccess,
             (stock <= 0 || addingToCart) && !addedToCart && styles.addToCartDisabled,
           ]}
           disabled={stock <= 0 || addingToCart}
@@ -680,8 +692,8 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           onPress={addedToCart ? () => navigation.navigate('Cart') : handleAddToCart}
           accessibilityRole="button"
         >
-          <ShoppingCart size={20} color={addedToCart ? colors.white : colors.primary} strokeWidth={1.75} />
-          <Text style={[styles.addToCartText, addedToCart && { color: colors.white }]}>
+          <ShoppingCart size={20} color={colors.primary} strokeWidth={1.75} />
+          <Text style={styles.addToCartText}>
             {addedToCart ? 'Go to Cart' : addingToCart ? 'Adding...' : 'Add to Cart'}
           </Text>
         </TouchableOpacity>
@@ -919,16 +931,17 @@ const createStyles = (colors: ColorPalette, isDark = false) => StyleSheet.create
   relatedSub: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textSecondary, marginTop: 2 },
   relatedPrice: { fontFamily: 'DMSans-Bold', fontSize: 14, color: colors.textPrimary, marginTop: 4 },
 
-  // Toast
+  // Toast: a green pill centred near the top
   toast: {
-    position: 'absolute', bottom: 100, left: spacing.margin, right: spacing.margin,
-    backgroundColor: colors.toastBg,
-    borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16,
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 8,
+    position: 'absolute', left: 56, right: 56,
+    backgroundColor: '#1E6B2E',
+    borderRadius: 24, paddingVertical: 10, paddingLeft: 12, paddingRight: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8,
     zIndex: 50,
   },
-  toastText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: '#fff', letterSpacing: -0.1 },
+  toastCheck: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center' },
+  toastText: { flex: 1, fontFamily: 'DMSans-SemiBold', fontSize: 15, color: '#fff' },
 
   // Sticky bar: Add to Cart (outlined) and Buy Now (filled)
   stickyBar: {
@@ -942,7 +955,6 @@ const createStyles = (colors: ColorPalette, isDark = false) => StyleSheet.create
     flex: 1, height: 48, borderRadius: 10, borderWidth: 1.5, borderColor: colors.primary,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
   },
-  addToCartSuccess: { backgroundColor: colors.success, borderColor: colors.success },
   addToCartDisabled: { opacity: 0.4 },
   addToCartText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
   buyNowBtn: {

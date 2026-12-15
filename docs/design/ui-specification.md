@@ -1030,7 +1030,7 @@ Three public pages on the website, outside the shop frame (own plain header and 
 - PIN check: 6-digit, numeric. Check asks the API (`GET /delivery/check`): a served PIN shows "Delivery in 5–7 days" (on the website) and "Cash on delivery available"; a PIN with no real postal zone shows "That does not look like a valid PIN code" and an army post office PIN shows "We cannot deliver to …" (red, no delivery promise); a network failure shows the usual error with its Reference. Typing again clears the answer. The pilot delivers all over India. The same rule is applied when an address is saved and at checkout.
 - Reviews & Ratings row (app): tap opens the Reviews screen (13.23). The stars and count are read again every time the product page comes back into view, so a review just written shows without reopening the saree. On the website the reviews are on the page itself, below the details (13.23).
 - Variant change updates price/stock/images
-- Add to Cart: toast "Added to cart!" and the button turns into "Go to Cart"
+- Add to Cart: a green pill at the top over the photo (a white circle with a green check, "Added to your cart", a cross to close it) fades in, stays about 3 seconds and fades out, and the button turns into "Go to Cart" (same outlined burgundy style as Add to Cart; it opens the Cart). On very narrow phones (under 360px) the pill is wider so it stays on one line.
 - Shimmer skeleton on load
 
 ---
