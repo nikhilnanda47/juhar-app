@@ -8,12 +8,14 @@ import {
 import {
   ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowRight, Heart, Share as ShareIcon, Check, CheckCircle,
   Package, RefreshCw, Banknote, ShoppingCart, Zap, Maximize2, MapPin, Leaf, HandHeart, Sparkles, ShieldCheck, RotateCcw,
+  FileText, Layers, Crown, Truck, Star, CalendarDays, BadgeIndianRupee,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import { FadeInUp } from '../components/AnimatedUI';
 import { addToLocalCart } from '../services/localCart';
+import { formatDeliveryRange } from '../services/deliveryDates';
 import {
   getProductBySlug,
   getProducts,
@@ -56,9 +58,10 @@ type ScrollViewHandle = React.ComponentProps<typeof ScrollView> extends { ref?: 
 export default function ProductDetailScreen({ route, navigation }: Props) {
   const { slug } = route.params;
   const { colors, isDark } = useTheme();
+  const brand = isDark ? '#D9909F' : colors.primary; // burgundy that stays readable on the dark surfaces
   const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(48);
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [product, setProduct] = useState<Product | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
@@ -77,6 +80,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const [pinError, setPinError] = useState('');
   const [pinErrorRef, setPinErrorRef] = useState('');
   const pinRequest = useRef(0); // only the newest question may show its answer
+  const pinInput = useRef<React.ElementRef<typeof TextInput>>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
   // The photo gallery: a row of full-width photos you swipe through, with dots underneath
@@ -474,12 +478,13 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         {/* Check delivery */}
         <View style={styles.pinCard}>
           <View style={styles.pinTitleRow}>
-            <MapPin size={20} color={colors.primary} strokeWidth={1.75} />
+            <MapPin size={20} color={brand} strokeWidth={1.75} />
             <Text style={styles.pinTitle}>Check Delivery</Text>
           </View>
           <View style={styles.pinRow}>
             <TextInput
-              style={styles.pinInput}
+              ref={pinInput}
+              style={[styles.pinInput, delivery && styles.pinInputDone]}
               value={pinCode}
               onChangeText={(t) => { setPinCode(t.replace(/[^0-9]/g, '')); pinRequest.current++; setDelivery(null); setPinError(''); setPinErrorRef(''); setCheckingPin(false); }}
               onSubmitEditing={askDelivery}
@@ -490,25 +495,43 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
               maxLength={6}
               inputAccessoryViewID={DONE_BAR_ID}
             />
-            <TouchableOpacity
-              style={[styles.pinCheckBtn, (pinCode.length < 6 || checkingPin) && { opacity: 0.4 }]}
-              onPress={askDelivery}
-              disabled={pinCode.length < 6 || checkingPin}
-              accessibilityRole="button"
-            >
-              <Text style={styles.pinCheckText}>{checkingPin ? 'Checking...' : 'Check'}</Text>
-            </TouchableOpacity>
+            {delivery ? (
+              // an answer is showing: "Change" takes the customer back to the box to type another PIN code
+              <TouchableOpacity
+                style={styles.pinAction}
+                onPress={() => { pinRequest.current++; setDelivery(null); setPinError(''); setPinErrorRef(''); setTimeout(() => pinInput.current?.focus(), 0); }}
+                accessibilityRole="button"
+                accessibilityLabel="Change PIN code"
+              >
+                <Text style={styles.pinActionText}>Change</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.pinAction, (pinCode.length < 6 || checkingPin) && { opacity: 0.4 }]}
+                onPress={askDelivery}
+                disabled={pinCode.length < 6 || checkingPin}
+                accessibilityRole="button"
+              >
+                <Text style={styles.pinActionText}>{checkingPin ? 'Checking...' : 'Check'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
           {delivery?.serviceable && delivery.days && (
             <View style={styles.pinResults}>
               <View style={styles.pinResultRow}>
-                <CheckCircle size={16} color={colors.success} strokeWidth={2} />
-                <Text style={styles.pinResultText}>Delivery in {delivery.days.min}-{delivery.days.max} days</Text>
+                <CheckCircle size={20} color={colors.success} strokeWidth={2} />
+                <Text style={styles.pinAvailable}>Delivery available</Text>
+              </View>
+              <View style={styles.pinResultRow}>
+                <CalendarDays size={20} color={colors.textSecondary} strokeWidth={1.5} />
+                <Text style={styles.pinResultText}>
+                  Estimated delivery: <Text style={styles.pinResultBold}>{formatDeliveryRange(new Date(), delivery.days.min, delivery.days.max)}</Text>
+                </Text>
               </View>
               {delivery.codAvailable && (
                 <View style={styles.pinResultRow}>
-                  <CheckCircle size={16} color={colors.success} strokeWidth={2} />
-                  <Text style={styles.pinResultText}>Cash on delivery available</Text>
+                  <BadgeIndianRupee size={20} color={colors.textSecondary} strokeWidth={1.5} />
+                  <Text style={styles.pinResultText}>Cash on Delivery available</Text>
                 </View>
               )}
             </View>
@@ -525,21 +548,21 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         {/* Description, details, care, shipping: each opens and closes */}
         <View style={styles.panels}>
           {!!description && (
-            <Panel title="Description" open={!!openPanels.description} onToggle={() => togglePanel('description')} styles={styles} colors={colors}>
+            <Panel icon={FileText} title="Description" open={!!openPanels.description} onToggle={() => togglePanel('description')} styles={styles} colors={colors}>
               <Text style={styles.panelText}>{description}</Text>
             </Panel>
           )}
           {hasDetails && (
-            <Panel title="Product Details" open={!!openPanels.details} onToggle={() => togglePanel('details')} styles={styles} colors={colors}>
+            <Panel icon={Layers} title="Product Details" open={!!openPanels.details} onToggle={() => togglePanel('details')} styles={styles} colors={colors}>
               {detailRows.map(([label, value], i) => <DetailRow key={label} label={label} value={value} even={i % 2 === 1} colors={colors} />)}
             </Panel>
           )}
           {!!product.careInstructions && (
-            <Panel title="Care Instructions" open={!!openPanels.care} onToggle={() => togglePanel('care')} styles={styles} colors={colors}>
+            <Panel icon={Crown} title="Care Instructions" open={!!openPanels.care} onToggle={() => togglePanel('care')} styles={styles} colors={colors}>
               <Text style={styles.panelText}>{product.careInstructions}</Text>
             </Panel>
           )}
-          <Panel title="Shipping & Returns" open={!!openPanels.shipping} onToggle={() => togglePanel('shipping')} styles={styles} colors={colors}>
+          <Panel icon={Truck} title="Shipping & Returns" open={!!openPanels.shipping} onToggle={() => togglePanel('shipping')} styles={styles} colors={colors}>
             <View style={styles.deliveryItems}>
               <DeliveryItem icon={<Package size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="5-7 business days" sub="Hand-packed securely in reusable muslin" colors={colors} />
               <DeliveryItem icon={<RefreshCw size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="7-day hassle-free returns" sub="No questions asked pick-up" colors={colors} />
@@ -554,6 +577,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
             onPress={() => product && navigation.push('Reviews', { slug, productTitle: product.title })}
             accessibilityRole="button"
           >
+            <Star size={24} color={brand} strokeWidth={1.5} />
             <View style={{ flex: 1 }}>
               <Text style={styles.panelTitle}>Reviews & Ratings</Text>
               {reviewSummary && reviewSummary.total > 0 ? (
@@ -569,7 +593,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                 <Text style={styles.reviewsRowCount}>No reviews yet — be the first!</Text>
               )}
             </View>
-            <ChevronRight size={20} color={colors.primary} strokeWidth={1.75} />
+            <ChevronRight size={20} color={colors.textSecondary} strokeWidth={1.75} />
           </TouchableOpacity>
         </View>
 
@@ -675,13 +699,16 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   );
 }
 
-// One of the folding sections (Description, Product Details, ...): a serif title with a chevron, and the content when open.
-function Panel({ title, open, onToggle, children, styles, colors }: {
+// One of the folding sections (Description, Product Details, ...): a burgundy line icon, the title and a chevron, and the
+// content (lined up under the title) when open.
+function Panel({ icon: Icon, title, open, onToggle, children, styles, colors }: {
+  icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
   title: string; open: boolean; onToggle: () => void; children: React.ReactNode;
   styles: ReturnType<typeof createStyles>; colors: ColorPalette;
 }) {
+  const { isDark } = useTheme();
   return (
-    <View>
+    <View style={styles.panel}>
       <TouchableOpacity
         style={styles.panelHeader}
         onPress={onToggle}
@@ -690,8 +717,9 @@ function Panel({ title, open, onToggle, children, styles, colors }: {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={title}
       >
-        <Text style={styles.panelTitle}>{title}</Text>
-        {open ? <ChevronUp size={20} color={colors.primary} strokeWidth={1.75} /> : <ChevronDown size={20} color={colors.primary} strokeWidth={1.75} />}
+        <Icon size={24} color={isDark ? '#D9909F' : colors.primary} strokeWidth={1.5} />
+        <Text style={[styles.panelTitle, { flex: 1 }]}>{title}</Text>
+        {open ? <ChevronUp size={20} color={colors.textSecondary} strokeWidth={1.75} /> : <ChevronDown size={20} color={colors.textSecondary} strokeWidth={1.75} />}
       </TouchableOpacity>
       {open && <View style={styles.panelBody}>{children}</View>}
     </View>
@@ -736,7 +764,7 @@ function getColorHex(colorName: string): string {
   return map[colorName.toLowerCase()] || '#CCCCCC';
 }
 
-const createStyles = (colors: ColorPalette) => StyleSheet.create({
+const createStyles = (colors: ColorPalette, isDark = false) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scrollContent: {},
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
@@ -815,35 +843,41 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
 
   // Check delivery
   pinCard: {
-    marginHorizontal: spacing.margin, marginTop: spacing.lg, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.borderMedium, borderRadius: borderRadius.md,
+    marginHorizontal: spacing.margin, marginTop: spacing.lg, padding: spacing.md, borderRadius: 16,
+    backgroundColor: isDark ? 'rgba(181,149,107,0.10)' : 'rgba(232,150,110,0.10)',
   },
   pinTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   pinTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 16, color: colors.textPrimary },
-  pinRow: { flexDirection: 'row', gap: 10 },
+  pinRow: {
+    flexDirection: 'row', alignItems: 'center', height: 48, paddingLeft: 14, paddingRight: 4,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.borderMedium, backgroundColor: colors.surface,
+  },
   pinInput: {
-    flex: 1, minWidth: 0, height: 48, paddingHorizontal: 14,
-    borderRadius: 10, borderWidth: 1, borderColor: colors.borderMedium, backgroundColor: colors.surface,
-    fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textPrimary,
+    flex: 1, minWidth: 0, height: 46, fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
-  pinCheckBtn: {
-    height: 48, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 10, backgroundColor: colors.primary,
-  },
-  pinCheckText: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.white },
-  pinResults: { marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: colors.surfaceAlt, gap: 6 },
-  pinResultRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pinResultText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.success },
-  pinProblemText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.error },
+  pinInputDone: { fontFamily: 'DMSans-SemiBold', fontSize: 15 },
+  pinAction: { height: 44, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  pinActionText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: isDark ? '#D9909F' : colors.primary },
+  pinResults: { marginTop: 14, gap: 10 },
+  pinResultRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pinAvailable: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.success },
+  pinResultText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, flexShrink: 1 },
+  pinResultBold: { fontFamily: 'DMSans-SemiBold' },
+  pinProblemText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.error },
 
-  // Folding sections
-  panels: { marginHorizontal: spacing.margin, marginTop: spacing.md },
-  panelHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.borderMedium, minHeight: 52,
+  // Folding sections, in one rounded card
+  panels: {
+    marginHorizontal: spacing.margin, marginTop: spacing.md, paddingHorizontal: 16, borderRadius: 16,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  panelTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 16, color: colors.textPrimary },
-  panelBody: { paddingTop: 14, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: colors.borderMedium },
+  panel: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  panelHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, minHeight: 56,
+  },
+  panelTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.textPrimary },
+  panelBody: { paddingLeft: 38, paddingBottom: 16 },
   panelText: { fontFamily: 'DMSans-Regular', fontSize: 13, lineHeight: 20, color: colors.textSecondary },
   reviewsRowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   reviewsStars: { color: '#F59E0B', fontSize: 14, letterSpacing: 1 },
