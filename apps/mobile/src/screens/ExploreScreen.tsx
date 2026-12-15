@@ -20,6 +20,7 @@ import {
 import { FadeInUp } from '../components/AnimatedUI';
 import Wordmark from '../components/Wordmark';
 import ShopFilterSheet from '../components/ShopFilterSheet';
+import NoResultsView from '../components/NoResultsView';
 import KeyboardDoneBar, { DONE_BAR_ID } from '../components/KeyboardDoneBar';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
@@ -211,6 +212,17 @@ export default function ExploreScreen({ navigation }: Props) {
     }
   };
 
+  // Back to every saree: no search, no filters, no category (and the suggestions and keyboard put away)
+  const browseAll = () => {
+    setSearch(''); setSuggestions([]); setFilters(NO_FILTERS); setSelectedCategory(null);
+    closeSugg(); searchRef.current?.blur();
+  };
+  // One of the collections offered when nothing matched
+  const pickCollection = (id: string) => {
+    setSearch(''); setSuggestions([]); setFilters(NO_FILTERS); setSelectedCategory(id);
+    closeSugg(); searchRef.current?.blur();
+  };
+
   const chips = filterChips(filters);
 
   if (loading && !refreshing) {
@@ -275,7 +287,9 @@ export default function ExploreScreen({ navigation }: Props) {
       {/* Search suggestions: while the customer types, they replace the list */}
       {showSugg && (
         <View style={styles.suggPanel}>
-          <Text style={styles.suggHeading} accessibilityRole="header">Search Suggestions</Text>
+          {(suggLoading || suggestions.length > 0) && (
+            <Text style={styles.suggHeading} accessibilityRole="header">Search Suggestions</Text>
+          )}
           {suggLoading && (
             <View style={styles.suggCenter}>
               <ActivityIndicator size="small" color={colors.primary} />
@@ -283,11 +297,7 @@ export default function ExploreScreen({ navigation }: Props) {
             </View>
           )}
           {!suggLoading && suggestions.length === 0 && (
-            <View style={styles.suggCenter}>
-              <SearchIcon size={28} color={colors.textTertiary} strokeWidth={1.5} />
-              <Text style={styles.suggEmptyTitle}>No results for &ldquo;{debouncedSearch.trim()}&rdquo;</Text>
-              <Text style={styles.suggEmptyBody}>Try a different word or browse by category</Text>
-            </View>
+            <NoResultsView onBrowseAll={browseAll} collections={categories} onPickCollection={pickCollection} />
           )}
           {!suggLoading && suggestions.map((product, idx) => {
             const price = product.startingPricePaise ?? 0;
@@ -444,25 +454,22 @@ export default function ExploreScreen({ navigation }: Props) {
         </View>
       )}
 
-      {products.length === 0 && !loading && !listLoading && failure?.kind !== 'offline' && (
+      {products.length === 0 && !loading && !listLoading && failure?.kind !== 'offline' && (error ? (
         <View style={styles.emptyState}>
           <SearchIcon size={48} color={colors.textTertiary} strokeWidth={1.5} />
-          <Text style={styles.emptyTitle}>
-            {error ? 'Could not load sarees' : searchTerm ? `No results for "${searchTerm}"` : 'No sarees found'}
-          </Text>
-          <Text style={styles.emptySubtext}>
-            {error ? error : searchTerm || chips.length > 0 ? 'Try a different search or fewer filters' : 'Try a different category'}
-          </Text>
-          {!error && (searchTerm || chips.length > 0 || selectedCategory) && (
-            <TouchableOpacity
-              style={styles.browseAllBtn}
-              onPress={() => { setSearch(''); setFilters(NO_FILTERS); setSelectedCategory(null); }}
-            >
-              <Text style={styles.browseAllText}>Browse all</Text>
-            </TouchableOpacity>
-          )}
+          <Text style={styles.emptyTitle}>Could not load sarees</Text>
+          <Text style={styles.emptySubtext}>{error}</Text>
         </View>
-      )}
+      ) : (
+        <View style={styles.noResultsWrap}>
+          <NoResultsView
+            body={searchTerm || chips.length > 0 ? 'Try a different search, fewer filters, or explore our collections.' : 'Try another collection, or browse every saree.'}
+            onBrowseAll={browseAll}
+            collections={categories}
+            onPickCollection={pickCollection}
+          />
+        </View>
+      ))}
       </>}
 
       <View style={{ height: spacing.lg }} />
@@ -557,8 +564,6 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   suggHeading: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 28, color: colors.textPrimary, marginBottom: 4 },
   suggCenter: { alignItems: 'center', paddingVertical: 24, gap: 8, paddingHorizontal: spacing.margin },
   suggLoadingText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textTertiary },
-  suggEmptyTitle: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary, textAlign: 'center' },
-  suggEmptyBody: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
   suggRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 14 },
   suggRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   suggThumb: { width: 88, height: 70, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.placeholder, flexShrink: 0 },
@@ -687,10 +692,6 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.primary,
   },
   activeFilterText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.primary },
-  browseAllBtn: {
-    marginTop: spacing.md, paddingVertical: 12, paddingHorizontal: 32, borderRadius: 6, borderWidth: 1, borderColor: colors.primary,
-  },
-  browseAllText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
 
   // Load more
   loadMoreWrap: {
@@ -813,6 +814,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   },
 
   // Empty State
+  noResultsWrap: { paddingHorizontal: spacing.margin },
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
