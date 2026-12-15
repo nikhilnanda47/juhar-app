@@ -1366,6 +1366,8 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 
 ### 13.18 Order Detail (Screen 18)
 
+> **Redesigned to the mockup (mobile).** Header is the back arrow and the JUHAR wordmark (`CheckoutHeader`, no steps). Serif title "Order Details", "Order ID: JUH-… ⧉" (tap copies, shows "Copied"), "Placed on 14 Dec 2026, 9:41 PM". An **Order Status** card with a green "Estimated Delivery" chip (5–7 days counted from the order date; hidden when cancelled, delivered or in a return) above a five-step timeline: Order Placed, Order Confirmed, Packed & Dispatched, Out for Delivery, Delivered. Done steps are green with their date and time, upcoming steps show a short hint. Then **Order Items (n)** (tap opens the saree), **Delivery Address** (pin tile, name, phone, one-line address; the old hard-coded "HOME" badge is gone), and **Payment Summary** (Cash on Delivery with "Pay when your order is delivered", then Subtotal, Shipping Charges/FREE, any Discount, and a tinted "Total Payable"). Tracking and return-label cards, and refund rows, still show when they apply. Bottom row: outlined **Cancel Order** (only while the order is placed or confirmed; asks "Cancel this order?" first) and filled **Contact Support** (labelled "Support" under 360px), which now opens an email to hello@juhar.co.in with the order number in the subject instead of the old placeholder WhatsApp number. The mockup's "Download Invoice" button is **not built** because the app and API have no invoice feature. Ikat border at the end. The sketch below is the older layout.
+
 **Purpose:** Full order info with status timeline, tracking, items, address.
 
 ```
@@ -1426,8 +1428,7 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 ```
 
 - Tap an item to open its saree (app and website), which is the way from a delivered order to the Reviews screen and its "Write a Review" button
-- No cancel button (removed from scope)
-- WhatsApp: `wa.me/91XXXXXXXXXX?text=Order%20JUH-00000042`
+- Older notes (superseded): cancel button and WhatsApp link, now replaced as described above
 
 ---
 
