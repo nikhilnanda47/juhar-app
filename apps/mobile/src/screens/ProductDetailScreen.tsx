@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import {
   ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowRight, Heart, Share as ShareIcon, Check, CheckCircle,
-  Package, RefreshCw, Banknote, ShoppingCart, Zap, Maximize2, MapPin, Leaf, BadgeCheck, Truck,
+  Package, RefreshCw, Banknote, ShoppingCart, Zap, Maximize2, MapPin, Leaf, HandHeart, Sparkles, ShieldCheck, RotateCcw,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
@@ -35,7 +35,6 @@ import { shareProduct, resolveWebBase } from '../services/share';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import Wordmark from '../components/Wordmark';
-import IkatMotif from '../components/IkatMotif';
 import PhotoViewer from '../components/PhotoViewer';
 import { fabricWeaveLine, discountPercent } from '../services/productDisplay';
 import { firstPhotoIndexOfVariant, thumbnailForVariant } from '../services/photos';
@@ -56,7 +55,7 @@ type ScrollViewHandle = React.ComponentProps<typeof ScrollView> extends { ref?: 
 
 export default function ProductDetailScreen({ route, navigation }: Props) {
   const { slug } = route.params;
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(48);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -429,13 +428,13 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         {/* What makes it special: four small promises in one bordered strip */}
         <View style={styles.trustStrip}>
           {[
-            { key: 'handloom', label: 'Handloom', icon: <IkatMotif variant={1} size={24} primary={colors.primary} accent={colors.accent} /> },
-            { key: 'fabric', label: product.fabric || 'Natural fibre', icon: <Leaf size={24} color={colors.primary} strokeWidth={1.5} /> },
-            { key: 'authentic', label: 'Authentic Sambalpuri', icon: <BadgeCheck size={24} color={colors.primary} strokeWidth={1.5} /> },
-            { key: 'returns', label: 'Easy Returns', icon: <Truck size={24} color={colors.primary} strokeWidth={1.5} /> },
-          ].map((item, i) => (
-            <View key={item.key} style={[styles.trustItem, i > 0 && styles.trustItemDivider]}>
-              <View style={styles.trustIcon}>{item.icon}</View>
+            { key: 'handloom', label: 'Handloom', icon: HandHeart },
+            { key: 'fabric', label: product.fabric || 'Natural fibre', icon: /cotton|linen|khadi|natural/i.test(product.fabric || 'natural') ? Leaf : Sparkles },
+            { key: 'authentic', label: 'Authentic Sambalpuri', icon: ShieldCheck },
+            { key: 'returns', label: 'Easy Returns', icon: RotateCcw },
+          ].map((item) => (
+            <View key={item.key} style={styles.trustItem}>
+              <View style={styles.trustIcon}><item.icon size={22} color={isDark ? '#D9909F' : colors.primary} strokeWidth={1.6} /></View>
               <Text style={styles.trustLabel} numberOfLines={2}>{item.label}</Text>
             </View>
           ))}
@@ -790,13 +789,19 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
 
   // Four promises in a bordered strip
   trustStrip: {
-    flexDirection: 'row', marginHorizontal: spacing.margin, borderWidth: 1, borderColor: colors.borderMedium,
-    borderRadius: borderRadius.md, paddingVertical: 14,
+    flexDirection: 'row', marginHorizontal: spacing.margin, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.borderMedium, borderRadius: borderRadius.lg,
+    paddingVertical: 16, paddingHorizontal: 4,
   },
-  trustItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4, gap: 8 },
-  trustItemDivider: { borderLeftWidth: 1, borderLeftColor: colors.borderMedium },
-  trustIcon: { height: 28, justifyContent: 'center', alignItems: 'center' },
-  trustLabel: { fontFamily: 'DMSans-Medium', fontSize: 10, lineHeight: 13, color: colors.textPrimary, textAlign: 'center' },
+  trustItem: { flex: 1, alignItems: 'center', paddingHorizontal: 3, gap: 10 },
+  trustIcon: {
+    width: 46, height: 46, borderRadius: 23, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: 'rgba(139,58,74,0.10)',
+  },
+  trustLabel: {
+    fontFamily: 'DMSans-Medium', fontSize: 11, lineHeight: 14, color: colors.textPrimary,
+    textAlign: 'center', minHeight: 28,
+  },
 
   // Colour
   colourSection: { paddingHorizontal: spacing.margin, paddingTop: spacing.lg },

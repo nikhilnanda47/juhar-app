@@ -972,10 +972,10 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 │  ₹2,800  ₹3,200  [12% OFF]  │  ← bold price, struck MRP, discount pill
 │  Inclusive of all taxes     │
 │  Only 3 left                │  ← only when stock is 1 to 3
-│ ┌────────┬───────┬────────┬───────┐
-│ │Handloom│ Fabric│Authentic│ Easy  │ ← bordered strip of four promises
-│ │        │       │Sambalpuri│Returns│
-│ └────────┴───────┴────────┴───────┘
+│ │ ┌─────────────────────────┐ │
+│ │ (♡)    (✦)    (🛡)   (↺) │ │  ← four promises: icons in tinted circles, labels under
+│ │Handloom Fabric Authentic Easy │ │     (hand-heart, leaf or sparkles by fabric, shield-check, return arrow)
+│ └─────────────────────────┘ │
 │  Colour: Black & Red        │  ← only when there is more than one colour
 │  [photo] [photo] [photo]    │     each colour shows its own photo; chosen one outlined
 │ ┌─────────────────────────┐ │
