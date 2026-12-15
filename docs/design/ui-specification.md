@@ -909,8 +909,8 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ```
 ┌─────────────────────────────┐
-│  JUHAR~~                  ♡ │  ← wordmark + wishlist heart (same as Home)
-│  Shop                       │  ← Noto Serif Medium, 30px
+│  JUHAR~~                  ♡ │  ← wordmark + wishlist heart (same as Home); no "Shop" title,
+│                             │     the tab bar already says it (screen readers still hear "Shop")
 │  ╭─────────────────────────╮│
 │  │ 🔍 Search sarees, ...   ││  ← pill search box (types in place)
 │  ╰─────────────────────────╯│

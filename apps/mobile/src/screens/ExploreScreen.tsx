@@ -233,9 +233,11 @@ export default function ExploreScreen({ navigation }: Props) {
       contentContainerStyle={[styles.content, { paddingBottom: 100 + tabOffset }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
-      {/* Brand header: the wordmark, and the wishlist; then the page title */}
+      {/* Brand header: the wordmark, and the wishlist. There is no visible "Shop" title (the tab bar says it), but screen readers still hear it. */}
       <View style={[styles.brandRow, { paddingTop: topPad }]}>
-        <Wordmark height={36} />
+        <View accessible accessibilityRole="header" accessibilityLabel="Juhar, Shop">
+          <Wordmark height={36} />
+        </View>
         <TouchableOpacity
           style={styles.heartBtn}
           onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
@@ -246,7 +248,6 @@ export default function ExploreScreen({ navigation }: Props) {
           <Heart size={28} color={colors.primary} strokeWidth={1.75} />
         </TouchableOpacity>
       </View>
-      <Text style={styles.pageTitle} accessibilityRole="header">Shop</Text>
 
       {/* Search Bar */}
       <View style={styles.searchBar}>
@@ -594,21 +595,12 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   content: { paddingBottom: 100 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
 
-  // Brand header and title
+  // Brand header
   brandRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: spacing.margin, paddingBottom: spacing.xs,
+    paddingHorizontal: spacing.margin, paddingBottom: spacing.sm,
   },
   heartBtn: { padding: 4 },
-  pageTitle: {
-    fontFamily: 'NotoSerif-Medium',
-    fontSize: 30,
-    lineHeight: 38,
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-    paddingHorizontal: spacing.margin,
-    marginBottom: spacing.sm,
-  },
 
   // Suggestions panel
   suggPanel: {
