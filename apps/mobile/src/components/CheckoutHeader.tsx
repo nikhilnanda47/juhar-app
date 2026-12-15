@@ -9,8 +9,9 @@ const STEPS = ['Address', 'Review', 'Payment'];
 
 // The top of the checkout screens: a back arrow, the wordmark in the middle and the three steps (Address, Review, Payment)
 // with the current one filled in burgundy. Steps already passed show a tick. Used as the navigation header of those screens.
+// Without a `step` only the back arrow and the wordmark show (the address form, when it is opened from My Addresses).
 export default function CheckoutHeader({ step, onBack }: {
-  step: 1 | 2 | 3;      // the step the customer is on
+  step?: 1 | 2 | 3;     // the step the customer is on; left out where the screen is not part of the checkout (no step row)
   onBack: () => void;
 }) {
   const { colors, isDark } = useTheme();
@@ -28,7 +29,7 @@ export default function CheckoutHeader({ step, onBack }: {
         <View style={styles.back} />
       </View>
 
-      <View style={styles.steps} accessible accessibilityLabel={`Step ${step} of 3: ${STEPS[step - 1]}`}>
+      {step !== undefined && <View style={styles.steps} accessible accessibilityLabel={`Step ${step} of 3: ${STEPS[step - 1]}`}>
         {/* the lines between the circles, drawn from the middle of one column to the middle of the next */}
         <View style={styles.lines} pointerEvents="none">
           {[0, 1].map((i) => (
@@ -50,7 +51,7 @@ export default function CheckoutHeader({ step, onBack }: {
             </View>
           );
         })}
-      </View>
+      </View>}
     </View>
   );
 }

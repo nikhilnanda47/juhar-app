@@ -66,7 +66,7 @@ function CartStackScreen() {
     }}>
       <CartStack.Screen name="CartView" component={CartScreen} options={{ headerShown: false }} />
       <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
-      <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={({ route }) => ({ headerTitle: route.params?.address ? 'Edit Address' : 'Add Address' })} />
+      <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={2} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="OrderSuccess" component={OrderSuccessScreen} options={{ headerShown: false }} />
     </CartStack.Navigator>
@@ -105,7 +105,7 @@ function AccountStackScreen() {
       <AccountStack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
       <AccountStack.Screen name="Wishlist" component={WishlistScreen} options={{ headerShown: false }} />
       <AccountStack.Screen name="Addresses" component={ManageAddressesScreen} options={{ headerTitle: 'My Addresses' }} />
-      <AccountStack.Screen name="AddAddress" component={AddAddressScreen} options={({ route }) => ({ headerTitle: route.params?.address ? 'Edit Address' : 'Add Address' })} />
+      <AccountStack.Screen name="AddAddress" component={AddAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={navigation.goBack} /> }} />
     </AccountStack.Navigator>
   );
 }
