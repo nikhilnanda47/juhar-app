@@ -3,5 +3,5 @@
 import AddressForm from '@/components/AddressForm';
 
 export default function AddAddressPage() {
-  return <AddressForm />;
+  return <AddressForm step={1} />;
 }

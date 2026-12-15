@@ -1,112 +1,134 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { getProducts, getCategories, formatPaise, type Product, type Category } from '@/lib/api';
+import { Search, ArrowRight } from 'lucide-react';
+import { getProducts, getCategories, type Product, type Category } from '@/lib/api';
 import ProductImage from '@/components/ProductImage';
+import ProductCard from '@/components/ProductCard';
+
+// The banner pictures come from the media bucket (home/banner-1.jpg ... banner-3.jpg), like in the app. Set
+// NEXT_PUBLIC_MEDIA_URL to the bucket's public address; until then the newest saree photo is shown instead.
+const MEDIA_BASE = (process.env.NEXT_PUBLIC_MEDIA_URL ?? '').replace(/\/+$/, '');
+const bannerUrl = (i: number) => (/^https?:\/\//.test(MEDIA_BASE) && !/replace/i.test(MEDIA_BASE) ? `${MEDIA_BASE}/home/banner-${i + 1}.jpg` : null);
+
+// The banner: a few slides, swiped sideways. (Slides 2 and 3 are first drafts of the wording.)
+const BANNERS = [
+  { eyebrow: 'ROOTED IN TRADITION', title: 'Discover the Beauty of Sambalpuri', cta: 'Explore Collection', alt: 'A woman in a red and black Sambalpuri saree' },
+  { eyebrow: 'NEW ARRIVALS', title: 'Fresh from the Loom', cta: 'See What’s New', alt: 'Folded Sambalpuri sarees' },
+  { eyebrow: 'HANDWOVEN IN ODISHA', title: 'Every Saree Tells a Story', cta: 'Shop Sarees', alt: 'A weaver at a handloom' },
+];
+const ARRIVALS_SHOWN = 6;
 
 export default function HomePage() {
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [slide, setSlide] = useState(0);
+  const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    getProducts({ limit: '8', sortBy: 'newest' }).then((d) => setNewArrivals(d.items)).catch(() => {});
+    getProducts({ limit: String(ARRIVALS_SHOWN), sortBy: 'newest' }).then((d) => setNewArrivals(d.items)).catch(() => {});
     getCategories().then((c) => setCategories(c.filter((cat) => cat.active !== false))).catch(() => {});
   }, []);
 
-  // the banner shows the newest saree that has a photo (a dedicated banner picture can replace this later)
-  const heroPhoto = newArrivals.find((p) => p.primaryImage)?.primaryImage;
+  // a saree photo stands in for a banner picture that is not in the bucket (yet)
+  const fallbackPhoto = newArrivals.find((p) => p.primaryImage)?.primaryImage?.url ?? null;
+
+  const goTo = (i: number) => {
+    const el = bannerRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
 
   return (
-    <div className="page-container">
-      {/* Sub-header — mobile only */}
-      <div className="flex items-center justify-between px-margin py-3 lg:hidden">
-        <div className="flex items-center gap-space-xs">
-          <span className="font-serif text-headline-md text-primary">Juhar</span>
-          <span className="font-sans text-body-md text-on-surface-variant/80">ଜୁହାର୍</span>
-        </div>
-        <span className="label-upper">WESTERN ODISHA</span>
-      </div>
-
-      {/* Hero Banner */}
-      <Link href="/shop" className="block ">
-        <div className="relative w-full aspect-video lg:aspect-[21/9] rounded-xl overflow-hidden bg-surface-container-low">
-          <ProductImage src={heroPhoto?.url} alt={heroPhoto?.alt || 'Sambalpuri Baandha Silk'} eager />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-          <div className="absolute bottom-4 left-4 lg:bottom-8 lg:left-8">
-            <span className="label-upper text-white/80 block mb-1">HANDWOVEN ARCHIVE</span>
-            <h2 className="font-serif text-headline-lg-mobile lg:text-headline-xl text-white">
-              Sambalpuri Baandha Silk
-            </h2>
-          </div>
-        </div>
+    <div className="page-container pb-6">
+      {/* Search: a pill that opens the Shop with the cursor in its search box */}
+      <Link
+        href="/shop?focus=search"
+        className="flex items-center gap-3 h-12 lg:h-14 px-5 rounded-full bg-surface border border-border text-text-tertiary hover:border-primary/40 transition-colors lg:max-w-2xl lg:mx-auto mt-1"
+        aria-label="Search sarees"
+      >
+        <Search size={20} strokeWidth={1.6} />
+        <span className="font-sans text-body-md">Search sarees, colours, weaves...</span>
       </Link>
 
-      {/* Collections */}
-      <section className=" mt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="section-title">Collections</h2>
-          <span className="label-upper">{categories.length} WEAVES</span>
-        </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/shop?category=${cat.slug}`}
-              className="relative aspect-[4/5] rounded-xl overflow-hidden bg-surface-container-low group"
-            >
-              <ProductImage src={cat.coverImage?.url} alt={cat.coverImage?.alt || cat.name} />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-              <div className="absolute bottom-3 left-3">
-                <span className="font-sans text-title-sm text-white">{cat.name}</span>
+      {/* Banner */}
+      <section className="mt-4 lg:mt-6" aria-label="Featured">
+        <div
+          ref={bannerRef}
+          onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none rounded-2xl"
+        >
+          {BANNERS.map((b, i) => (
+            <Link key={b.title} href="/shop" className="relative shrink-0 w-full snap-start h-[190px] sm:h-[260px] lg:h-[340px] overflow-hidden bg-primary-dark" aria-label={`${b.eyebrow}: ${b.title}`}>
+              {/* the picture fills the right of the banner; the burgundy panel fades into it */}
+              <div className="absolute inset-y-0 right-0 w-[70%] lg:w-[62%] bg-primary/40">
+                <ProductImage src={bannerUrl(i) ?? fallbackPhoto} alt={b.alt} eager={i === 0} />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-primary-dark from-35% via-primary-dark/80 to-transparent" />
+              <div className="relative h-full flex flex-col justify-center gap-2 lg:gap-4 pl-5 sm:pl-10 lg:pl-16 max-w-[68%] lg:max-w-[52%]">
+                <span className="font-sans text-label-sm tracking-[0.14em] text-[#E3C48F]">{b.eyebrow}</span>
+                <span className="block w-8 h-0.5 bg-[#E3C48F]" />
+                <h2 className="font-serif text-[22px] leading-[28px] sm:text-[30px] sm:leading-[38px] lg:text-[40px] lg:leading-[50px] text-white">{b.title}</h2>
+                <span className="mt-1 self-start inline-flex items-center gap-2 h-10 lg:h-12 px-5 lg:px-7 rounded-full border-[1.5px] border-white/90 text-white font-sans text-label-md lg:text-body-md font-semibold">
+                  {b.cta} <ArrowRight size={16} />
+                </span>
               </div>
             </Link>
           ))}
         </div>
+        <div className="flex justify-center items-center gap-1.5 mt-2.5" role="tablist" aria-label="Banner slides">
+          {BANNERS.map((b, i) => (
+            <button
+              key={b.title}
+              role="tab"
+              aria-selected={i === slide}
+              aria-label={`Slide ${i + 1}`}
+              onClick={() => goTo(i)}
+              className={`h-1.5 rounded-full transition-all ${i === slide ? 'w-[18px] bg-primary' : 'w-1.5 bg-text-tertiary/40'}`}
+            />
+          ))}
+        </div>
       </section>
+
+      {/* Shop by Collection */}
+      {categories.length > 0 && (
+        <section className="mt-8">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="page-title">Shop by Collection</h2>
+            <Link href="/shop" className="font-sans text-label-md text-brand hover:underline">View all →</Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-5">
+            {categories.slice(0, 4).map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/shop?category=${cat.slug}`}
+                className="group block bg-surface rounded-xl border border-border overflow-hidden hover:shadow-md transition-shadow"
+              >
+                <div className="relative aspect-[4/3] bg-surface-container-low overflow-hidden">
+                  <ProductImage src={cat.coverImage?.url} alt={cat.coverImage?.alt || cat.name} />
+                </div>
+                <p className="px-3 py-2.5 font-sans text-body-md font-medium text-text-primary truncate">{cat.name}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* New Arrivals */}
-      <section className="mt-8 mb-8">
-        <div className="flex items-center justify-between  mb-4">
-          <h2 className="section-title">New Arrivals</h2>
-          <Link href="/shop" className="font-sans text-label-md text-primary hover:underline">
-            See all →
-          </Link>
-        </div>
-
-        {/* Mobile: horizontal scroll / Desktop: grid */}
-        <div className="flex lg:grid lg:grid-cols-4 gap-gutter overflow-x-auto  snap-x snap-mandatory scrollbar-none">
-          {newArrivals.map((product) => {
-            const price = product.startingPricePaise ?? 0;
-            const compare = product.compareAtPaise ?? null;
-            const lowStock = false; // List API doesn't return stock count
-            return (
-              <Link
-                key={product.id}
-                href={`/shop/${product.slug}`}
-                className="flex-shrink-0 w-[160px] lg:w-auto snap-start group"
-              >
-                <div className="relative aspect-[3/4] rounded-xl bg-surface-container-low overflow-hidden mb-2 group-hover:shadow-md transition-shadow">
-                  <ProductImage src={product.primaryImage?.url} alt={product.primaryImage?.alt || product.title} />
-                </div>
-                <p className="font-sans text-body-sm text-text-secondary truncate">{product.fabric || 'Handloom'}</p>
-                <p className="font-sans text-body-md text-text-primary font-medium truncate">{product.title}</p>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-sans text-price-md text-accent">{formatPaise(price)}</span>
-                  {compare && compare > price && (
-                    <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(compare)}</span>
-                  )}
-                </div>
-                {lowStock && (
-                  <p className="font-sans text-body-sm text-accent mt-0.5">
-                    {product.totalStock === 1 ? '1 piece left' : `Only ${product.totalStock} woven`}
-                  </p>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      {newArrivals.length > 0 && (
+        <section className="mt-8">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="page-title">New Arrivals</h2>
+            <Link href="/shop" className="font-sans text-label-md text-brand hover:underline">View all →</Link>
+          </div>
+          {/* one row that slides sideways (the next card peeks in at the edge); on a wide screen all six sit in a row */}
+          <div className="flex lg:grid lg:grid-cols-3 xl:grid-cols-6 gap-3 lg:gap-5 overflow-x-auto snap-x snap-mandatory scrollbar-none -mx-4 px-4 md:mx-0 md:px-0">
+            {newArrivals.map((product) => (
+              <ProductCard key={product.id} product={product} className="shrink-0 w-[44%] max-w-[220px] sm:w-[220px] lg:w-auto lg:max-w-none snap-start" />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -5,18 +5,19 @@ import { useRouter } from 'next/navigation';
 import { Truck, Check, MapPin, ShieldCheck, Home, Briefcase, MoreHorizontal } from 'lucide-react';
 import { createAddress, updateAddress, referenceOf, type Address, messageOf } from '@/lib/api';
 import ErrorReference from '@/components/ErrorReference';
+import CheckoutSteps from '@/components/CheckoutSteps';
 
 const LABEL_OPTIONS = [
-  { value: 'Home', icon: Home, desc: 'House / Apartment' },
-  { value: 'Office', icon: Briefcase, desc: 'Workplace' },
-  { value: 'Other', icon: MoreHorizontal, desc: 'Custom label' },
+  { value: 'Home', icon: Home },
+  { value: 'Office', icon: Briefcase },
+  { value: 'Other', icon: MoreHorizontal },
 ];
 
 /**
  * The address form. Without `address` it adds a new one; with `address` it edits that one.
  * Where the customer goes afterwards is simply "back": to the checkout list, or the Addresses page.
  */
-export default function AddressForm({ address }: { address?: Address }) {
+export default function AddressForm({ address, step }: { address?: Address; step?: 1 | 2 }) {
   const router = useRouter();
   const editing = !!address;
   const [form, setForm] = useState({
@@ -61,10 +62,11 @@ export default function AddressForm({ address }: { address?: Address }) {
   };
 
   return (
-    <div className="page-container py-6 lg:py-10">
+    <div className="page-container py-4 lg:py-10">
+      <CheckoutSteps step={step} backHref={step ? '/checkout/address' : '/account/addresses'} />
       {/* Header */}
-      <div className="mb-6 lg:mb-8">
-        <h1 className="font-serif text-headline-lg-mobile lg:text-headline-lg text-text-primary">{editing ? 'Edit Address' : 'Add New Address'}</h1>
+      <div className="mb-6 lg:mb-8 text-center lg:text-left">
+        <h1 className="page-title text-[26px] lg:text-headline-lg">{editing ? 'Edit Address' : 'Add New Address'}</h1>
         <p className="font-sans text-body-md text-text-secondary mt-1">
           {editing ? 'Change the details and save' : 'Enter delivery details for your handloom order'}
         </p>
@@ -136,21 +138,13 @@ export default function AddressForm({ address }: { address?: Address }) {
             {/* Label cards */}
             <div className="mb-5">
               <label className="label-upper block mb-3">SAVE ADDRESS AS</label>
-              <div className="grid grid-cols-3 gap-3">
-                {LABEL_OPTIONS.map(({ value, icon: Icon, desc }) => (
-                  <button key={value} onClick={() => update('label', value)}
-                    className={`p-3 lg:p-4 rounded-xl border-2 flex flex-col items-center text-center transition-all hover:shadow-sm ${
-                      form.label === value
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border bg-surface'
+              <div className="flex flex-wrap gap-2.5">
+                {LABEL_OPTIONS.map(({ value, icon: Icon }) => (
+                  <button key={value} type="button" onClick={() => update('label', value)} aria-pressed={form.label === value}
+                    className={`h-11 px-5 rounded-full flex items-center gap-2 font-sans text-label-md font-semibold transition-all ${
+                      form.label === value ? 'bg-primary text-white' : 'border border-border bg-surface text-text-primary'
                     }`}>
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-2 transition-colors ${
-                      form.label === value ? 'bg-primary/10' : 'bg-surface-container-low'
-                    }`}>
-                      <Icon size={20} className={form.label === value ? 'text-primary' : 'text-text-tertiary'} strokeWidth={1.5} />
-                    </div>
-                    <span className={`font-sans text-label-md font-medium ${form.label === value ? 'text-primary' : 'text-text-primary'}`}>{value}</span>
-                    <span className="font-sans text-[11px] text-text-tertiary mt-0.5 hidden lg:block">{desc}</span>
+                    <Icon size={16} strokeWidth={1.8} /> {value}
                   </button>
                 ))}
               </div>
@@ -186,8 +180,8 @@ export default function AddressForm({ address }: { address?: Address }) {
             {error && <p className="font-sans text-body-sm text-error mb-1">{error}</p>}
             <ErrorReference id={errorRef} className="mb-3" />
             <button onClick={handleSave} disabled={!isValid || saving}
-              className="btn-primary w-full !h-14 !rounded-xl !text-title-sm disabled:opacity-40">
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Address'} <Check size={18} />
+              className="btn-primary w-full">
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Address'}
             </button>
           </div>
         </div>
@@ -242,27 +236,9 @@ export default function AddressForm({ address }: { address?: Address }) {
           {error && <p className="font-sans text-body-sm text-error">{error}</p>}
           <ErrorReference id={errorRef} />
           <button onClick={handleSave} disabled={!isValid || saving}
-            className="btn-primary w-full !h-14 !rounded-xl !text-title-sm disabled:opacity-40">
-            {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Address'} <Check size={18} />
+            className="btn-primary w-full">
+            {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Address'}
           </button>
-
-          {/* Progress hint */}
-          <div className="flex items-center justify-center gap-4 text-text-tertiary">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-primary" />
-              <span className="font-sans text-[11px]">Address</span>
-            </div>
-            <div className="w-8 h-px bg-border" />
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-border" />
-              <span className="font-sans text-[11px]">Review</span>
-            </div>
-            <div className="w-8 h-px bg-border" />
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-border" />
-              <span className="font-sans text-[11px]">Order</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>

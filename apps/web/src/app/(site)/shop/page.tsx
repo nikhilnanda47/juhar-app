@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ProductImage from '@/components/ProductImage';
-import { Search, SlidersHorizontal, Heart, ChevronDown, X, Loader2 } from 'lucide-react';
+import { Search, SlidersHorizontal, ChevronDown, X, Loader2 } from 'lucide-react';
 import { getProducts, getCategories, getProductFilters, formatPaise, type Product, type Category, type ProductFilterOptions } from '@/lib/api';
 import { appendUnique } from '@/lib/paging';
 import {
   NO_FILTERS, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, priceRangeError,
   removeFilter, shopQuery, type ShopFilters, type ShopSort,
 } from '@/lib/shop-list';
-import { useWishlist } from '@/lib/wishlist-context';
+import ProductCard from '@/components/ProductCard';
 import { useLatest } from '@/lib/hooks';
 
 export default function ShopPage() {
@@ -26,7 +26,6 @@ export default function ShopPage() {
   const [filterOptions, setFilterOptions] = useState<ProductFilterOptions | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { isProductSaved, toggleProduct } = useWishlist();
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [total, setTotal] = useState(0); // every saree that matches, not just the ones loaded
@@ -41,10 +40,13 @@ export default function ShopPage() {
   const [searchFocused, setSearchFocused] = useState(false);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const suggReqId = useRef(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // The Home page's collection tiles link here as /shop?category=<slug>: open on that category
   useEffect(() => {
     setActiveCategory(new URLSearchParams(window.location.search).get('category'));
+    // the Home page's search bar (and the header's search icon) open the Shop with the cursor in the search box
+    if (new URLSearchParams(window.location.search).get('focus') === 'search') searchInputRef.current?.focus();
     setAddressRead(true);
   }, []);
 
@@ -161,19 +163,16 @@ export default function ShopPage() {
 
   return (
     <div className="page-container">
-      {/* Title */}
-      <div className="flex items-center justify-between pt-6 lg:pt-8 mb-2">
-        <h1 className="font-serif text-headline-lg-mobile lg:text-headline-xl text-text-primary">Shop</h1>
-        <span className="label-upper">HANDCRAFTED IN ODISHA</span>
-      </div>
+      <h1 className="sr-only">Shop</h1>
 
       {/* Search bar + suggestions dropdown */}
-      <div className="relative mb-4 lg:max-w-xl" ref={searchWrapRef}>
-        <div className="flex items-center gap-3 bg-surface rounded-xl px-4 h-12 lg:h-14 shadow-[0_1px_4px_rgba(0,0,0,0.04)] border border-border">
+      <div className="relative mt-1 mb-4 lg:max-w-2xl" ref={searchWrapRef}>
+        <div className={`flex items-center gap-3 bg-surface rounded-full px-5 h-12 lg:h-14 border transition-colors ${searchFocused ? 'border-primary' : 'border-border'}`}>
           <Search size={20} className="text-text-tertiary" strokeWidth={1.5} />
           <input
             type="text"
-            placeholder="Search sarees, fabrics, techniques..."
+            placeholder="Search sarees, colours, weaves..."
+            ref={searchInputRef}
             className="flex-1 bg-transparent outline-none font-sans text-body-md text-text-primary placeholder:text-text-tertiary"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -184,19 +183,6 @@ export default function ShopPage() {
               <X size={18} strokeWidth={1.5} />
             </button>
           )}
-          <button
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-label="Filters"
-            aria-expanded={filtersOpen}
-            className={`relative w-9 h-9 rounded-lg flex items-center justify-center ${filtersOpen || filterCount > 0 ? 'bg-primary text-white' : 'bg-surface-container-low text-text-secondary'}`}
-          >
-            <SlidersHorizontal size={18} strokeWidth={1.5} />
-            {filterCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-accent text-white font-sans text-[10px] font-bold flex items-center justify-center px-1">
-                {filterCount}
-              </span>
-            )}
-          </button>
         </div>
 
         {/* Suggestions dropdown */}
@@ -320,8 +306,8 @@ export default function ShopPage() {
         <button
           className={`shrink-0 px-4 py-2 rounded-full font-sans text-label-md transition-all ${
             !activeCategory
-              ? 'bg-primary text-white shadow-sm'
-              : 'bg-surface text-text-secondary hover:bg-surface-container-low'
+              ? 'bg-primary text-white border border-primary'
+              : 'bg-surface text-text-secondary border border-border hover:border-primary/40'
           }`}
           onClick={() => chooseCategory(null)}
         >
@@ -332,8 +318,8 @@ export default function ShopPage() {
             key={cat.id}
             className={`shrink-0 px-4 py-2 rounded-full font-sans text-label-md transition-all ${
               activeCategory === cat.slug
-                ? 'bg-primary text-white shadow-sm'
-                : 'bg-surface text-text-secondary hover:bg-surface-container-low'
+                ? 'bg-primary text-white border border-primary'
+                : 'bg-surface text-text-secondary border border-border hover:border-primary/40'
             }`}
             onClick={() => chooseCategory(cat.slug)}
           >
@@ -342,80 +328,45 @@ export default function ShopPage() {
         ))}
       </div>
 
-      {/* Count and sort */}
-      <div className="flex items-center justify-between gap-3 mb-4">
+      {/* Count, Filter and Sort */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
+        <span className="font-sans text-body-md text-text-primary font-medium">
+          {total} {total === 1 ? 'Saree' : 'Sarees'}
+        </span>
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-          <span className="font-sans text-body-sm text-text-secondary">
-            {total} {total === 1 ? 'saree' : 'sarees'}
-          </span>
-        </div>
-        <label className="relative flex items-center">
-          <span className="sr-only">Sort sarees</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as ShopSort)}
-            className="appearance-none cursor-pointer rounded-full border border-border bg-surface pl-4 pr-9 py-2 font-sans text-label-md text-text-primary outline-none focus:border-primary"
+          <button
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            className={`relative inline-flex items-center gap-2 h-10 px-4 rounded-full border font-sans text-label-md transition-colors ${filtersOpen || filterCount > 0 ? 'border-primary text-brand bg-primary/5' : 'border-border text-text-primary bg-surface'}`}
           >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-3 text-text-tertiary" strokeWidth={2} />
-        </label>
+            <SlidersHorizontal size={16} strokeWidth={1.6} />
+            Filter
+            {filterCount > 0 && (
+              <span className="min-w-[18px] h-[18px] rounded-full bg-primary text-white font-sans text-[10px] font-bold flex items-center justify-center px-1">{filterCount}</span>
+            )}
+          </button>
+          <label className="relative flex items-center">
+            <span className="sr-only">Sort sarees</span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as ShopSort)}
+              className="appearance-none cursor-pointer h-10 rounded-full border border-border bg-surface pl-4 pr-9 font-sans text-label-md text-text-primary outline-none focus:border-primary"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>Sort: {o.label}</option>
+              ))}
+            </select>
+            <ChevronDown size={14} className="pointer-events-none absolute right-3 text-text-tertiary" strokeWidth={2} />
+          </label>
+        </div>
       </div>
 
       {/* Product grid (dimmed while a new sort, search or category is loading) */}
       <div
         aria-busy={loading}
-        className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-gutter lg:gap-5 pb-8 transition-opacity ${loading ? 'opacity-50' : ''}`}
+        className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-5 pb-8 transition-opacity ${loading ? 'opacity-50' : ''}`}
       >
-        {products.map((product) => {
-          const price = product.startingPricePaise ?? 0;
-          const compare = product.compareAtPaise ?? null;
-          const lowStock = product.isAvailable === true && product.totalStock > 0 && product.totalStock <= 3;
-          return (
-            <Link
-              key={product.id}
-              href={`/shop/${product.slug}`}
-              className="group"
-            >
-              <div className="relative aspect-[3/4] rounded-xl bg-surface-container-low overflow-hidden mb-2 shadow-[0_1px_4px_rgba(0,0,0,0.03)] group-hover:shadow-md transition-shadow">
-                <ProductImage src={product.primaryImage?.url} alt={product.primaryImage?.alt || product.title} />
-                {/* Wishlist */}
-                {/* the heart is for the whole saree: filled when any colour of it is saved */}
-                {(() => {
-                  const saved = isProductSaved(product.id);
-                  return (
-                    <button
-                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-surface/80 backdrop-blur flex items-center justify-center z-10"
-                      onClick={(e) => { e.preventDefault(); toggleProduct(product.id, product.firstVariantId); }}
-                      aria-label={saved ? 'Remove from wishlist' : 'Save this saree'}
-                      aria-pressed={saved}
-                    >
-                      <Heart size={16} className={saved ? 'text-primary fill-primary' : 'text-text-tertiary'} strokeWidth={2} />
-                    </button>
-                  );
-                })()}
-                {/* Origin badge */}
-                <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-surface/90 backdrop-blur">
-                  <span className="font-sans text-label-sm text-text-primary">{product.fabric || 'Handloom'}</span>
-                </div>
-              </div>
-              <p className="font-sans text-body-md text-text-primary font-medium truncate">{product.title}</p>
-              <p className="font-sans text-body-sm text-text-secondary truncate">{product.weaveMethod || product.categorySlug || ''}</p>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-sans text-price-md text-accent">{formatPaise(price)}</span>
-                {compare && compare > price && (
-                  <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(compare)}</span>
-                )}
-              </div>
-              {lowStock && (
-                <p className="font-sans text-body-sm text-accent mt-0.5">Low stock</p>
-              )}
-            </Link>
-          );
-        })}
+        {products.map((product) => <ProductCard key={product.id} product={product} />)}
       </div>
 
       {products.length === 0 && !loading && !loadError && (

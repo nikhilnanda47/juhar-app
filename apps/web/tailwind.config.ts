@@ -68,10 +68,13 @@ const config: Config = {
         'space-xl': '2rem',
       },
       borderRadius: {
-        DEFAULT: '0.125rem',
-        lg: '0.25rem',
-        xl: '0.5rem',
-        full: '0.75rem',
+        // Match the app: soft 14px cards, 10px inputs, and real circles/pills (full used to be 12px, which made
+        // "round" buttons and badges look square)
+        DEFAULT: '0.25rem',
+        lg: '0.625rem',
+        xl: '0.875rem',
+        '2xl': '1.25rem',
+        full: '9999px',
       },
       maxWidth: {
         mobile: '430px',

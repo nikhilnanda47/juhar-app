@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Heart,
   Share2,
-  Check,
   CheckCircle,
   Zap,
   Package,
@@ -17,6 +16,13 @@ import {
   ShieldCheck,
   MapPin,
   Search,
+  Sparkles,
+  ChevronDown,
+  FileText,
+  Info,
+  Droplets,
+  Truck,
+  type LucideIcon,
 } from 'lucide-react';
 import { getProductBySlug, getProducts, formatPaise, isLoggedIn, addToCart, checkDelivery, referenceOf, type DeliveryCheck, type Product, type ProductVariant, messageOf } from '@/lib/api';
 import ErrorReference from '@/components/ErrorReference';
@@ -29,6 +35,7 @@ import { useWishlist } from '@/lib/wishlist-context';
 import { readLocalCart, saveLocalCart } from '@/lib/cart-events';
 import { shareProduct } from '@/lib/share';
 import ProductReviews from '@/components/ProductReviews';
+import ProductCard from '@/components/ProductCard';
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -53,6 +60,8 @@ export default function ProductDetailPage() {
   const [photoIndex, setPhotoIndex] = useState(0); // which photo of the gallery is showing
   const swipeStart = useRef<number | null>(null);
   const [showToast, setShowToast] = useState(false);
+  const [open, setOpen] = useState<Record<string, boolean>>({}); // which folding rows are open (none to start with)
+  const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const [shareNote, setShareNote] = useState(''); // a short message after Share: "Link copied" or what went wrong
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -145,17 +154,17 @@ export default function ProductDetailPage() {
             variantName: selectedVariant.name, color: selectedVariant.color,
             sku: selectedVariant.sku, pricePaise: selectedVariant.pricePaise,
             compareAtPaise: selectedVariant.compareAtPaise, available: selectedVariant.available,
-            imageUrl: thumbnailForVariant(photos, selectedVariant.id), // so the bag shows the photo without asking again
+            imageUrl: thumbnailForVariant(photos, selectedVariant.id), // so the cart shows the photo without asking again
           });
         }
         saveLocalCart(localCart);
       }
       setAddedToCart(true);
       setShowToast(true);
-      setTimeout(() => setShowToast(false), 2500);
+      setTimeout(() => setShowToast(false), 3000);
     } catch (e) {
       // used to fail without a word: say so, with the reference for support
-      setCartError(messageOf(e, 'Could not add this saree to your bag. Please try again.'));
+      setCartError(messageOf(e, 'Could not add this saree to your cart. Please try again.'));
       setCartErrorRef(referenceOf(e));
     }
     setAddingToCart(false);
@@ -185,44 +194,55 @@ export default function ProductDetailPage() {
   const discount = selectedVariant?.compareAtPaise && selectedVariant.compareAtPaise > selectedVariant.pricePaise
     ? Math.round((1 - selectedVariant.pricePaise / selectedVariant.compareAtPaise) * 100)
     : null;
+  const saved = !!selectedVariant && isSaved(selectedVariant.id);
+  const saveThis = () => { if (selectedVariant && product) toggleVariant(selectedVariant.id, product.id); };
+
+  const detailRows = [
+    ['Fabric', product.fabric],
+    ['Weave Method', product.weaveMethod],
+    ['Origin', product.origin],
+    ['Length', product.length],
+    ['Width', product.width],
+    ['Weight', product.weight],
+    ['Occasion', product.occasion?.join(', ')],
+    ['Blouse Piece', product.blousePiece],
+  ].filter(([, v]) => v) as [string, string][];
+
+  // The two buttons, used in the sticky bar (phone) and inline (desktop)
+  const buyNow = async () => {
+    if (addedToCart) { router.push('/cart'); return; }
+    await handleAddToCart();
+  };
+  const actionButtons = (
+    <div className="flex gap-3 w-full">
+      {addedToCart ? (
+        <Link href="/cart" className="btn-outline flex-1">Go to Cart</Link>
+      ) : (
+        <button onClick={handleAddToCart} disabled={stock <= 0 || addingToCart} className="btn-outline flex-1">
+          {addingToCart ? 'Adding...' : 'Add to Cart'}
+        </button>
+      )}
+      <button onClick={buyNow} disabled={stock <= 0 || addingToCart} className="btn-primary flex-1">
+        {stock > 0 ? 'Buy Now' : 'Out of Stock'}
+      </button>
+    </div>
+  );
 
   return (
     <>
-      {/* After Share: "Link copied" */}
       {shareNote && (
         <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-toast-bg text-white px-5 py-3 rounded-xl shadow-lg text-sm font-semibold max-w-[90vw] break-words">
           {shareNote}
         </div>
       )}
-
-      {/* Toast notification */}
       {showToast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-[slideDown_0.3s_ease] bg-toast-bg text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-semibold">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
-            <polyline points="22 4 12 14.01 9 11.01" />
-          </svg>
-          Added to bag!
+        <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-success text-white px-5 py-3 rounded-full shadow-lg flex items-center gap-2 text-body-md font-semibold">
+          <CheckCircle size={18} strokeWidth={2.2} />
+          Added to your cart
         </div>
       )}
 
-      {/* Mobile back bar */}
-      <div className="lg:hidden sticky top-0 z-40 bg-surface/80 backdrop-blur-xl h-12 px-4 flex items-center justify-between">
-        <button onClick={() => router.back()} className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center">
-          <ChevronLeft size={20} className="text-text-primary" />
-        </button>
-        <div className="flex gap-2">
-          <button onClick={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} aria-label="Save this colour" aria-pressed={!!selectedVariant && isSaved(selectedVariant.id)} className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center">
-            <Heart size={18} className={selectedVariant && isSaved(selectedVariant.id) ? 'text-primary fill-primary' : 'text-text-secondary'} strokeWidth={1.5} />
-          </button>
-          <button onClick={onShare} aria-label="Share this saree" className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center">
-            <Share2 size={18} className="text-text-secondary" strokeWidth={1.5} />
-          </button>
-        </div>
-      </div>
-
-      <div className="page-container pb-24 lg:pb-10">
-        {/* Desktop breadcrumb */}
+      <div className="page-container pb-40 lg:pb-12">
         <div className="hidden lg:flex items-center gap-2 py-4 font-sans text-body-sm text-text-tertiary">
           <Link href="/" className="hover:text-primary">Home</Link>
           <span>/</span>
@@ -231,12 +251,26 @@ export default function ProductDetailPage() {
           <span className="text-text-primary">{product.title}</span>
         </div>
 
+        {/* phone: back / heart / share row (the wordmark is in the site header above) */}
+        <div className="lg:hidden flex items-center justify-between py-2">
+          <button onClick={() => router.back()} aria-label="Back" className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center">
+            <ChevronLeft size={20} className="text-text-primary" />
+          </button>
+          <div className="flex gap-2">
+            <button onClick={saveThis} aria-label="Save this colour" aria-pressed={saved} className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center">
+              <Heart size={18} className={saved ? 'text-primary fill-primary' : 'text-text-secondary'} strokeWidth={1.6} />
+            </button>
+            <button onClick={onShare} aria-label="Share this saree" className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center">
+              <Share2 size={18} className="text-text-secondary" strokeWidth={1.6} />
+            </button>
+          </div>
+        </div>
+
         <div className="lg:grid lg:grid-cols-[1fr_1fr] xl:grid-cols-[55%_45%] lg:gap-12 lg:items-start">
-          {/* Left — Image gallery */}
-          <div className="lg:sticky lg:top-20">
-            {/* Main image */}
+          {/* Photos */}
+          <div className="lg:sticky lg:top-24">
             <div
-              className="relative aspect-[3/4] lg:aspect-[4/5] lg:rounded-2xl overflow-hidden bg-surface-container-low"
+              className="relative aspect-[16/11] sm:aspect-[4/3] lg:aspect-[4/5] rounded-2xl overflow-hidden bg-surface-container-low"
               onTouchStart={(e) => { swipeStart.current = e.touches[0].clientX; }}
               onTouchEnd={(e) => {
                 if (swipeStart.current === null || photos.length < 2) return;
@@ -245,12 +279,7 @@ export default function ProductDetailPage() {
                 if (Math.abs(moved) > 40) setPhotoIndex((i) => stepPhoto(i, photos.length, moved < 0 ? 1 : -1));
               }}
             >
-              <ProductImage
-                key={photos[photoIndex]?.id}
-                src={photos[photoIndex]?.url}
-                alt={photos[photoIndex]?.altText || product.title}
-                eager
-              />
+              <ProductImage key={photos[photoIndex]?.id} src={photos[photoIndex]?.url} alt={photos[photoIndex]?.altText || product.title} eager />
               {photos.length > 1 && (
                 <>
                   <button type="button" aria-label="Previous photo" onClick={() => setPhotoIndex((i) => stepPhoto(i, photos.length, -1))}
@@ -261,8 +290,7 @@ export default function ProductDetailPage() {
                     className="hidden lg:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-surface/80 backdrop-blur items-center justify-center hover:bg-surface transition-colors">
                     <ChevronRight size={20} className="text-text-primary" />
                   </button>
-                  {/* dots: the phone's way to see where you are (it swipes) */}
-                  <div className="lg:hidden absolute bottom-4 right-4 flex gap-1.5" role="tablist" aria-label="Photos">
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5" role="tablist" aria-label="Photos">
                     {photos.map((m, i) => (
                       <button key={m.id} type="button" role="tab" aria-selected={i === photoIndex} aria-label={`Photo ${i + 1} of ${photos.length}`}
                         onClick={() => setPhotoIndex(i)}
@@ -271,27 +299,21 @@ export default function ProductDetailPage() {
                   </div>
                 </>
               )}
-              <div className="absolute bottom-4 left-4 px-3 py-1.5 rounded-full bg-surface/90 backdrop-blur shadow-sm flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-accent" strokeWidth={2} />
-                <span className="font-sans text-label-sm text-text-primary font-semibold tracking-wide">GI CERTIFIED LOOM</span>
-              </div>
-              {/* Desktop actions */}
               <div className="hidden lg:flex absolute top-4 right-4 gap-2">
-                <button onClick={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} aria-label="Save this colour" aria-pressed={!!selectedVariant && isSaved(selectedVariant.id)}
-                  className="w-10 h-10 rounded-full bg-surface/80 backdrop-blur flex items-center justify-center hover:bg-surface transition-colors">
-                  <Heart size={20} className={selectedVariant && isSaved(selectedVariant.id) ? 'text-primary fill-primary' : 'text-text-secondary'} strokeWidth={1.5} />
+                <button onClick={saveThis} aria-label="Save this colour" aria-pressed={saved}
+                  className="w-10 h-10 rounded-full bg-surface/85 backdrop-blur flex items-center justify-center hover:bg-surface transition-colors">
+                  <Heart size={20} className={saved ? 'text-primary fill-primary' : 'text-text-secondary'} strokeWidth={1.6} />
                 </button>
-                <button onClick={onShare} aria-label="Share this saree" className="w-10 h-10 rounded-full bg-surface/80 backdrop-blur flex items-center justify-center hover:bg-surface transition-colors">
-                  <Share2 size={20} className="text-text-secondary" strokeWidth={1.5} />
+                <button onClick={onShare} aria-label="Share this saree" className="w-10 h-10 rounded-full bg-surface/85 backdrop-blur flex items-center justify-center hover:bg-surface transition-colors">
+                  <Share2 size={20} className="text-text-secondary" strokeWidth={1.6} />
                 </button>
               </div>
             </div>
-            {/* Thumbnail strip — desktop only */}
             {photos.length > 1 && (
-              <div className="hidden lg:flex gap-3 mt-3 overflow-x-auto" role="tablist" aria-label="Photos">
+              <div className="flex gap-2.5 mt-3 overflow-x-auto" role="tablist" aria-label="Photo thumbnails">
                 {photos.map((m, i) => (
                   <button key={m.id} type="button" role="tab" aria-selected={i === photoIndex} aria-label={`Show photo ${i + 1}`} onClick={() => setPhotoIndex(i)}
-                    className={`relative shrink-0 w-24 aspect-square rounded-xl bg-surface-container-low overflow-hidden ${i === photoIndex ? 'ring-2 ring-primary' : 'hover:ring-2 hover:ring-border'} transition-all`}>
+                    className={`relative shrink-0 w-[68px] h-[68px] rounded-xl bg-surface-container-low overflow-hidden border-2 transition-all ${i === photoIndex ? 'border-primary dark:border-[#D9909F]' : 'border-transparent hover:border-border'}`}>
                     <ProductImage src={m.thumbnailUrl || m.url} alt={m.altText || `${product.title}, photo ${i + 1}`} />
                   </button>
                 ))}
@@ -299,12 +321,27 @@ export default function ProductDetailPage() {
             )}
           </div>
 
-          {/* Right — Product info */}
-          <div className="px-4 lg:px-0 lg:py-2">
-            {/* Origin + Title */}
-            <p className="label-upper text-accent mb-1 mt-4 lg:mt-0">{(product.origin || 'HANDCRAFT').toUpperCase()}</p>
-            <h1 className="font-serif text-headline-lg-mobile lg:text-headline-xl text-text-primary leading-tight">{product.title}</h1>
+          {/* Information */}
+          <div className="mt-5 lg:mt-0">
+            <h1 className="page-title text-[26px] lg:text-headline-xl leading-tight">{product.title}</h1>
+            {(product.fabric || product.weaveMethod) && (
+              <p className="font-sans text-body-md text-text-secondary mt-1">
+                {[product.fabric, product.weaveMethod].filter(Boolean).join('  |  ')}
+              </p>
+            )}
 
+            {selectedVariant && (
+              <div className="flex flex-wrap items-center gap-3 mt-4">
+                <span className="font-sans text-[28px] font-bold text-text-primary tracking-tight">{formatPaise(selectedVariant.pricePaise)}</span>
+                {discount !== null && selectedVariant.compareAtPaise && (
+                  <>
+                    <span className="font-sans text-body-lg text-text-tertiary line-through">{formatPaise(selectedVariant.compareAtPaise)}</span>
+                    <span className="badge bg-success/15 text-success text-label-md font-semibold">{discount}% OFF</span>
+                  </>
+                )}
+              </div>
+            )}
+            <p className="font-sans text-body-sm text-text-tertiary mt-1">Inclusive of all taxes</p>
             {stock > 0 && stock <= 3 && (
               <div className="inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full bg-error/10">
                 <Zap size={12} className="text-error" />
@@ -312,127 +349,91 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Price */}
-            {selectedVariant && (
-              <div className="flex items-baseline gap-3 mt-4">
-                <span className="font-sans text-[28px] lg:text-[32px] font-semibold text-text-primary tracking-tight">
-                  {formatPaise(selectedVariant.pricePaise)}
-                </span>
-                {selectedVariant.compareAtPaise && selectedVariant.compareAtPaise > selectedVariant.pricePaise && (
-                  <>
-                    <span className="font-sans text-body-lg text-text-tertiary line-through">{formatPaise(selectedVariant.compareAtPaise)}</span>
-                    <span className="badge bg-secondary-container text-accent text-label-md">{discount}% off</span>
-                  </>
-                )}
-              </div>
-            )}
-            <p className="font-sans text-body-sm text-text-tertiary mt-1">Inclusive of all taxes and handloom cess</p>
+            {/* Four promises */}
+            <div className="grid grid-cols-4 gap-2 mt-5 text-center">
+              {[
+                { icon: Sparkles, label: 'Handloom Fabric' },
+                { icon: ShieldCheck, label: 'Authentic Product' },
+                { icon: Package, label: 'Hand-packed with care' },
+                { icon: RefreshCw, label: 'Easy returns' },
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="flex flex-col items-center gap-1.5">
+                  <span className="w-11 h-11 rounded-full bg-primary/10 text-brand flex items-center justify-center"><Icon size={20} strokeWidth={1.6} /></span>
+                  <span className="font-sans text-label-sm text-text-secondary leading-tight">{label}</span>
+                </div>
+              ))}
+            </div>
 
-            <div className="h-px bg-border my-5 lg:my-6" />
-
-            {/* Colour swatches */}
+            {/* Colour swatches: each colour shows its own photo */}
             {product.variants.length > 1 && (
-              <div className="mb-6">
+              <div className="mt-6">
                 <p className="font-sans text-title-sm text-text-primary mb-3">
                   Colour <span className="text-text-secondary font-normal">— {selectedVariant?.color || selectedVariant?.name}</span>
                 </p>
-                <div className="flex gap-3">
-                  {product.variants.map((v) => (
-                    <button
-                      key={v.id}
-                      onClick={() => { pickedVariant.current = true; setSelectedVariant(v); }}
-                      className={`w-12 h-12 rounded-full border-2 transition-all hover:scale-105 ${
-                        selectedVariant?.id === v.id ? 'border-primary ring-2 ring-primary/20 scale-110' : 'border-outline/50'
-                      }`}
-                      style={{ backgroundColor: v.color || '#D5CFC9' }}
-                      aria-label={v.color || v.name || 'Colour'}
-                      title={v.color || v.name || undefined}
-                    >
-                      {selectedVariant?.id === v.id && (
-                        // a dark disc behind the tick, so it shows on a light colour (ivory, white) as well as a dark one
-                        <span className="mx-auto w-6 h-6 rounded-full bg-black/45 flex items-center justify-center">
-                          <Check size={14} className="text-white" strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap gap-3">
+                  {product.variants.map((v) => {
+                    const thumb = thumbnailForVariant(photos, v.id);
+                    const on = selectedVariant?.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        onClick={() => { pickedVariant.current = true; setSelectedVariant(v); }}
+                        className={`relative w-14 h-14 rounded-xl overflow-hidden border-2 transition-all ${on ? 'border-primary dark:border-[#D9909F]' : 'border-border hover:border-text-tertiary'}`}
+                        style={{ backgroundColor: v.color || '#D5CFC9' }}
+                        aria-label={v.color || v.name || 'Colour'}
+                        aria-pressed={on}
+                        title={v.color || v.name || undefined}
+                      >
+                        {thumb && <ProductImage src={thumb} alt="" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* Check Delivery */}
-            <div className="mb-6">
-              <p className="font-sans text-title-sm text-text-primary mb-2 flex items-center gap-2">
-                <MapPin size={16} className="text-accent" strokeWidth={1.5} />
+            <div className="mt-6 rounded-xl bg-accent/10 p-4">
+              <p className="font-sans text-title-sm text-text-primary mb-3 flex items-center gap-2">
+                <MapPin size={16} className="text-brand" strokeWidth={1.8} />
                 Check Delivery
               </p>
               <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={pinCode}
-                  onChange={(e) => { setPinCode(e.target.value.replace(/\D/g, '')); pinRequest.current++; setDelivery(null); setPinError(''); setPinErrorRef(''); setCheckingPin(false); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') askDelivery(); }}
-                  aria-label="PIN code to check delivery for"
-                  placeholder="Enter PIN code"
-                  maxLength={6}
-                  className="flex-1 lg:max-w-[200px] h-11 bg-surface rounded-xl border border-border px-4 font-sans text-body-md outline-none focus:border-primary"
-                />
-                <button
-                  onClick={askDelivery}
-                  disabled={pinCode.length < 6 || checkingPin}
-                  className="h-11 px-5 rounded-xl bg-surface-container-low font-sans text-label-md text-text-primary font-medium hover:bg-surface-container transition-colors disabled:opacity-40"
-                >
-                  {checkingPin ? 'Checking...' : 'Check'}
-                </button>
+                <div className="flex-1 lg:max-w-[260px] h-12 bg-surface rounded-xl border border-border flex items-center px-4 focus-within:border-primary">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={pinCode}
+                    onChange={(e) => { setPinCode(e.target.value.replace(/\D/g, '')); pinRequest.current++; setDelivery(null); setPinError(''); setPinErrorRef(''); setCheckingPin(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') askDelivery(); }}
+                    aria-label="PIN code to check delivery for"
+                    placeholder="Enter PIN code"
+                    maxLength={6}
+                    className="flex-1 min-w-0 bg-transparent font-sans text-body-md outline-none"
+                  />
+                  <button onClick={askDelivery} disabled={pinCode.length < 6 || checkingPin}
+                    className="font-sans text-label-md font-semibold text-brand disabled:opacity-40">
+                    {checkingPin ? 'Checking...' : delivery ? 'Change' : 'Check'}
+                  </button>
+                </div>
               </div>
               {delivery?.serviceable && delivery.days && (
-                <div className="mt-3 space-y-2" role="status">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle size={16} className="text-success" strokeWidth={2} />
-                    <span className="font-sans text-body-md text-text-primary">Delivery in {delivery.days.min}–{delivery.days.max} days</span>
+                <div className="mt-3 space-y-1.5" role="status">
+                  <div className="flex items-center gap-2 text-success">
+                    <CheckCircle size={16} strokeWidth={2} />
+                    <span className="font-sans text-body-md font-semibold">Delivery available</span>
                   </div>
-                  {delivery.codAvailable && (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle size={16} className="text-success" strokeWidth={2} />
-                      <span className="font-sans text-body-md text-text-primary">Cash on delivery available</span>
-                    </div>
-                  )}
+                  <p className="font-sans text-body-md text-text-primary">Estimated delivery: {delivery.days.min}–{delivery.days.max} days</p>
+                  {delivery.codAvailable && <p className="font-sans text-body-md text-text-secondary">Cash on Delivery available</p>}
                 </div>
               )}
-              {delivery && !delivery.serviceable && (
-                <p className="mt-3 font-sans text-body-md text-error" role="status">{delivery.message}</p>
-              )}
+              {delivery && !delivery.serviceable && <p className="mt-3 font-sans text-body-md text-error" role="status">{delivery.message}</p>}
               {pinError && <p className="mt-3 font-sans text-body-md text-error" role="alert">{pinError}</p>}
               <ErrorReference id={pinErrorRef} className="mt-1" />
             </div>
 
-            <div className="h-px bg-border mb-6" />
-
-            {/* Add to Cart — desktop inline */}
-            <div className="hidden lg:flex gap-3 mb-8">
-              {addedToCart ? (
-                <Link href="/cart"
-                  className="flex-1 h-14 rounded-xl font-sans text-title-sm text-white flex items-center justify-center gap-2 transition-all active:scale-[0.98] bg-success hover:bg-success/90"
-                >
-                  Go to Bag →
-                </Link>
-              ) : (
-                <button
-                  onClick={handleAddToCart}
-                  disabled={stock <= 0 || addingToCart}
-                  className={`flex-1 h-14 rounded-xl font-sans text-title-sm text-white flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
-                    stock <= 0 ? 'bg-text-tertiary opacity-40' : 'bg-primary hover:bg-primary-dark'
-                  }`}
-                >
-                  {addingToCart ? 'Adding...' : stock > 0 ? 'Add to Bag' : 'Out of Stock'}
-                </button>
-              )}
-              <button onClick={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} aria-label="Save this colour" aria-pressed={!!selectedVariant && isSaved(selectedVariant.id)}
-                className={`w-14 h-14 rounded-xl border-2 flex items-center justify-center transition-all hover:scale-105 ${selectedVariant && isSaved(selectedVariant.id) ? 'border-primary bg-primary/5' : 'border-border'}`}>
-                <Heart size={22} className={selectedVariant && isSaved(selectedVariant.id) ? 'text-primary fill-primary' : 'text-text-secondary'} strokeWidth={1.5} />
-              </button>
-            </div>
-
+            {/* Desktop buttons */}
+            <div className="hidden lg:block mt-6">{actionButtons}</div>
             {cartError && (
               <div role="alert" className="mt-3">
                 <p className="font-sans text-body-sm text-error">{cartError}</p>
@@ -440,119 +441,86 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Delivery promises */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-6">
-              {[
-                { icon: Package, title: 'Sacred Packaging', desc: 'Handpacked in kora cloth' },
-                { icon: RefreshCw, title: 'Easy Returns', desc: '7-day hassle-free returns' },
-                { icon: Banknote, title: 'Cash on Delivery', desc: 'Pay when you receive' },
-              ].map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="flex items-center lg:flex-col lg:items-center lg:text-center gap-3 lg:gap-1.5 p-3 lg:p-4 rounded-xl bg-surface-container-low/50">
-                  <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-surface flex items-center justify-center shrink-0">
-                    <Icon size={18} className="text-accent" strokeWidth={1.5} />
+            {/* Folding rows, closed to start with; empty ones are left out */}
+            <div className="mt-6 border-t border-border">
+              {product.description && (
+                <Fold icon={FileText} title="Description" open={!!open.description} onToggle={() => toggle('description')}>
+                  <p className="font-sans text-body-md text-text-secondary leading-relaxed whitespace-pre-line">{product.description}</p>
+                </Fold>
+              )}
+              {detailRows.length > 0 && (
+                <Fold icon={Info} title="Product Details" open={!!open.details} onToggle={() => toggle('details')}>
+                  <div className="divide-y divide-border">
+                    {detailRows.map(([label, value]) => (
+                      <div key={label} className="flex justify-between gap-4 py-2.5">
+                        <span className="font-sans text-body-md text-text-secondary">{label}</span>
+                        <span className="font-sans text-body-md text-text-primary font-medium text-right">{value}</span>
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <p className="font-sans text-label-md text-text-primary font-medium">{title}</p>
-                    <p className="font-sans text-body-sm text-text-tertiary">{desc}</p>
-                  </div>
+                </Fold>
+              )}
+              {product.careInstructions && (
+                <Fold icon={Droplets} title="Care Instructions" open={!!open.care} onToggle={() => toggle('care')}>
+                  <p className="font-sans text-body-md text-text-secondary leading-relaxed whitespace-pre-line">{product.careInstructions}</p>
+                </Fold>
+              )}
+              <Fold icon={Truck} title="Shipping & Returns" open={!!open.shipping} onToggle={() => toggle('shipping')}>
+                <div className="space-y-4">
+                  {[
+                    { icon: Package, title: '5-7 business days', sub: 'Hand-packed securely in reusable muslin' },
+                    { icon: RefreshCw, title: '7-day hassle-free returns', sub: 'No questions asked pick-up' },
+                    { icon: Banknote, title: 'Cash on delivery', sub: 'Inspect before payment' },
+                  ].map(({ icon: Icon, title, sub }) => (
+                    <div key={title} className="flex items-start gap-3">
+                      <Icon size={18} className="text-text-primary mt-0.5 shrink-0" strokeWidth={1.5} />
+                      <div>
+                        <p className="font-sans text-body-md text-text-primary font-medium">{title}</p>
+                        <p className="font-sans text-body-sm text-text-tertiary">{sub}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-
-            <div className="h-px bg-border my-5 lg:my-6" />
-
-            {/* Details table */}
-            <h3 className="font-sans text-title-sm text-text-primary mb-3">Product Details</h3>
-            <div className="card !p-0 overflow-hidden mb-6">
-              {[
-                ['Fabric', product.fabric],
-                ['Weave Method', product.weaveMethod],
-                ['Origin', product.origin],
-                ['Length', product.length],
-                ['Width', product.width],
-                ['Weight', product.weight],
-                ['Occasion', product.occasion?.join(', ')],
-                ['Blouse Piece', product.blousePiece],
-                ['Care', product.careInstructions],
-              ].filter(([, v]) => v).map(([label, value], idx) => (
-                <div key={label} className={`flex justify-between py-3 px-4 ${idx % 2 === 0 ? 'bg-surface-container-low/30' : ''}`}>
-                  <span className="font-sans text-body-md text-text-secondary">{label}</span>
-                  <span className="font-sans text-body-md text-text-primary font-medium text-right">{value}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Description */}
-            {product.description && (
-              <div className="mb-6">
-                <h3 className="font-sans text-title-sm text-text-primary mb-2">About this Saree</h3>
-                <p className="font-sans text-body-md text-text-secondary leading-relaxed">{product.description}</p>
-              </div>
-            )}
-
-            {/* Authenticity */}
-            <div className="card flex gap-3 !bg-surface-container-low/50 mb-6">
-              <ShieldCheck size={20} className="text-accent shrink-0 mt-0.5" strokeWidth={1.5} />
-              <div>
-                <p className="font-sans text-label-md text-text-primary font-medium">Authenticity Guaranteed</p>
-                <p className="font-sans text-body-sm text-text-tertiary">Every saree comes with a GI weaver provenance certificate and handloom mark.</p>
-              </div>
+              </Fold>
             </div>
           </div>
         </div>
 
-        {/* Reviews */}
-        {product && <ProductReviews slug={product.slug} />}
+        <ProductReviews slug={product.slug} />
 
-        {/* You may also like */}
         {relatedProducts.length > 0 && (
           <section className="mt-10 lg:mt-16">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="section-title">You may also like</h2>
-              <Link href="/shop" className="font-sans text-label-md text-primary hover:underline">View all →</Link>
+              <h2 className="section-title">You May Also Like</h2>
+              <Link href="/shop" className="font-sans text-label-md text-brand hover:underline">View All →</Link>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter">
-              {relatedProducts.map((p) => (
-                <Link key={p.id} href={`/shop/${p.slug}`} className="group">
-                  <div className="relative aspect-[3/4] rounded-xl bg-surface-container-low overflow-hidden mb-2 group-hover:shadow-md transition-shadow">
-                    <ProductImage src={p.primaryImage?.url} alt={p.primaryImage?.alt || p.title} />
-                  </div>
-                  <p className="font-sans text-body-sm text-text-secondary">{p.origin || 'Handloom'}</p>
-                  <p className="font-sans text-body-md text-text-primary font-medium truncate">{p.title}</p>
-                  <span className="font-sans text-price-md text-accent">{formatPaise(p.startingPricePaise)}</span>
-                </Link>
-              ))}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-gutter">
+              {relatedProducts.map((p) => <ProductCard key={p.id} product={p} />)}
             </div>
           </section>
         )}
       </div>
 
-      {/* Mobile sticky Add to Cart */}
-      <div className="fixed bottom-16 left-0 right-0 z-40 bg-surface/95 backdrop-blur px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:hidden">
-        <div className="flex items-center gap-3">
-          <div>
-            <p className="label-upper">PRICE</p>
-            <p className="font-sans text-price-lg text-text-primary">{selectedVariant ? formatPaise(selectedVariant.pricePaise) : ''}</p>
-          </div>
-          {addedToCart ? (
-            <Link href="/cart"
-              className="flex-1 h-12 rounded-lg font-sans text-title-sm text-white flex items-center justify-center gap-2 transition-all active:scale-[0.98] bg-success hover:bg-success/90"
-            >
-              Go to Bag →
-            </Link>
-          ) : (
-            <button
-              onClick={handleAddToCart}
-              disabled={stock <= 0 || addingToCart}
-              className={`flex-1 h-12 rounded-lg font-sans text-title-sm text-white flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
-                stock <= 0 ? 'bg-text-tertiary opacity-40' : 'bg-primary hover:bg-primary-dark'
-              }`}
-            >
-              {addingToCart ? 'Adding...' : stock > 0 ? 'Add to Bag' : 'Out of Stock'}
-            </button>
-          )}
+      {/* Phone: the two buttons stay on screen, above the floating tab bar */}
+      <div className="lg:hidden fixed inset-x-0 bottom-[92px] z-30 px-4 pointer-events-none">
+        <div className="pointer-events-auto bg-surface/90 backdrop-blur-xl border border-border rounded-[30px] p-2 shadow-lg">
+          {actionButtons}
         </div>
       </div>
     </>
+  );
+}
+
+// One folding row of the product page
+function Fold({ icon: Icon, title, open, onToggle, children }: { icon: LucideIcon; title: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div className="border-b border-border">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="w-full flex items-center gap-3 py-4 text-left">
+        <Icon size={20} className="text-text-primary shrink-0" strokeWidth={1.5} />
+        <span className="flex-1 font-sans text-title-sm text-text-primary">{title}</span>
+        <ChevronDown size={18} className={`text-text-tertiary transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="pb-4 pl-8">{children}</div>}
+    </div>
   );
 }

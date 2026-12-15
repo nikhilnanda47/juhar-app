@@ -13,13 +13,19 @@ const TABS = [
   { href: '/account', label: 'Account', Icon: User },
 ];
 
+// Phone only: the floating glass bar of the app. The active page sits in a soft burgundy pill.
 export default function BottomNav() {
   const pathname = usePathname();
   const { itemCount } = useCartCount();
 
   return (
-    <nav className="fixed bottom-0 w-full z-50 bg-surface/90 backdrop-blur-xl shadow-[0_-1px_8px_rgba(0,0,0,0.04)] lg:hidden">
-      <div className="flex justify-around items-center h-16 px-space-xs max-w-mobile mx-auto">
+    <nav
+      aria-label="Pages"
+      className="fixed z-50 inset-x-3 bottom-3 max-w-[420px] mx-auto h-[68px] rounded-[30px] lg:hidden
+                 bg-surface/80 backdrop-blur-xl border border-border shadow-[0_6px_24px_rgba(0,0,0,0.10)]"
+      style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="flex items-center h-full px-1.5">
         {TABS.map(({ href, label, Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
           const showBadge = label === 'Cart' && itemCount > 0;
@@ -27,19 +33,20 @@ export default function BottomNav() {
             <Link
               key={href}
               href={href}
-              className={`flex flex-col items-center justify-center gap-space-xs min-w-[56px] h-11 transition-colors relative ${
-                active ? 'text-primary font-semibold' : 'text-text-tertiary hover:text-text-secondary'
+              aria-current={active ? 'page' : undefined}
+              className={`flex-1 h-14 rounded-[26px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                active ? 'bg-primary/10 text-brand' : 'text-text-tertiary hover:text-text-secondary'
               }`}
             >
-              <div className="relative">
-                <Icon size={22} strokeWidth={active ? 2.5 : 1.5} />
+              <span className="relative">
+                <Icon size={22} strokeWidth={active ? 2.2 : 1.5} />
                 {showBadge && (
                   <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] rounded-full bg-primary text-white font-sans text-[10px] font-bold flex items-center justify-center px-1">
                     {itemCount > 99 ? '99+' : itemCount}
                   </span>
                 )}
-              </div>
-              <span className="font-sans text-label-sm">{label}</span>
+              </span>
+              <span className="font-sans text-[10px] font-medium">{label}</span>
             </Link>
           );
         })}
