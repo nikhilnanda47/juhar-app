@@ -87,6 +87,8 @@ install). The install and build commands come from the project's `vercel.json`.
 ### Android app (`apps/mobile/eas.json`, profile `pilot`)
 
 Put the API's address in `EXPO_PUBLIC_API_URL` of the `pilot` profile. The Share button builds its links from `EXPO_PUBLIC_WEB_URL` (the website's address; `https://juhar.co.in` when unset), so set it in the profile while the website lives on another address. A build with a missing, placeholder or
+
+The three Welcome-screen photos are read from the media bucket (R2): upload them as `welcome/slide-1.jpg`, `welcome/slide-2.jpg` and `welcome/slide-3.jpg`, and the three Home banner pictures as `home/banner-1.jpg`, `home/banner-2.jpg` and `home/banner-3.jpg` (landscape-ish, about 1200px wide, the subject towards the right), and set `EXPO_PUBLIC_MEDIA_URL` in the profile to the bucket's public address (the same value the API has as `MEDIA_PUBLIC_URL`, no trailing slash). No photos are stored in the repository. Without the setting, or if a photo cannot be loaded, the app shows a soft placeholder box instead. The `pilot` profile in `eas.json` already has the setting (the bucket's `r2.dev` address); before a public launch, move to a custom domain (for example `media.juhar.co.in`) and update it there, in the `production` profile and in the API's `MEDIA_PUBLIC_URL`. Photos about 1500px wide (a portrait, roughly 6:7) look best.
 non-`https` address refuses to run. See tracker item 56.
 
 ## 3. First deploy, step by step
@@ -217,6 +219,7 @@ It needs an empty, disposable database and takes a few minutes. Add `SKIP_FRONTE
 |---|---|
 | `railway.json`, `nixpacks.toml` | How Railway builds and starts the API, runs the migrations first, and checks `/health` |
 | `apps/web/vercel.json`, `apps/admin/vercel.json` | How Vercel installs and builds the website and the admin |
+| `apps/web/src/middleware.ts`, `apps/web/src/app/coming-soon/page.tsx` | The Coming Soon switch and the page it shows (section 2) |
 | `apps/api/scripts/migrate-deploy.js` | Applies migrations through `DIRECT_URL` (never through the pooler) |
 | `apps/api/prisma/create-admin.ts` | Creates or updates one admin: their login and their staff record, linked; safe to repeat (run it again to correct a name or role) |
 | `apps/api/src/config/production-checks.ts` | Stops a live API that has weak secrets or a pooler address without `pgbouncer=true` |

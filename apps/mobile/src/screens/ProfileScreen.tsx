@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, ScrollView, Alert, Platform, RefreshControl, Switch, Keyboard,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, Linking,
+  ActivityIndicator, ScrollView, Alert, Platform, RefreshControl, Switch, useWindowDimensions,
 } from 'react-native';
 import {
   User, MapPin, Heart, Package, HelpCircle, MessageCircle,
-  LogOut, ChevronRight, FileText, Settings, Sun, Moon, ArrowLeft,
+  LogOut, ChevronRight, FileText, Settings, ArrowRight, Sun, Moon,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
-import { useTopPadding } from '../utils/safeArea';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   loadToken,
@@ -26,14 +26,16 @@ import { useWishlist } from '../contexts/WishlistContext';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import ErrorReference from '../components/ErrorReference';
 import LoadFailed from '../components/LoadFailed';
-import DismissKeyboard from '../components/DismissKeyboard';
-import KeyboardDoneBar, { DONE_BAR_ID } from '../components/KeyboardDoneBar';
+import { DONE_BAR_ID } from '../components/KeyboardDoneBar';
+import AuthScreen from '../components/AuthScreen';
+import LoginArt from '../components/LoginArt';
 import { describeLoadFailure, isNetworkError, type LoadFailure } from '../services/loadFailure';
 import { FadeInUp } from '../components/AnimatedUI';
 import RefreshButton from '../components/RefreshButton';
 import { syncLocalCartToServer } from '../services/localCart';
 import { resendAvailableAt, secondsLeft, resendLabel } from '../services/resend';
 import { useOnMount } from '../utils/hooks';
+import { legalUrl, type LegalPage } from '../services/legalLinks';
 import type { ScreenNavigation } from '../navigation/types';
 
 type Screen = 'loading' | 'loadFailed' | 'login' | 'otp' | 'profile' | 'editName';
@@ -41,9 +43,12 @@ type Screen = 'loading' | 'loadFailed' | 'login' | 'otp' | 'profile' | 'editName
 export default function ProfileScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors, isDark, toggleTheme } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const topPad = useTopPadding(56);
   const safeTop = useSafeAreaInsets().top;
+  const { width: windowWidth } = useWindowDimensions();
+  // the legal pages are on the website: open them in the phone's browser
+  const openLegal = (page: LegalPage) => { Linking.openURL(legalUrl(page, process.env.EXPO_PUBLIC_WEB_URL)).catch(() => {}); };
 
   const [screen, setScreen] = useState<Screen>('loading');
   const [phone, setPhone] = useState('');
@@ -209,178 +214,164 @@ export default function ProfileScreen() {
 
   // ── Not Logged In ──
   if (screen === 'login') {
+    const artSize = Math.min(240, Math.round(windowWidth * 0.58));
     return (
-      <DismissKeyboard>
-      <View style={styles.authContainer}>
-        <View style={[styles.authHeader, { paddingTop: topPad }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <TouchableOpacity
-              style={styles.themeToggleBtn}
-              onPress={() => { Keyboard.dismiss(); navigation.navigate('Home'); }}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Home"
-              activeOpacity={0.7}
-            >
-              <ArrowLeft size={20} color={colors.textSecondary} strokeWidth={1.5} />
-            </TouchableOpacity>
-            <Text style={styles.authPageTitle}>Account</Text>
+      <AuthScreen onBack={() => navigation.navigate('Home')} backLabel="Back to Home">
+        <LoginArt
+          size={artSize}
+          primary={colors.primary}
+          accent={colors.accent}
+          backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+          backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+          cloth={isDark ? '#F2E6D4' : colors.white}
+          phoneFill={isDark ? '#242424' : colors.white}
+        />
+        <Text style={styles.loginHeading} accessibilityRole="header">Welcome to JUHAR</Text>
+        <Text style={styles.loginSub}>Enter your mobile number to log in or create an account.</Text>
+
+        <View style={styles.loginField}>
+          <Text style={styles.loginLabel}>Mobile Number</Text>
+          <View style={styles.loginPhoneRow}>
+            <Text style={styles.loginPrefix}>+91</Text>
+            <View style={styles.loginPrefixLine} />
+            <TextInput
+              style={styles.loginPhoneInput}
+              value={phone}
+              onChangeText={(t) => setPhone(t.replace(/[^0-9]/g, ''))}
+              onSubmitEditing={() => { if (!busy && phone.length >= 10) handleRequestOtp(); }}
+              placeholder="Enter 10-digit mobile number"
+              placeholderTextColor={colors.textTertiary}
+              keyboardType="number-pad"
+              maxLength={10}
+              accessibilityLabel="Mobile number, 10 digits"
+              inputAccessoryViewID={DONE_BAR_ID}
+            />
           </View>
-          <TouchableOpacity style={styles.themeToggleBtn} onPress={toggleTheme} activeOpacity={0.7}>
-            {isDark ? (
-              <Sun size={20} color={colors.textSecondary} strokeWidth={1.5} />
-            ) : (
-              <Moon size={20} color={colors.textSecondary} strokeWidth={1.5} />
-            )}
-          </TouchableOpacity>
         </View>
-        <View style={styles.authContent}>
-          <User size={48} color={colors.textTertiary} strokeWidth={1.5} />
-          <Text style={styles.authTitle}>Log in to your account</Text>
-          <Text style={styles.authSubtext}>Enter your phone number to continue.</Text>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>PHONE NUMBER</Text>
-            <View style={styles.phoneRow}>
-              <View style={styles.phonePrefix}>
-                <Text style={styles.phonePrefixText}>+91</Text>
-              </View>
-              <TextInput
-                style={styles.phoneInput}
-                value={phone}
-                onChangeText={(t) => setPhone(t.replace(/[^0-9]/g, ''))}
-                placeholder="98765 43210"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="number-pad"
-                maxLength={10}
-                inputAccessoryViewID={DONE_BAR_ID}
-              />
-            </View>
-          </View>
+        {error ? <Text style={styles.loginError}>{error}</Text> : null}
+        <ErrorReference id={errorRef} />
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <ErrorReference id={errorRef} />
+        <TouchableOpacity
+          style={[styles.loginBtn, (busy || phone.length < 10) && styles.disabledBtn]}
+          onPress={handleRequestOtp}
+          disabled={busy || phone.length < 10}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <Text style={styles.loginBtnText}>{busy ? 'Sending...' : 'Get OTP'}</Text>
+          {!busy && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.primaryBtn, (busy || phone.length < 10) && styles.disabledBtn]}
-            onPress={handleRequestOtp}
-            disabled={busy || phone.length < 10}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? 'Sending...' : 'Send OTP'}</Text>
-          </TouchableOpacity>
-        </View>
-        <KeyboardDoneBar />
-      </View>
-      </DismissKeyboard>
+        <Text style={styles.loginTerms}>
+          By continuing, you agree to our{'\n'}
+          <Text style={styles.loginTermsLink} accessibilityRole="link" onPress={() => openLegal('terms')}>Terms & Conditions</Text> and <Text style={styles.loginTermsLink} accessibilityRole="link" onPress={() => openLegal('privacy')}>Privacy Policy.</Text>
+        </Text>
+      </AuthScreen>
     );
   }
 
   // ── OTP Verify ──
   if (screen === 'otp') {
     return (
-      <DismissKeyboard>
-      <View style={styles.authContainer}>
-        <View style={[styles.authHeader, { justifyContent: 'flex-start', gap: 12, paddingTop: topPad }]}>
-          <TouchableOpacity
-            style={styles.themeToggleBtn}
-            onPress={() => { Keyboard.dismiss(); setOtp(''); setError(''); setErrorRef(''); setScreen('login'); }}
-            accessibilityRole="button"
-            accessibilityLabel="Back, change number"
-            activeOpacity={0.7}
-          >
-            <ArrowLeft size={20} color={colors.textSecondary} strokeWidth={1.5} />
-          </TouchableOpacity>
-          <Text style={styles.authPageTitle}>Account</Text>
+      <AuthScreen
+        onBack={() => { setOtp(''); setError(''); setErrorRef(''); setScreen('login'); }}
+        backLabel="Back, change number"
+      >
+        <Text style={styles.loginHeading} accessibilityRole="header">Verify your number</Text>
+        <Text style={styles.loginSub}>
+          OTP sent to{' '}
+          <Text style={{ color: colors.textPrimary, fontFamily: 'DMSans-Bold' }}>+91 {phone}</Text>
+        </Text>
+
+        <View style={styles.loginField}>
+          <Text style={styles.loginLabel}>OTP Code</Text>
+          <TextInput
+            style={styles.loginOtpInput}
+            value={otp}
+            onChangeText={setOtp}
+            onSubmitEditing={() => { if (!busy && otp.length >= 6) handleVerifyOtp(); }}
+            placeholder="123456"
+            placeholderTextColor={colors.textTertiary}
+            keyboardType="number-pad"
+            maxLength={6}
+            accessibilityLabel="OTP code, 6 digits"
+            inputAccessoryViewID={DONE_BAR_ID}
+            autoFocus
+          />
         </View>
-        <View style={styles.authContent}>
-          <Text style={styles.authTitle}>Verify your number</Text>
-          <Text style={styles.authSubtext}>
-            OTP sent to{' '}
-            <Text style={{ color: colors.textPrimary, fontFamily: 'DMSans-Bold' }}>+91 {phone}</Text>
-          </Text>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>OTP CODE</Text>
-            <TextInput
-              style={[styles.input, styles.otpInput]}
-              value={otp}
-              onChangeText={setOtp}
-              placeholder="123456"
-              placeholderTextColor={colors.textTertiary}
-              keyboardType="number-pad"
-              maxLength={6}
-              inputAccessoryViewID={DONE_BAR_ID}
-              autoFocus
-            />
-          </View>
+        {error ? <Text style={styles.loginError}>{error}</Text> : null}
+        <ErrorReference id={errorRef} />
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <ErrorReference id={errorRef} />
+        <TouchableOpacity
+          style={[styles.loginBtn, (busy || otp.length < 6) && styles.disabledBtn]}
+          onPress={handleVerifyOtp}
+          disabled={busy || otp.length < 6}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <Text style={styles.loginBtnText}>{busy ? 'Verifying...' : 'Verify'}</Text>
+          {!busy && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.primaryBtn, (busy || otp.length < 6) && styles.disabledBtn]}
-            onPress={handleVerifyOtp}
-            disabled={busy || otp.length < 6}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? 'Verifying...' : 'Verify'}</Text>
-          </TouchableOpacity>
+        {resentNote && !error ? <Text style={[styles.noteText, { marginTop: spacing.md }]} accessibilityLiveRegion="polite">New code sent.</Text> : null}
 
-          {resentNote && !error ? <Text style={styles.noteText} accessibilityLiveRegion="polite">New code sent.</Text> : null}
+        <TouchableOpacity
+          onPress={handleResendOtp}
+          disabled={resending || resendLeft > 0}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: resending || resendLeft > 0 }}
+        >
+          <Text style={[styles.ghostLink, (resending || resendLeft > 0) && styles.ghostLinkOff]}>{resendLabel(resendLeft, resending)}</Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={handleResendOtp}
-            disabled={resending || resendLeft > 0}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: resending || resendLeft > 0 }}
-          >
-            <Text style={[styles.ghostLink, (resending || resendLeft > 0) && styles.ghostLinkOff]}>{resendLabel(resendLeft, resending)}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => { setOtp(''); setError(''); setErrorRef(''); setScreen('login'); }}>
-            <Text style={styles.ghostLink}>Change number</Text>
-          </TouchableOpacity>
-        </View>
-        <KeyboardDoneBar />
-      </View>
-      </DismissKeyboard>
+        <TouchableOpacity onPress={() => { setOtp(''); setError(''); setErrorRef(''); setScreen('login'); }}>
+          <Text style={styles.ghostLink}>Change number</Text>
+        </TouchableOpacity>
+      </AuthScreen>
     );
   }
 
   // ── Name Capture ──
   if (screen === 'editName') {
     return (
-      <View style={styles.authContainer}>
-        <View style={styles.authContent}>
-          <Text style={styles.authTitle}>Welcome to Juhar</Text>
-          <Text style={styles.authSubtext}>What should we call you?</Text>
+      <AuthScreen onBack={() => setScreen('profile')} backLabel="Skip for now">
+        <Text style={styles.loginHeading} accessibilityRole="header">Welcome to Juhar</Text>
+        <Text style={styles.loginSub}>What should we call you?</Text>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>YOUR NAME</Text>
-            <TextInput
-              style={styles.input}
-              value={editName}
-              onChangeText={setEditName}
-              placeholder="e.g. Priya"
-              placeholderTextColor={colors.textTertiary}
-              autoFocus
-            />
-          </View>
-
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          <ErrorReference id={errorRef} />
-
-          <TouchableOpacity
-            style={[styles.primaryBtn, (busy || editName.trim().length < 2) && styles.disabledBtn]}
-            onPress={handleSaveName}
-            disabled={busy || editName.trim().length < 2}
-          >
-            <Text style={styles.primaryBtnText}>{busy ? 'Saving...' : 'Continue'}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => setScreen('profile')}>
-            <Text style={styles.ghostLink}>Skip</Text>
-          </TouchableOpacity>
+        <View style={styles.loginField}>
+          <Text style={styles.loginLabel}>Your Name</Text>
+          <TextInput
+            style={[styles.loginOtpInput, { textAlign: 'left', letterSpacing: 0, fontSize: 15, fontFamily: 'DMSans-Regular', paddingHorizontal: 16 }]}
+            value={editName}
+            onChangeText={setEditName}
+            onSubmitEditing={() => { if (!busy && editName.trim().length >= 2) handleSaveName(); }}
+            placeholder="e.g. Priya"
+            placeholderTextColor={colors.textTertiary}
+            accessibilityLabel="Your name"
+            autoFocus
+          />
         </View>
-      </View>
+
+        {error ? <Text style={styles.loginError}>{error}</Text> : null}
+        <ErrorReference id={errorRef} />
+
+        <TouchableOpacity
+          style={[styles.loginBtn, (busy || editName.trim().length < 2) && styles.disabledBtn]}
+          onPress={handleSaveName}
+          disabled={busy || editName.trim().length < 2}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <Text style={styles.loginBtnText}>{busy ? 'Saving...' : 'Continue'}</Text>
+          {!busy && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => setScreen('profile')}>
+          <Text style={styles.ghostLink}>Skip</Text>
+        </TouchableOpacity>
+      </AuthScreen>
     );
   }
 
@@ -392,7 +383,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       style={styles.scrollContainer}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: safeTop }]}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: safeTop, paddingBottom: 100 + tabOffset }]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => {
           setRefreshing(true);
@@ -528,11 +519,31 @@ export default function ProfileScreen() {
 
         <View style={styles.menuDivider} />
 
-        {/* Terms & Privacy */}
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7}>
+        {/* Terms, Privacy and deleting the account: open the pages on the website */}
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('terms')} accessibilityRole="link">
           <View style={styles.menuLeft}>
             <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Terms & Privacy</Text>
+            <Text style={styles.menuLabel}>Terms of Service</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
+        </TouchableOpacity>
+
+        <View style={styles.menuDivider} />
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('privacy')} accessibilityRole="link">
+          <View style={styles.menuLeft}>
+            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
+            <Text style={styles.menuLabel}>Privacy Policy</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
+        </TouchableOpacity>
+
+        <View style={styles.menuDivider} />
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('data-deletion')} accessibilityRole="link">
+          <View style={styles.menuLeft}>
+            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
+            <Text style={styles.menuLabel}>Delete my account & data</Text>
           </View>
           <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
         </TouchableOpacity>
@@ -560,41 +571,31 @@ export default function ProfileScreen() {
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
 
-  // ── Auth screens ──
-  authContainer: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.margin },
-  authHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 56 },
-  authPageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 20, color: colors.textPrimary, lineHeight: 26 },
-  themeToggleBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt,
-    justifyContent: 'center', alignItems: 'center',
+  // ── Log-in screens ──
+  loginHeading: { fontFamily: 'NotoSerif-Medium', fontSize: 24, lineHeight: 31, color: colors.textPrimary, marginTop: spacing.lg, textAlign: 'center' },
+  loginSub: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8, textAlign: 'center', maxWidth: 280 },
+  loginField: { alignSelf: 'stretch', marginTop: spacing.lg },
+  loginLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.textPrimary, marginBottom: 8 },
+  loginPhoneRow: {
+    flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: 14, borderWidth: 1,
+    borderColor: colors.borderMedium, backgroundColor: colors.surface, paddingHorizontal: 16,
   },
-  authContent: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 80 },
-  authTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 24, color: colors.textPrimary, marginTop: spacing.md },
-  authSubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.lg },
-
-  // Input
-  inputGroup: { width: '100%', marginBottom: spacing.md },
-  inputLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textSecondary, letterSpacing: 1.5, marginBottom: 4 },
-  input: {
-    width: '100%', height: 48, backgroundColor: colors.surface, borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md, fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  loginPrefix: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary },
+  loginPrefixLine: { width: 1, height: 22, backgroundColor: colors.borderMedium, marginHorizontal: 14 },
+  loginPhoneInput: { flex: 1, minWidth: 0, height: 50, fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textPrimary, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
+  loginOtpInput: {
+    height: 52, borderRadius: 14, borderWidth: 1, borderColor: colors.borderMedium, backgroundColor: colors.surface,
+    textAlign: 'center', fontSize: 22, letterSpacing: 8, fontFamily: 'DMSans-SemiBold', color: colors.textPrimary,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
-  phoneRow: { flexDirection: 'row' },
-  phonePrefix: {
-    height: 48, paddingHorizontal: 14, backgroundColor: colors.surface,
-    borderTopLeftRadius: borderRadius.md, borderBottomLeftRadius: borderRadius.md,
-    justifyContent: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  loginError: { alignSelf: 'stretch', fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.error, marginTop: 10 },
+  loginBtn: {
+    alignSelf: 'stretch', marginTop: spacing.lg, height: 52, borderRadius: 26, backgroundColor: colors.primary,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
   },
-  phonePrefixText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textSecondary },
-  phoneInput: {
-    flex: 1, height: 48, backgroundColor: colors.surface,
-    borderTopRightRadius: borderRadius.md, borderBottomRightRadius: borderRadius.md,
-    paddingHorizontal: 14, fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, letterSpacing: 0.5,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
-  },
-  otpInput: { textAlign: 'center', fontSize: 24, letterSpacing: 8, fontFamily: 'DMSans-SemiBold' },
+  loginBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.white },
+  loginTerms: { fontFamily: 'DMSans-Regular', fontSize: 12, lineHeight: 19, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.lg },
+  loginTermsLink: { textDecorationLine: 'underline', color: colors.textSecondary },
 
   // Buttons
   primaryBtn: {

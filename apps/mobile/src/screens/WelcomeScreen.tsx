@@ -1,41 +1,43 @@
 import React, { useRef, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Animated, useWindowDimensions,
+  View, Text, StyleSheet, TouchableOpacity, Animated, Image, useWindowDimensions,
   PanResponder,
 } from 'react-native';
-import {
-  ArrowRight, ShoppingBag, ShieldCheck, Award, Truck, Handshake,
-} from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTheme, type ColorPalette, spacing } from '../theme';
+import { welcomePhotoUrl } from '../services/siteMedia';
+import BucketPhoto from '../components/BucketPhoto';
+import Wordmark from '../components/Wordmark';
 
-// Everything on the screen except the picture (top bar, headline and text, dots, button, certified line, gaps) needs about
-// this much height, so the picture gets what is left: up to 380, and no less than 200 so it stays a picture.
-const SPACE_AROUND_PICTURE = 342;
-const PICTURE_MAX = 380;
+// Everything on the screen except the picture (wordmark and Skip, headline and text, dots, button, gaps) needs about this
+// much height, so the picture gets what is left: up to 1.17 times the card's width, and no less than 200 so it stays a picture.
+const SPACE_AROUND_PICTURE = 390;
+const PICTURE_ASPECT_MAX = 1.17;
 const PICTURE_MIN = 200;
+
+// A soft band of ikat diamonds along the bottom edge, drawn in the brand colour at low strength.
+const IKAT_BAND = require('../../assets/welcome/ikat-band.png');
+const IKAT_ASPECT = 1170 / 200;
+
+// The photos are loaded from the media bucket (see services/siteMedia.ts).
+const MEDIA_BASE = process.env.EXPO_PUBLIC_MEDIA_URL;
 
 const SLIDES = [
   {
-    headline: 'Handwoven with care',
-    body: 'Sambalpuri sarees made by master weavers from Western Odisha.',
-    badge: 'Bargarh Cluster, Odisha',
-    bgColor: '#E8D5C4',
-    bgColorDark: '#3A2E24',
+    headline: 'Rooted in Tradition',
+    body: 'Discover the timeless beauty of Sambalpuri sarees, woven with generations of skill and heritage.',
+    photoAlt: 'A weaver working at a handloom in Western Odisha',
   },
   {
-    headline: 'Direct from the loom',
-    body: 'No middlemen. Fair prices for weavers, honest prices for you.',
-    badge: 'Direct Weaver Cooperative',
-    bgColor: '#D5C4B0',
-    bgColorDark: '#2E2A20',
+    headline: 'A World of Sambalpuri',
+    body: 'Discover a wide collection of Sambalpuri sarees, from everyday elegance to timeless festive weaves.',
+    photoAlt: 'Folded Sambalpuri sarees in red, black, mustard and green',
   },
   {
-    headline: 'Delivered to your door',
-    body: 'Cash on delivery. Easy returns. 5–7 day doorstep shipping.',
-    badge: 'Insured Safe Transit',
-    bgColor: '#C9B8A8',
-    bgColorDark: '#282420',
+    headline: 'Tradition at\nYour Doorstep',
+    body: 'Shop your favourite Sambalpuri sarees from the comfort of your home, delivered right to your doorstep.',
+    photoAlt: 'A woman in a Sambalpuri saree browsing on her phone at home',
   },
 ];
 
@@ -47,9 +49,13 @@ export default function WelcomeScreen({ onComplete }: Props) {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets(); // keep the top bar below the status bar and the button above the home bar
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // a short phone (iPhone SE, small Android) gets a shorter picture instead of a button pushed off the screen
-  const pictureHeight = Math.max(PICTURE_MIN, Math.min(PICTURE_MAX, windowHeight - SPACE_AROUND_PICTURE - insets.top - Math.max(0, insets.bottom - 16)));
+  const cardWidth = windowWidth - spacing.margin * 2;
+  const pictureHeight = Math.max(
+    PICTURE_MIN,
+    Math.min(cardWidth * PICTURE_ASPECT_MAX, windowHeight - SPACE_AROUND_PICTURE - insets.top - Math.max(0, insets.bottom - 22)),
+  );
   const [current, setCurrent] = useState(0);
   const fadeAnims = useRef(SLIDES.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))).current;
   const textOpacity = useRef(new Animated.Value(1)).current;
@@ -94,14 +100,18 @@ export default function WelcomeScreen({ onComplete }: Props) {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <Image
+        source={IKAT_BAND}
+        style={[styles.ikat, { width: windowWidth, height: windowWidth / IKAT_ASPECT, tintColor: colors.primary, opacity: isDark ? 0.14 : 0.1 }]}
+        pointerEvents="none"
+        accessible={false}
+      />
+
       <View style={styles.topBar}>
-        <View style={styles.brandRow}>
-          <Award size={18} color={colors.primary} strokeWidth={1.5} />
-          <Text style={styles.brandLabel}>JUHAR</Text>
-        </View>
+        <Wordmark height={34} />
         <TouchableOpacity style={styles.skipBtn} onPress={onComplete}>
           <Text style={styles.skipText}>Skip</Text>
-          <ArrowRight size={16} color={colors.primary} strokeWidth={2} />
+          <ArrowRight size={18} color={colors.primary} strokeWidth={2} />
         </TouchableOpacity>
       </View>
 
@@ -111,20 +121,9 @@ export default function WelcomeScreen({ onComplete }: Props) {
             key={i}
             style={[styles.slideVisual, { opacity: fadeAnims[i], zIndex: i === current ? 1 : 0 }]}
           >
-            <View style={[styles.imagePlaceholder, { backgroundColor: isDark ? s.bgColorDark : s.bgColor }]}>
-              <View style={styles.imageGradient} />
-              <View style={styles.imageBadge}>
-                {i === 0 ? <Award size={14} color={colors.accentDark} strokeWidth={1.5} /> :
-                 i === 1 ? <Handshake size={14} color={colors.accentDark} strokeWidth={1.5} /> :
-                 <Truck size={14} color={colors.accentDark} strokeWidth={1.5} />}
-                <Text style={styles.imageBadgeText}>{s.badge}</Text>
-              </View>
-            </View>
+            <BucketPhoto remoteUrl={welcomePhotoUrl(i, MEDIA_BASE)} style={styles.slidePhoto} alt={s.photoAlt} />
           </Animated.View>
         ))}
-        <View style={styles.swipeHint}>
-          <Text style={styles.swipeText}>Swipe</Text>
-        </View>
       </View>
 
       <Animated.View style={[styles.textBlock, { opacity: textOpacity, transform: [{ translateY: textTranslate }] }]}>
@@ -134,24 +133,17 @@ export default function WelcomeScreen({ onComplete }: Props) {
 
       <View style={styles.dotsRow}>
         {SLIDES.map((_, i) => (
-          <TouchableOpacity key={i} onPress={() => goToSlide(i)}>
+          <TouchableOpacity key={i} onPress={() => goToSlide(i)} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}>
             <View style={[styles.dot, i === current ? styles.dotActive : styles.dotInactive]} />
           </TouchableOpacity>
         ))}
       </View>
 
-      <View style={[styles.ctaWrap, { paddingBottom: Math.max(16, insets.bottom) }]}>
+      <View style={[styles.ctaWrap, { paddingBottom: Math.max(24, insets.bottom + 8) }]}>
         <TouchableOpacity style={styles.ctaBtn} onPress={handleNext} activeOpacity={0.85}>
-          <Text style={styles.ctaText}>{isLast ? 'Start Shopping' : 'Next'}</Text>
-          {isLast
-            ? <ShoppingBag size={18} color={colors.white} strokeWidth={2} />
-            : <ArrowRight size={18} color={colors.white} strokeWidth={2} />
-          }
+          <Text style={styles.ctaText}>{isLast ? 'Start Exploring' : 'Next'}</Text>
+          <ArrowRight size={20} color={colors.white} strokeWidth={2} />
         </TouchableOpacity>
-        <View style={styles.reassurance}>
-          <ShieldCheck size={14} color={colors.accentDark} strokeWidth={1.5} />
-          <Text style={styles.reassuranceText}>100% Authentic Handloom Certified</Text>
-        </View>
       </View>
     </View>
   );
@@ -159,67 +151,42 @@ export default function WelcomeScreen({ onComplete }: Props) {
 
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.margin },
+  ikat: { position: 'absolute', left: 0, bottom: 0 },
 
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     height: 48, marginTop: 8, marginBottom: 8,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, opacity: 0.8 },
-  brandLabel: {
-    fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textBrandLight,
-    letterSpacing: 3, textTransform: 'uppercase',
-  },
-  skipBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 12 },
-  skipText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.primary },
+  skipBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 12 },
+  skipText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.primary },
 
   imageContainer: {
     width: '100%', // the height is set in the component (an aspect ratio together with a maximum height makes a phone shrink the width)
-    borderRadius: 12, overflow: 'hidden', position: 'relative',
+    borderRadius: 28, overflow: 'hidden', position: 'relative', backgroundColor: colors.placeholder,
   },
   slideVisual: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  imagePlaceholder: { flex: 1, justifyContent: 'flex-end' },
-  imageGradient: {
-    position: 'absolute', bottom: 0, left: 0, right: 0, height: '40%',
-    backgroundColor: 'transparent',
-  },
-  imageBadge: {
-    position: 'absolute', bottom: 12, left: 12,
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.surfaceOverlay, paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: borderRadius.full,
-  },
-  imageBadgeText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textPrimary, letterSpacing: 0.66 },
-  swipeHint: {
-    position: 'absolute', top: 12, right: 12,
-    backgroundColor: colors.surfaceOverlay, paddingHorizontal: 8, paddingVertical: 2,
-    borderRadius: borderRadius.full, flexDirection: 'row', alignItems: 'center', gap: 4,
-  },
-  swipeText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textBrandLight },
+  slidePhoto: { width: '100%', height: '100%' },
 
-  textBlock: { alignItems: 'center', marginTop: spacing.lg, paddingHorizontal: 8, minHeight: 92 },
+  textBlock: { alignItems: 'center', marginTop: 24, paddingHorizontal: 4, minHeight: 150 },
   headline: {
-    fontFamily: 'NotoSerif-Regular', fontSize: 22, lineHeight: 28,
-    color: colors.textPrimary, letterSpacing: -0.22, textAlign: 'center', marginBottom: 8,
+    fontFamily: 'NotoSerif-Medium', fontSize: 28, lineHeight: 34,
+    color: colors.textPrimary, letterSpacing: -0.3, textAlign: 'center', marginBottom: 10,
   },
   bodyText: {
-    fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 22,
-    color: colors.textBrand, textAlign: 'center', maxWidth: 280, opacity: 0.8,
+    fontFamily: 'DMSans-Regular', fontSize: 16, lineHeight: 24,
+    color: colors.textBrand, textAlign: 'center', maxWidth: 330,
   },
 
-  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: spacing.md, marginBottom: spacing.lg },
-  dot: { height: 6, borderRadius: 3 },
-  dotActive: { width: 24, backgroundColor: colors.primary },
+  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, marginBottom: 24 },
+  dot: { height: 8, borderRadius: 4 },
+  dotActive: { width: 26, backgroundColor: colors.primary },
   dotInactive: { width: 8, backgroundColor: colors.borderMedium },
 
-  ctaWrap: { marginTop: 'auto', paddingTop: 8, paddingBottom: 16 },
+  ctaWrap: { marginTop: 'auto', paddingTop: 8 },
   ctaBtn: {
-    width: '100%', height: 48, borderRadius: 8, backgroundColor: colors.primary,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+    width: '100%', height: 56, borderRadius: 28, backgroundColor: colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6, elevation: 3,
   },
-  ctaText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
-  reassurance: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12,
-  },
-  reassuranceText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textBrandLight, letterSpacing: 0.66 },
+  ctaText: { fontFamily: 'DMSans-SemiBold', fontSize: 17, color: colors.white },
 });

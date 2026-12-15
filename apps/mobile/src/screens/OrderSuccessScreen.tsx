@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Check, Truck, Package, ShieldCheck, ArrowRight, Copy } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { BounceIn, FadeInUp } from '../components/AnimatedUI';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
 import { getOrder, type Order } from '../services/api';
@@ -17,6 +18,7 @@ interface Props {
 
 export default function OrderSuccessScreen({ navigation, route }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { order } = route.params;
   const firstItem = order.items?.[0];
@@ -31,7 +33,7 @@ export default function OrderSuccessScreen({ navigation, route }: Props) {
   const handleCopy = () => copy('order', order.publicNumber);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + tabOffset }]}>
       <View style={{ height: 40 }} />
 
       <View style={styles.centerContent}>

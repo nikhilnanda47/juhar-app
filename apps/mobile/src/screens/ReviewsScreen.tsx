@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import {
   getReviews, getReviewSummary, canReview as fetchCanReview, isLoggedIn,
   type Review, type ReviewSummary,
@@ -74,6 +75,7 @@ function SummaryHeader({ summary, colors }: { summary: ReviewSummary; colors: Co
 
 export default function ReviewsScreen() {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const navigation = useNavigation<ScreenNavigation>();
   const route = useRoute<{ key: string; name: string; params: RouteParams }>();
   const { slug, productTitle } = route.params;
@@ -157,11 +159,11 @@ export default function ReviewsScreen() {
             tintColor={colors.primary}
           />
         }
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: 100 + tabOffset }]}
       />
 
       {userCanReview && (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { bottom: tabOffset, paddingBottom: 14 }]}>
           <TouchableOpacity
             style={styles.writeBtn}
             activeOpacity={0.85}

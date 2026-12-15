@@ -16,9 +16,9 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 
 ## Current Status
 
-> Status as of 2026-11-22. Open bugs and technical debt are listed under [Known Issues](#known-issues--technical-debt).
+> Status as of 2026-12-14. Open bugs and technical debt are listed under [Known Issues](#known-issues--technical-debt).
 
-### Customer App (Mobile) — 25 features working
+### Customer App (Mobile) — 26 features working
 
 | # | Feature | Status |
 |---|---------|--------|
@@ -47,8 +47,9 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 | 23 | Fade-in animations across screens | ✅ |
 | 24 | Light / dark mode — Switch on Profile when logged in, Sun/Moon button on Account when logged out; choice is remembered | ✅ |
 | 25 | My Addresses — see, edit, delete and choose the default address (Account > Addresses, and the pencil on the checkout list) | ✅ |
+| 26 | Ratings and reviews — "Reviews & Ratings" row on the product page, Reviews screen (average, star bars, verified reviews, load more), Write a Review for customers whose order was delivered; order items open their saree | ✅ |
 
-### Customer Website (Web) — 13 pages + dark mode
+### Customer Website (Web) — 15 features + dark mode
 
 | # | Feature | Status |
 |---|---------|--------|
@@ -65,6 +66,8 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 | 11 | Account — split-panel login, profile with sidebar (desktop) | ✅ |
 | 12 | Light / dark mode — toggle in the header (desktop and phone width, so logged-out visitors can switch) and the Account menu; choice is remembered, no flash on load | ✅ |
 | 13 | My Addresses (`/account/addresses`) — edit, delete, make default; the pencil on the checkout list opens the same edit page | ✅ |
+| 14 | Ratings and reviews on the product page — average and star bars, verified reviews (10 at a time), write one review and delete it again after a delivered order; order items link to their saree | ✅ |
+| 15 | Coming Soon page — while `COMING_SOON=true` every address shows the branded pre-launch page (logo, intro, Instagram, email); team access with `/?preview=<PREVIEW_SECRET>`; website only (see [Coming Soon page](#coming-soon-page-website)) | ✅ |
 
 ### Admin Panel (Web) — 18 features working
 
@@ -102,6 +105,9 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 | Reports (GMV, top products, stock) | Phase 5 |
 | Admin user management / roles | Phase 5 |
 | Refund initiation | Phase 4 |
+| Ratings and reviews (website and app: write after delivery, read, delete your own on the website) | ✅ |
+| "Notify me" box on the Coming Soon page (collect phone numbers or emails) | After launch of the page |
+| Admin screen to hide or delete a review (the API exists, see the OpenAPI spec) | Phase 5 |
 | Wishlist (saved items: heart on cards and product pages, Wishlist page, "Save to Wishlist" from the bag, guest hearts kept until login) | ✅ |
 | Push notifications / SMS updates | Phase 5 |
 | WhatsApp support integration | Phase 5 |
@@ -120,6 +126,12 @@ Open items as of 2026-11-22, grouped by urgency. The team tracker holds owners a
 - **Order numbers can skip.** They come from a database sequence (`order_number_seq`), so a number used by an order that then fails is not reused. Orders placed before the `JUH-` rename keep their old `SAJ-` numbers.
 - **Cancellations.** Customer-side order cancellation is out of scope for now (in discovery). An API endpoint for it exists but no app uses it, and it writes no audit entry (admin cancellations do).
 - **Support number.** The "Need help?" link on the web order page uses a placeholder WhatsApp number (WhatsApp integration is pending).
+
+### Ratings and reviews
+- **Reviewer names are public.** The full name saved on the profile is shown next to a review to everybody.
+- **No admin screen yet** to hide or delete a review (the API calls exist, for the owner and catalog_editor roles), and neither writes an audit entry.
+- **The app cannot delete your own review** (the website can, without asking "are you sure?"). The API also still accepts editing your own review although neither app offers it.
+- **Small database gaps:** `reviews.status` is not in the allowed-values constraints, and the list is paged by creation time alone, so two reviews created in the same instant could be split across pages.
 
 ### Dark mode follow-ups
 - Web and mobile always start in light mode and ignore the device setting (tracker step 30, left for later).
@@ -153,10 +165,10 @@ juhar-app/
 ├── apps/
 │   ├── mobile/              # React Native + Expo (customer mobile app)
 │   │   └── src/
-│   │       ├── screens/     # 15 screens (Splash, Welcome, Home, Explore,
+│   │       ├── screens/     # 17 screens (Splash, Welcome, Home, Explore,
 │   │       │                #   ProductDetail, Cart, SelectAddress, AddAddress (add or edit),
 │   │       │                #   ManageAddresses, OrderReview, OrderSuccess, Orders, OrderDetail,
-│   │       │                #   Profile, Wishlist)
+│   │       │                #   Profile, Wishlist, Reviews, WriteReview)
 │   │       ├── navigation/  # Tab (5 tabs) + Stack navigators + types.ts (screen names and params)
 │   │       ├── services/    # API client, local guest cart
 │   │       ├── components/  # AnimatedUI, RefreshButton
@@ -164,17 +176,19 @@ juhar-app/
 │   │                        #   ThemeContext, typography, spacing)
 │   ├── web/                 # Next.js customer website (responsive)
 │   │   └── src/
-│   │       ├── app/         # 13 pages (/, /shop, /shop/[slug], /cart,
-│   │       │                #   /checkout/address, /checkout/address/new,
+│   │       ├── middleware.ts  # The Coming Soon switch (COMING_SOON)
+│   │       ├── app/         # coming-soon/ (the pre-launch page), icons, and the shop
+│   │       │                #   pages in the (site)/ route group: /, /shop, /shop/[slug],
+│   │       │                #   /cart, /wishlist, /checkout/address, /checkout/address/new,
 │   │       │                #   /account/addresses, /account/addresses/[id],
 │   │       │                #   /checkout/review, /order-success,
-│   │       │                #   /orders, /orders/[id], /account)
-│   │       ├── components/  # Header, BottomNav
+│   │       │                #   /orders, /orders/[id], /account
+│   │       ├── components/  # SiteShell, Header, BottomNav, ProductReviews, StarRating
 │   │       └── lib/         # API client, cart context, theme context
 │   ├── api/                 # NestJS backend
 │   │   ├── src/modules/     # 9 active modules (see below)
 │   │   ├── src/config/      # Startup environment validation
-│   │   ├── prisma/          # Schema + migrations (18 tables) + seed data
+│   │   ├── prisma/          # Schema + migrations (20 tables) + seed data
 │   │   └── test/
 │   └── admin/               # Next.js admin panel
 │       └── src/
@@ -188,7 +202,7 @@ juhar-app/
 │   ├── architecture/
 │   │   ├── HLD.md           # High-Level Design
 │   │   ├── LLD.md           # Low-Level Design (modules, DTOs, state machines)
-│   │   ├── database-design.md  # 18 tables, ER diagram, constraints
+│   │   ├── database-design.md  # 20 tables, ER diagram, constraints
 │   │   └── deployment-plan-pilot.md  # Hosting, costs, environment variables
 │   └── operations/
 │       └── runbook-pilot.md      # Deploy, undo, change the database, troubleshoot (the one pilot environment)
@@ -215,6 +229,7 @@ juhar-app/
 | Products | ✅ Active | Catalog with search/filter/sort + admin CRUD |
 | Inventory | ✅ Active | Stock tracking, atomic `SELECT FOR UPDATE` reservations, expiry cron |
 | Cart | ✅ Active | Server-side cart, live pricing, availability warnings |
+| Reviews | ✅ Active | Star rating and optional words per customer per saree; only after the saree was delivered; public list and summary; admin hide and delete (owner, catalog_editor) |
 | Wishlist | ✅ Active | Saved items per colour; the shop hearts are per saree; unpublished items are flagged, not listed as buyable |
 | Checkout | ✅ Active | Quote calculation, atomic order placement transaction |
 | Orders | ✅ Active | 12-state machine, customer/admin views, cancellation |
@@ -222,13 +237,13 @@ juhar-app/
 | Payments | 🔲 Phase 4 | Gateway integration, webhook verification, refunds |
 | Admin | 🔲 Phase 5 | Extended RBAC, reports |
 
-### Database (18 tables)
+### Database (20 tables)
 
-`users` · `addresses` · `categories` · `products` · `product_variants` · `product_media` · `inventory` · `inventory_reservations` · `cart_items` · `orders` · `order_items` · `payments` · `shipments` · `returns` · `refunds` · `admin_users` · `audit_events` · `webhook_events`
+`users` · `addresses` · `categories` · `products` · `product_variants` · `product_media` · `inventory` · `inventory_reservations` · `cart_items` · `orders` · `order_items` · `payments` · `shipments` · `returns` · `refunds` · `admin_users` · `audit_events` · `webhook_events` · `wishlist_items` · `reviews`
 
-### API (51 implemented endpoints, 10 more planned)
+### API (60 implemented endpoints, 10 more planned)
 
-Public (catalog, auth, delivery check) · Customer (cart, checkout, orders, addresses, wishlist, profile) · Admin (catalog CRUD, product photos, inventory, orders). Planned: payments and webhooks (Phase 4), reports and admin users (Phase 5).
+Public (catalog, auth, delivery check) · Customer (cart, checkout, orders, addresses, wishlist, reviews, profile) · Admin (catalog CRUD, product photos, inventory, orders, hide or delete a review). Planned: payments and webhooks (Phase 4), reports and admin users (Phase 5).
 
 Full spec: [`docs/api/openapi.yaml`](docs/api/openapi.yaml)
 
@@ -606,6 +621,20 @@ Check what changed (`git diff HEAD@{1} --stat`), then use this table. Dev server
 | `cd apps/api && DB_TESTS=1 npm test -- check-constraints` | Root | Also run the database tests against your migrated local database (they roll back and leave no data). With `DB_TESTS=1` the test files run one at a time, because several count rows over the whole table and would disturb each other in parallel |
 | `npm run build:web` | Root | Production build of the website (catches errors dev mode hides) |
 
+### Coming Soon page (website)
+
+While the store is closed the website shows one branded page at every address. It is controlled by a variable, not by code (the API, admin panel and app are not affected):
+
+```bash
+# see it locally: from the repo root
+cd apps/web && COMING_SOON=true PREVIEW_SECRET=letmein123 npm run dev
+#   http://localhost:3001                          the Coming Soon page (also /shop, /cart, any address)
+#   http://localhost:3001/?preview=letmein123       the real site, in this browser
+#   http://localhost:3001/?preview=off              back to the visitor view
+```
+
+Without `COMING_SOON=true` the website works as normal and `/coming-soon` redirects home. In production set `COMING_SOON` and `PREVIEW_SECRET` in Vercel for the **Production** environment only and redeploy; to open the store, remove `COMING_SOON` and redeploy (the [runbook](docs/operations/runbook-pilot.md) has the full steps). The Instagram button points to the Juhar page unless `NEXT_PUBLIC_INSTAGRAM_URL` says otherwise. Design: LLD section 7.4.
+
 ### Service ports
 
 | Service | Port | URL | Description |
@@ -623,12 +652,12 @@ Check what changed (`git diff HEAD@{1} --stat`), then use this table. Dev server
 | Document | Description |
 |----------|-------------|
 | [HLD](docs/architecture/HLD.md) | System architecture, 13 mobile screens + 11 web pages, tech decisions |
-| [Database Design](docs/architecture/database-design.md) | 18 tables, ER diagram, constraints, indexes |
+| [Database Design](docs/architecture/database-design.md) | 20 tables, ER diagram, constraints, indexes |
 | [LLD](docs/architecture/LLD.md) | Module designs, DTOs, state machines, navigation tree |
 | [Deployment Plan](docs/architecture/deployment-plan-pilot.md) | Hosting choices, costs, production environment variables |
 | [Pilot Runbook](docs/operations/runbook-pilot.md) | Where everything lives, first deploy step by step, every release, undoing a deploy, safe database changes, troubleshooting |
 | [UI Specification](docs/design/ui-specification.md) | Design system, components, screen designs, light/dark theming |
-| [OpenAPI Spec](docs/api/openapi.yaml) | 51 implemented + 10 planned REST operations with full schemas (planned ones are marked `x-status: planned`) |
+| [OpenAPI Spec](docs/api/openapi.yaml) | 60 implemented + 10 planned REST operations with full schemas (planned ones are marked `x-status: planned`) |
 | [UI/UX Designs](https://drive.google.com/drive/folders/1VGF8a_wP-hkXg4s66_ixaiOxPvS10jpX?usp=sharing) | Mobile app screen designs |
 
 ## Guiding Principles

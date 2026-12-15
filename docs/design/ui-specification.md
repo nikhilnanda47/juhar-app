@@ -340,13 +340,17 @@ LABEL                    ← 12px, text secondary, above input
 ```
 
 - 5 tabs: Home, Shop, Cart, Orders, Account
+- **A floating glass bar**: fits the screen width, inset 16px from each side of a phone (on a wide screen or browser window it stops at 520px and stays centred), lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), thin edge line
+- **Frosted glass**: the bar is translucent and blurs what is behind it, so product cards and text show through softly as the screen scrolls under it (a warm ivory tint over the blur in light mode, a dark tint in dark mode)
+- **Solid ivory fallback**: where a live blur can make scrolling slow, the bar is a solid ivory bar (solid dark grey in dark mode) with a soft shadow, same shape. Used on Android, and on any phone where the person turned on "Reduce transparency"
 - **Icons + small labels below** (always visible)
-- Active: filled icon + primary burgundy color + burgundy label
+- Active: a soft pill behind the icon and label (burgundy at about 12% opacity; stronger in dark mode), filled icon + primary burgundy color + burgundy label
 - Inactive: outlined icon + text tertiary + grey label
-- White background, subtle top border (`#EEEEEE`)
 - Cart tab: small count badge (burgundy circle, white number)
-- Height: 56px + safe area padding
+- Height: 68px (the same on every phone; the gap below grows with the phone's bottom strip)
 - Label size: 10px, medium weight
+- The bar floats over the screens, so every screen leaves room under its last item, and sticky bars (Add to Bag, Proceed to Checkout, Write a Review) sit directly above it
+- **Tab-switch animation**: the screens slide a little in the direction of the tab you pick; the pill grows in under the new tab and fades out under the old one, and the new icon gives a small bounce (about a quarter of a second). With the phone's "Reduce motion" on, the pill changes instantly
 - **Tapping a tab always opens that tab's first screen** (Shop → the product list, Orders → the orders list, and so on), even when the customer is deep inside it
 
 ### 9.5 Navigation Header
@@ -459,7 +463,7 @@ Used for: filters, sort options, address selection on larger screens
 - No floating animated elements
 - No spinners (use skeleton shimmer) — except pull-to-refresh branded spinner
 - Ease curves: `ease-out` for enters, `ease-in` for exits
-- Pulsing reserved for splash screen loading dots only
+- Pulsing is not used on the splash screen any more (it has a loading bar)
 
 ### Implementation: `AnimatedUI.tsx`
 
@@ -472,7 +476,7 @@ Reusable animation components in `apps/mobile/src/components/AnimatedUI.tsx`:
 | `ScalePress` | Scale to 0.97 on press, spring back on release | Home hero, interactive cards |
 | `StaggeredList` | Renders children with incremental delay | List animations |
 | `BounceIn` | Spring scale 0→1 with opacity | OrderSuccess checkmark |
-| `Pulse` | Subtle infinite scale pulse (splash dots only) | SplashScreen |
+| `Pulse` | Subtle infinite scale pulse | (not currently used) |
 
 ---
 
@@ -504,13 +508,13 @@ The web app (`localhost:3001`) mirrors all mobile app features with responsive l
 | Tablet (md) | 640–768px | 2–3 columns | Card grids, larger touch targets (h-14) |
 | Desktop (lg) | 1024px+ | 4–5 columns | Full-width, side-by-side layouts, table views |
 
-### 12.1 Web Pages (11 routes)
+### 12.1 Web Pages (the shop routes, plus the Coming Soon page)
 
 | Route | Mobile Layout | Desktop Layout |
 |-------|---------------|----------------|
-| `/` (Home) | Sub-header + hero + horizontal scroll arrivals | Full-width hero + 4-col grid |
+| `/` (Home) | Sub-header + hero + horizontal scroll arrivals (the app's Home is the layout in 13.9) | Full-width hero + 4-col grid |
 | `/shop` | Search + chips + 2-col grid | Search (max-w-xl) + filter chips + 5-col grid |
-| `/shop/[slug]` | Stacked image → info + sticky bottom CTA | 55/45 split (sticky image + thumbnails / info + inline CTA) |
+| `/shop/[slug]` | Stacked image → info + sticky bottom CTA, ratings and reviews below | 55/45 split (sticky image + thumbnails / info + inline CTA), ratings and reviews below (see 13.23) |
 | `/cart` | Stacked items + price summary | 2-col (items / sticky price sidebar) |
 | `/checkout/address` | Stacked address cards | 2-col grid cards + sticky summary sidebar |
 | `/checkout/address/new` | Stacked form fields | Numbered sections + 4-col fields + live preview sidebar |
@@ -519,6 +523,7 @@ The web app (`localhost:3001`) mirrors all mobile app features with responsive l
 | `/orders` | Card list | Table layout with filter chips + column headers |
 | `/orders/[id]` | Vertical timeline + stacked sections | Horizontal timeline + 2-col (content / sticky sidebar) |
 | `/account` | App-like profile card + tiles + menu | Split-panel login; 2-col profile (sidebar / content grid) |
+| `/coming-soon` | Logo, headline, intro, tag, Instagram, email; fits one phone screen | Same, centered (see "Website: Coming Soon page") |
 
 ### 12.2 Web-specific Components
 
@@ -565,6 +570,35 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 - **Could not load** (`components/LoadFailed.tsx`, used on the saree page, an order's page, the order-placed page and Account): "You're offline" with **Try again** when the browser cannot reach the server, "Something went wrong" plus the API's message and Reference line for other failures. A customer who is signed in and loses the signal on the Account page is **no longer signed out**.
 - All of them use `components/StatusPage.tsx` (icon in a soft circle, serif heading, text, buttons) and the theme colours, so they work in dark mode and at phone width.
 
+### Website: Coming Soon page (pre-launch)
+
+Shown at every website address while `COMING_SOON=true` (switch and go-live steps: runbook; design of the switch: LLD 7.4). No header, cart or bottom bar.
+
+```
+┌─────────────────────────────┐
+│                             │
+│      [ Juhar logo ]         │  ← crest + JUHAR + "A TRADITION WORTH WEARING"
+│                             │     one picture, ≤ 360px wide (80% of a phone)
+│  Something handwoven is     │  ← Noto Serif, headline-lg
+│  on its way.                │
+│                             │
+│  Rooted in Western Odisha.  │  ← DM Sans 16/26, text-secondary, max-w-xl
+│  Woven with tradition. ...  │
+│                             │
+│     ( COMING SOON )         │  ← pill: accent outline, uppercase, tracking-widest
+│                             │
+│  [ ◎ Follow our journey ]   │  ← btn-primary, opens Instagram in a new tab
+│    ✉ hello@juhar.co.in      │  ← text link, mailto
+│                             │
+│  © Juhar. All rights        │  ← 12px, text-tertiary
+└─────────────────────────────┘
+```
+
+- **Words:** headline "Something handwoven is on its way."; intro "Rooted in Western Odisha. Woven with tradition. Crafted for timeless elegance. Discover the beauty of authentic Sambalpuri handloom, coming soon to your doorstep." The intro is one string in `coming-soon/page.tsx` (`INTRO`) and is also the search description and the link-preview text, so edit it there. No "GI certified" or "fair-trade" claims on this page.
+- **Light and dark:** two logo pictures (`public/brand/juhar-logo-light.webp` on white, `juhar-logo-dark.webp` on near-black `#140B09`), and the page takes the matching background so the picture merges into it (the usual surface tokens would show a box edge). It follows the saved theme (`juhar_theme`); there is no toggle and the device setting is not followed, like the rest of the site.
+- **Icons and preview:** the tab icon, home-screen icon and `favicon.ico` are the logo's crest (the lettering is unreadable that small); link previews use `public/brand/og-juhar.jpg` (1200x630, the light logo centred on white).
+- **Not built yet:** a "Notify me" box.
+
 ---
 
 ## 13. Screen-by-Screen Designs
@@ -577,24 +611,19 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 ┌─────────────────────────────┐
 │                             │
 │                             │
-│                             │
-│                             │
-│          [Juhar Logo]      │  ← Centered, Noto Serif
-│           ଜୁହାର୍              │  ← Odia script below, 14px caption
-│                             │
-│                             │
-│                             │
+│     [ Juhar full logo ]     │  ← Emblem, JUHAR wordmark and
+│   A TRADITION WORTH WEARING │     tagline, one picture
+│       ━━━━━━━━━───          │  ← Thin loading bar, fills while the app opens
 │                             │
 │                             │
 └─────────────────────────────┘
 ```
 
-- Background: `#FAFAF7`
-- "Juhar" wordmark: Noto Serif, 32px, `#8B3A4A`
-- "ଜୁହାର୍" subtitle: DM Sans, 14px, `#6B6B6B`
-- Duration: 1.5–2s (or until API health check returns)
-- Animation: Logo fades in (opacity 0→1, 400ms ease-out), cross-fade to next screen
-- No tagline, no illustration, no decorative background
+- Logo: the full Juhar logo (emblem, JUHAR wordmark and tagline) as one picture, about 82% of the screen width (at most 340px), centred slightly above the middle. The light and dark pictures are the same ones the website uses
+- Background: white in light mode, `#140B09` in dark mode (the same colour as the picture's own background, so no edge shows)
+- Loading bar: 132px wide, 3px tall, under the logo. Burgundy fill on a faint track (bronze in dark mode). It appears after the logo and fills over the 2.5 seconds before the app opens
+- Duration: 2.5s
+- Animation: the logo fades in and grows slightly (opacity 0→1, scale 0.96→1, 900ms ease-out)
 
 ---
 
@@ -604,39 +633,43 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 
 ```
 ┌─────────────────────────────┐
-│                      Skip → │  ← Ghost button, top-right
+│  JUHAR(wordmark)    Skip →  │  ← Gold-vine JUHAR wordmark left, Skip right
 │                             │
-│    ┌───────────────────┐    │
-│    │   Illustration    │    │  ← Simple, flat, minimal color
-│    │   or Product      │    │
-│    │   Photo           │    │
-│    └───────────────────┘    │
+│  ┌───────────────────────┐  │
+│  │                       │  │
+│  │      Photograph       │  │  ← Large rounded photo (radius 28)
+│  │                       │  │
+│  └───────────────────────┘  │
 │                             │
-│    Handwoven with care      │  ← Noto Serif, 24px
+│     Rooted in Tradition     │  ← Noto Serif, 28px
 │                             │
-│    Sambalpuri sarees made   │  ← DM Sans, 14px, #6B6B6B
-│    by master weavers from   │     Center-aligned
-│    Western Odisha.          │
+│   Discover the timeless     │  ← DM Sans, 16px, centered
+│   beauty of Sambalpuri...   │
 │                             │
-│         ● ○ ○               │  ← Active dot: #8B3A4A
+│         ━━ ○ ○              │  ← Active dot: a burgundy pill
 │                             │
 │  ┌─────────────────────────┐│
-│  │     Start Shopping      ││  ← Page 3 only; Pages 1-2: "Next →"
-│  └─────────────────────────┘│
+│  │       Next  →           ││  ← Full-width pill button;
+│  └─────────────────────────┘│     page 3: "Start Exploring →"
+│  ◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇◇  │  ← Faint ikat band along the bottom edge
 └─────────────────────────────┘
 ```
 
 **3 Pages:**
 
-| Page | Headline | Subtext |
-|------|----------|---------|
-| 1 | Handwoven with care | Sambalpuri sarees made by master weavers from Western Odisha. |
-| 2 | Direct from the loom | No middlemen. Fair prices for weavers, honest prices for you. |
-| 3 | Delivered to your door | Cash on delivery. Easy returns. 5–7 day shipping. |
+| Page | Photo | Headline | Subtext |
+|------|-------|----------|---------|
+| 1 | A weaver at a handloom | Rooted in Tradition | Discover the timeless beauty of Sambalpuri sarees, woven with generations of skill and heritage. |
+| 2 | Folded Sambalpuri sarees | A World of Sambalpuri | Discover a wide collection of Sambalpuri sarees, from everyday elegance to timeless festive weaves. |
+| 3 | A woman browsing on her phone at home | Tradition at Your Doorstep | Shop your favourite Sambalpuri sarees from the comfort of your home, delivered right to your doorstep. |
 
-- Swipe between pages, dot indicators scale active (1.0→1.3)
-- Pages 1–2: "Next →" ghost button; Page 3: "Start Shopping" primary button
-- "Skip" top-right always visible → goes to Home
+- Colours are the app's own (the headline in the main text colour, the button and active dot in primary burgundy); the dark theme uses the dark wordmark and the dark palette
+- The photo takes the space left on the screen, at most 1.17 times its width, so a short phone gets a shorter photo and the button stays on screen
+- The faint band of ikat diamonds along the bottom edge is drawn in the primary colour at 10% strength (14% in dark mode)
+- The three photos come from the media bucket (Cloudflare R2): `welcome/slide-1.jpg`, `welcome/slide-2.jpg`, `welcome/slide-3.jpg`, read through the build setting `EXPO_PUBLIC_MEDIA_URL` (the bucket's public address). No photos are stored in the repository. Replacing a photo in the bucket changes the app without a new build. Until the setting is made, or if a photo cannot be loaded, a soft placeholder box is shown in its place, so the screen is never empty
+- Swipe left/right or tap the dots to change page; the photos cross-fade
+- Pages 1–2: "Next →" primary button; Page 3: "Start Exploring →" primary button
+- "Skip →" top-right always visible → goes to Home
 - After completion/skip: `hasOnboarded = true` in AsyncStorage, never shown again
 
 ---
@@ -726,7 +759,13 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 
 ---
 
+### Legal pages (website, linked from the app)
+
+Three public pages on the website, outside the shop frame (own plain header and footer, `apps/web/src/app/(legal)`): **/privacy** (Privacy Policy, written for the Digital Personal Data Protection Act 2023 and the IT Act), **/terms** (Terms of Service: orders, prices, payment, delivery, cancellation, 7-day returns and refunds, reviews, liability, governing law) and **/data-deletion** (how to ask for the account and data to be deleted by email, what is deleted, what the law makes us keep, how long it takes). They state only what the product really does (mobile-number OTP login, addresses, orders, payments through a gateway, no ad trackers or analytics). The facts they quote (business name, address, Grievance Officer, return window, response time) are in `apps/web/src/lib/legal.ts`; empty details are not printed. The "coming soon" gate lets these three pages through (`middleware.ts`), so Meta and anyone else can always open them. Links: the foot of every shop page, the login screen's "Terms & Conditions" / "Privacy Policy", and the app's Account menu ("Terms of Service", "Privacy Policy", "Delete my account & data"). The app opens them in the phone's browser using `EXPO_PUBLIC_WEB_URL` (default https://juhar.co.in). **Deleting an account is a manual request by email for now; there is no in-app delete button.** The text is a sensible draft, not legal advice: have a lawyer read it before launch.
+
 ### 13.6 Login — Phone (Screen 6)
+
+> **Mobile app, redesigned to the mockup (log-in, code and name screens share one frame, `AuthScreen`):** a burgundy back arrow on the left, the centred wordmark, and the light/dark switch on the right (kept so a logged-out customer can still change theme); the content is centred and scrolls when the keyboard leaves too little room; a faint ikat border runs along the bottom (hidden on screens shorter than 720px). **Phone screen:** a drawn picture (a phone showing a person and a password box, leaning against a folded ikat saree with tassels, gold sparkles, on the two-ring peach backdrop; `LoginArt`), the serif heading "Welcome to JUHAR", "Enter your mobile number to log in or create an account.", the label "Mobile Number", a bordered rounded field with "+91", a divider and "Enter 10-digit mobile number", a full-width pill "Get OTP →" (40% opacity until 10 digits), and "By continuing, you agree to our Terms & Conditions and Privacy Policy." The two names are underlined and open the website's Terms of Service and Privacy Policy pages (see "Legal pages" below). **Code screen:** serif heading "Verify your number", "OTP sent to +91 …", the label "OTP Code", one centred field (not six boxes), a "Verify →" pill, then "Resend code" and "Change number". **Name screen:** "Welcome to Juhar", "Your Name" field, "Continue →" and "Skip" (the back arrow also skips). The sketches below are the older design.
 
 **Purpose:** Phone number input for OTP auth. Appears on protected actions.
 
@@ -822,45 +861,50 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 
 ### 13.9 Home (Screen 9)
 
-**Purpose:** Main landing. Collections + new arrivals.
+**Purpose:** Main landing. Search, a banner, collections and new arrivals.
 
 ```
 ┌─────────────────────────────┐
-│    Juhar                   │  ← Noto Serif, 24px, #8B3A4A
+│ JUHAR(wordmark)          ♡  │  ← Wordmark left; heart = wishlist
+│ ┌─────────────────────────┐ │
+│ │ 🔍 Search sarees, ...   │ │  ← Pill search bar; tap opens Shop with
+│ └─────────────────────────┘ │     the search box ready to type in
+│ ┌─────────────────────────┐ │
+│ │ ROOTED IN TRADITION     │ │  ← Banner, 190px tall, swipe sideways
+│ │ ─                 [photo]│ │     Burgundy panel fading into a photo
+│ │ Discover the      [photo]│ │
+│ │ Beauty of         [photo]│ │
+│ │ Sambalpuri        [photo]│ │
+│ │ (Explore Collection →)  │ │  ← Outlined button
+│ └─────────────────────────┘ │
+│           ━━ ○ ○            │  ← Banner dots
 │                             │
-│  ┌─────────────────────────┐│
-│  │     Hero Image          ││  ← Full-width, 16:9, 12px radius
-│  │     (featured saree)    ││     Tappable → Explore filtered
-│  └─────────────────────────┘│
+│ Shop by Collection View all→│  ← Noto Serif, 22px + link
+│ ┌──────────┐ ┌──────────┐   │
+│ │  photo   │ │  photo   │   │  ← 2×2 grid, 12px gap; photo on top,
+│ │ Everyday │ │Signature │   │     name in a card strip below
+│ └──────────┘ └──────────┘   │     Tap → Shop on that collection
+│ ┌──────────┐ ┌──────────┐   │
+│ │ Heritage │ │Celebrat. │   │
+│ └──────────┘ └──────────┘   │
 │                             │
-│    Collections              │  ← Noto Serif, 18px
-│                             │
-│  ┌──────────┐ ┌──────────┐ │  ← 2×2 grid, 12px gap
-│  │  Silk    │ │  Cotton  │ │     1:1 ratio, 12px radius
-│  └──────────┘ └──────────┘ │     Name: 14px, white, dark gradient
-│  ┌──────────┐ ┌──────────┐ │     Tap → Explore filtered
-│  │  Pasapali│ │  Ikat    │ │
-│  └──────────┘ └──────────┘ │
-│                             │
-│    New Arrivals    See all →│  ← Section title + ghost link
-│                             │
-│  ┌────────┐ ┌────────┐ ┌───│  ← Horizontal scroll, 160px cards
-│  │  img   │ │  img   │ │   │     12px gap, standard product card
-│  │  3:4   │ │  3:4   │ │   │     Latest 8 from API
-│  ├────────┤ ├────────┤ ├───│
-│  │Name    │ │Name    │ │   │
-│  │₹3,500  │ │₹2,800  │ │   │
-│  └────────┘ └────────┘ └───│
-│                             │
-├─────────────────────────────┤
-│ Home  Shop  Cart Orders Acc │
+│ New Arrivals       View all→│
+│ ┌──────────┐ ┌──────────┐ ┌─  │  ← one row that slides sideways, 6 sarees, 4:3 photo,
+│ │ img    ♡ │ │ img    ♡ │   │     heart on the photo
+│ │ Name     │ │ Name     │   │
+│ │ ₹2,200   │ │ ₹5,200   │   │
+│ └──────────┘ └──────────┘   │
 └─────────────────────────────┘
+        (floating tab bar)
 ```
 
-- **Pictures (website and app):** the hero shows the photo of the newest saree that has one, with the "Handwoven archive / Sambalpuri Baandha Silk" text over a dark gradient. Each collection tile shows the photo of its category's newest published saree (`coverImage` on `GET /categories`; a category's own `imageUrl` wins when set). While there is no photo the box keeps its soft placeholder colour. A dedicated banner picture can replace the hero later.
+- **Header:** the JUHAR wordmark (light and dark versions) and a heart that opens the wishlist (the sign-in prompt if the customer is not signed in). The old "WESTERN ODISHA" label and refresh button are gone (pull down to refresh).
+- **Search bar:** a pill-shaped button, not a text box: tapping it opens the Shop tab with the cursor in its search box.
+- **Banner:** three slides, swiped sideways with dots below; each slide has a small gold eyebrow line, a Noto Serif headline, an outlined button and a photo on the right; tapping anywhere on it opens the Shop. Slide 1: "ROOTED IN TRADITION / Discover the Beauty of Sambalpuri / Explore Collection"; slides 2 and 3 are first drafts ("NEW ARRIVALS / Fresh from the Loom / See What’s New" and "HANDWOVEN IN ODISHA / Every Saree Tells a Story / Shop Sarees"). The photos come from the media bucket as `home/banner-1.jpg`, `home/banner-2.jpg`, `home/banner-3.jpg` (build setting `EXPO_PUBLIC_MEDIA_URL`); until then, or if one cannot be loaded, the banner shows its burgundy panel with the text and a soft placeholder box where the photo goes. Colours are the app's own (burgundy panel, bronze accents).
+- **Shop by Collection:** each tile shows the photo of its category's newest published saree (`coverImage` on `GET /categories`; a category's own `imageUrl` wins when set), with the category name in a card strip below it. While there is no photo the box keeps its soft placeholder colour.
+- **New Arrivals:** the newest 6 sarees in one row that slides sideways (about two and a bit cards fit, so the next one peeks in from the right edge, and the row snaps card by card; cards are 44% of the page width, at most 220px), each card with the saree's photo (4:3), a heart that saves the whole saree (filled when any colour of it is saved), its name, price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line.
 - Pull-to-refresh with branded spinner
 - Shimmer skeleton on first load
-- Sections separated by 32px whitespace
 - No trust badges, no authenticity section, no footer strip
 
 ---
@@ -871,29 +915,26 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 
 ```
 ┌─────────────────────────────┐
-│    Shop                     │  ← Noto Serif, 24px
-│                             │
-│  ┌─────────────────────────┐│
-│  │ 🔍 Search sarees...     ││  ← Tappable → Search screen
-│  └─────────────────────────┘│
-│                             │
-│  ┌────┐ ┌──────┐ ┌──────┐  │  ← Horizontal chips
-│  │All │ │Silk  │ │Cotton│  │     Active: #8B3A4A bg, white
-│  └────┘ └──────┘ └──────┘  │     Inactive: #EEEEEE bg
-│                             │
-│  24 sarees         Sort ↓  │  ← Count + sort ghost button
-│                             │
+│  JUHAR~~                  ♡ │  ← wordmark + wishlist heart (same as Home); no "Shop" title,
+│                             │     the tab bar already says it (screen readers still hear "Shop")
+│  ╭─────────────────────────╮│
+│  │ 🔍 Search sarees, ...   ││  ← pill search box (types in place)
+│  ╰─────────────────────────╯│
+│  (All) (Everyday) (Signat.. │  ← outlined pill chips, sliding sideways
+│                             │     Active: primary fill, white text
+│  236 Sarees  (⚟ Filter)(Sort: Newest ⌄)│
 │  ┌──────────┐ ┌──────────┐ │  ← 2-column, 12px gap
-│  │  img 3:4 │ │  img 3:4 │ │     Standard product card
-│  ├──────────┤ ├──────────┤ │     Cursor pagination
-│  │Name      │ │Name      │ │     Shimmer at bottom while loading
-│  │₹3,500    │ │₹2,800    │ │
+│  │ img 4:3 ♡│ │ img 4:3 ♡│ │     Bordered card, photo to the edges
+│  ├──────────┤ ├──────────┤ │     Name, fabric, price (bold)
+│  │Name      │ │Name      │ │     Cursor pagination
+│  │Pure Silk │ │Pure Cotton│ │
+│  │₹2,200    │ │₹2,800    │ │
 │  └──────────┘ └──────────┘ │
-│         ···                 │
-├─────────────────────────────┤
-│ Home  Shop  Cart Orders Acc │
 └─────────────────────────────┘
 ```
+
+- The "Filter" and "Sort" buttons are outlined pills on the right of the count (the Filter pill shows a count badge when filters are on). On a very narrow screen they drop under the count. The Sort pill reads "Sort: Newest", or the price order ("Price: low to high") when that is chosen.
+- A card shows only the photo, the heart, the name, the fabric, the price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line. The "Ready to ship" line and the origin badge are no longer shown.
 
 **Sort bottom sheet:**
 
@@ -909,65 +950,64 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 
 > **Implementation status:** the sort control is a small pill under the category chips (mobile: tap it for a three-row menu with a check on the active row; web: a select). It offers the three sorts the API supports (Newest, Price: low to high, Price: high to low); "Popular" is not built. The sort covers the whole catalog and works together with the category chip. The count is the real total ("58 sarees"), not the number loaded. Instead of shimmer or infinite scroll, 20 sarees load first and an outlined "Load more sarees" button adds the next 20; below it a line says "Showing 20 of 58 sarees" (then "All 58 sarees shown"). Changing the sort, category or search starts again from the first page. The web search waits for a short pause in typing before asking the API.
 >
-> **Search and filters (step 47):** the search box on both apps searches the shop in place (not a separate Search screen): it waits 300 ms after typing, needs 2 letters, and has a ✕ that clears it. When nothing matches it says `No results for "…"` with a "Browse all" button that clears the search, the filters and the category. The filter icon next to the search box shows a badge with the number of filters on. Mobile: it opens a bottom sheet with chips for Fabric, Weave and Colour (one choice each, tap again to switch off), two price boxes in rupees and the buttons "Clear all" and "Show sarees". Web: it opens a panel under the search box with three dropdowns and two price boxes that apply after a short pause. The lists are read from the catalog (`GET /products/filters`), and the filters that are on show as removable chips under the category chips. A price range whose lowest is above its highest shows a message and is not applied.
+> **Search and filters (step 47):** the search box on both apps searches the shop in place (not a separate Search screen): it waits 300 ms after typing, needs 2 letters, and has a ✕ that clears it. When nothing matches it says `No results for "…"` with a "Browse all" button that clears the search, the filters and the category. The Filter pill next to the count shows a badge with the number of filters on. Mobile: it opens a tall rounded bottom sheet ("Filters" with a "Clear all" link and a ✕, a drag handle on top) with five sections divided by thin lines: **Fabric** and **Weave** as checkbox lists (tick as many as you like: a saree matching any ticked one is shown), **Colour** as round swatches with the colour's name under them (six per row; tap several; the chosen ones get a ring and a tick; a colour name we have no swatch for shows a "⋯" circle), **Price Range** as a two-thumb slider whose ends come from the catalog (the top end reads "₹15,500+" and means no upper limit; the bottom end means no lower limit), and **Availability** with an "In stock only" checkbox (a chosen colour has to be the one that is in stock). At the bottom: an outlined "Clear all" and a filled "Show 56 Sarees" button, whose number updates as choices are made (it counts with the category and search already in use) and which reads "No sarees match" and is disabled at zero. Every chosen fabric, weave and colour, the price range and "In stock" show as removable chips under the category chips, and the Filter pill's badge counts them. Web: it opens a panel under the search box with three dropdowns and two price boxes that apply after a short pause. The lists are read from the catalog (`GET /products/filters`), and the filters that are on show as removable chips under the category chips. On the web a price range whose lowest is above its highest shows a message and is not applied.
 
-**Empty state:** Lucide `search` 48px + "No sarees found" + "Try a different category"
+> **Search suggestions (mobile):** as soon as 2 letters are typed (after the 300 ms pause), the chips, count and list give way to a "Search Suggestions" list: up to 5 matching sarees, each with its photo (rounded, landscape), name (one line), fabric | weave, a bold price and a ›. Tapping a row opens that saree. Below the list an outlined "View all results →" button puts the keyboard away and shows the full results for the search (with the chips, count, Filter and Sort). While the box is in use its border turns primary and a grey ✕ clears it. No match shows "No results for "…"". **The keyboard can always be put away:** dragging the list, tapping an empty part of the screen, the keyboard's Search key (which also shows the full results) or, on iPhone, a "Done" bar above the keyboard. Putting the keyboard away leaves the suggestions on screen; they close with "View all results", the Search key, the ✕ or by opening a saree. The floating tab bar hides while a keyboard is open.
+
+**Empty state ("No matching sarees found"):** shown when nothing matches, both while typing (it replaces the suggestions list) and in the results list. A soft patch with a magnifier and a few faint ikat motifs, then the serif heading "No matching sarees found", the line "Try a different search or explore our collections.", a filled pill button "Browse All Sarees →" (clears the search, the filters and the category), then an "Explore Collections" divider heading and the collections as a 2-column grid of outlined tiles, each with a small woven-diamond motif (four designs, drawn in code) and the collection's name; tapping one clears the search and filters and shows that collection. A failed load still shows the plain "Could not load sarees" message instead.
 
 ---
 
 ### 13.11 Product Detail (Screen 11)
 
-**Purpose:** Full product view. Most important customer screen.
+**Purpose:** Full product view. Most important customer screen. (Redesigned to the mobile mockup: our colours and fonts, the mockup's layout.)
 
 ```
 ┌─────────────────────────────┐
-│  ←                 ♡    ↗   │  ← Back, Wishlist, Share
-│                             │
-│  ┌─────────────────────────┐│
-│  │     Product Image       ││  ← Full-width, 3:4, swipeable
-│  │     (pinch-to-zoom)     ││
-│  └─────────────────────────┘│
-│         ● ○ ○ ○             │  ← Dot pagination
-│                             │
-│  Pasapali Silk Saree        │  ← Noto Serif, 20px
-│  ₹3,500  ₹4,500  22% off   │  ← Price / MRP strike / discount
-│  Only 3 left                │  ← 13px, #C44A4A (if stock ≤ 3)
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Colour                     │  ← Variant swatches, 36px circles
-│  (●Red) (○Blue) (○Green)   │     Selected: 2px #8B3A4A border
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Check delivery             │
-│  ┌──────────────────┐ Check │  ← PIN input + check button
-│  │ Enter PIN code   │  →    │
-│  ✓ Delivery in 5–7 days    │  ← Success: #3D8B63
-│  ✓ Cash on delivery         │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Details                    │
-│  Fabric ········· Silk      │  ← Key-value rows
-│  Weave ·········· Pasapali  │     Alternating bg
-│  Origin ········· Bargarh   │
-│  Length ········· 6.2m      │
-│  Blouse Piece ··· Included  │
-│  Wash Care ······ Dry clean │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Delivery & Returns         │
-│  📦 5–7 business days       │  ← Lucide icons + 14px text
-│  🔄 7-day returns           │
-│  💵 Cash on delivery        │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  You may also like          │  ← Horizontal scroll, 160px cards
-│  ┌────────┐ ┌────────┐ ┌───│     Same category, max 6
-│  │  img   │ │  img   │ │   │     Excludes current product
-│  └────────┘ └────────┘ └───│
-│                             │
-├─────────────────────────────┤
-│ ┌─────────────────────────┐ │  ← Sticky bar, subtle shadow
-│ │      Add to Bag         │ │     Out of stock: disabled + text
+│  ←      J U H A R     ♡   ↗ │  ← Back, wordmark, Wishlist, Share (plain icons, no circles)
+│ ┌─────────────────────────┐ │
+│ │      Product photo      │ │  ← Rounded, 16:11, swipeable
+│ │                     ⤢   │ │     ⤢ opens the photos full screen
 │ └─────────────────────────┘ │
+│          ━━ ○ ○ ○ ○         │  ← Pill dots (current one is long)
+│ [▣] [▣] [▣] [▣] [▣]         │  ← Thumbnails, current outlined, scrolls when more than 5
+│                             │
+│  Pasapalli Sambalpuri       │  ← Noto Serif Medium, 26px
+│  Cotton Saree               │
+│  Cotton  |  Pasapalli       │  ← fabric | weave
+│  ₹2,800  ₹3,200  [12% OFF]  │  ← bold price, struck MRP, discount pill
+│  Inclusive of all taxes     │
+│  Only 3 left                │  ← only when stock is 1 to 3
+│ │ ┌─────────────────────────┐ │
+│ │ (♡)    (✦)    (🛡)   (↺) │ │  ← four promises: icons in tinted circles, labels under
+│ │Handloom Fabric Authentic Easy │ │     (hand-heart, leaf or sparkles by fabric, shield-check, return arrow)
+│ └─────────────────────────┘ │
+│  Colour: Black & Red        │  ← only when there is more than one colour
+│  [photo] [photo] [photo]    │     each colour shows its own photo; chosen one outlined
+│ ┌─────────────────────────┐ │
+│ │ 📍 Check Delivery       │ │  ← bordered card
+│ │ [Enter 6-digit PIN] [Check]│ │
+│ │ ✓ Delivery in 5–7 days  │ │
+│ └─────────────────────────┘ │
+│  Description              ⌄ │  ← four folding rows (closed to begin with),
+│  Product Details          ⌄ │     serif titles, hairline dividers; a row with
+│  Care Instructions        ⌄ │     nothing to show is left out
+│  Shipping & Returns       ⌄ │
+│  Reviews & Ratings        › │  ← ★★★★☆ 4.0 · 13 reviews, or "No reviews yet — be the first!"
+│  You May Also Like  View All →│ ← Horizontal row of cards: photo, heart, name, fabric | weave, price
+├─────────────────────────────┤
+│ [🛒 Add to Cart] [ Buy Now ]│  ← Sticky bar (above the tab bar): outlined + filled
 ├─────────────────────────────┤
 │ Home  Shop  Cart Orders Acc │
 └─────────────────────────────┘
 ```
+
+- **Buy Now** adds the saree to the cart (unless it is already there) and opens the Cart, where the customer proceeds to checkout. It does not skip the cart. Out of stock: both buttons are disabled and Buy Now reads "Out of Stock". After Add to Cart the left button turns into "Go to Cart".
+- **Full screen photos:** the ⤢ button opens a black viewer on the photo being shown; swipe between photos, "3 / 5" counter, ✕ closes.
+- **Thumbnails:** use the small copy of each photo; tapping one moves the big photo; swiping the big photo moves the outline (the strip scrolls to keep it in view).
+- **Colour:** picking a colour whose photos exist jumps the gallery to that colour's first photo. The swatches are the colour's own photo (a colour fill when it has no photo). Screen readers hear "Colour <name>".
+- **"You May Also Like"** shows the newest other sarees (not a computed "similar" list); "View All" opens Shop. The heart on a card saves/unsaves it.
+- Wording on this screen says "Cart" (the Cart screen still says "My Bag" until it is redesigned).
 
 **Header icons:**
 
@@ -980,8 +1020,9 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 - Wishlist: requires login, scale animation (0.8→1.2→1.0, 200ms)
 - Share: no login required. **App:** the phone's share sheet (WhatsApp, Messages, ...) with the link `https://juhar.co.in/shop/<saree>` and nothing else (no title, no line of text, and the link only once, so "Copy" in the sheet pastes just an address) (the website address is the build setting `EXPO_PUBLIC_WEB_URL`; the public address when unset); where there is no share sheet (the browser preview) the link is copied and "Link copied" is shown. **Website:** on a phone (a finger is the main pointer) the browser's share sheet gets only the link (no title); on a computer, even one whose browser has a share sheet, the link alone (this site's own address plus the saree page, one line) is copied and "Link copied" shows for a moment, so it can be pasted straight into an address bar. Closing the share sheet shows nothing. Both layouts of the website's product page have the button.
 - PIN check: 6-digit, numeric. Check asks the API (`GET /delivery/check`): a served PIN shows "Delivery in 5–7 days" and "Cash on delivery available"; a PIN with no real postal zone shows "That does not look like a valid PIN code" and an army post office PIN shows "We cannot deliver to …" (red, no delivery promise); a network failure shows the usual error with its Reference. Typing again clears the answer. The pilot delivers all over India. The same rule is applied when an address is saved and at checkout.
+- Reviews & Ratings row (app): tap opens the Reviews screen (13.23). The stars and count are read again every time the product page comes back into view, so a review just written shows without reopening the saree. On the website the reviews are on the page itself, below the details (13.23).
 - Variant change updates price/stock/images
-- Add to Bag: login check → checkmark animation (500ms) → text restores
+- Add to Cart: toast "Added to cart!" and the button turns into "Go to Cart"
 - Shimmer skeleton on load
 
 ---
@@ -1036,7 +1077,7 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 └─────────────────────────────┘
 ```
 
-**Empty state:** Lucide `shopping-bag` 48px + "Your bag is empty" + "Browse our collection and add something you love." + Secondary button "Start Shopping" → Explore
+**Empty state (redesigned to the mockup):** the wordmark centred at the top with a wishlist heart on the right, a left-aligned serif "Cart" title, then centred: a drawn picture (a shopping cart holding a stack of three folded sarees (burgundy, gold, deep burgundy, with small woven diamonds), a pallu with gold borders, diamonds and tassels hanging over its edge, gold sparkles, a ground shadow, on a soft two-ring peach backdrop; `EmptyCartArt`, drawn in code so it follows light and dark), the serif heading "Your cart is empty", "Explore our collections and find a saree you'll love.", and a full-width filled pill button "Start Shopping →" that opens Shop. A faint row of woven-diamond motifs runs along the bottom above the tab bar (left out on screens shorter than 720px, where it would cross the button). Titles use the normal text colour, not burgundy. The tab bar's Cart icon is now a shopping cart (it was a bag). A bag that has items still reads "My Bag" until its own redesign.
 
 **Item actions:**
 - ♡ Wishlist: Lucide `heart` + text, 13px, `#999999` — moves item to wishlist
@@ -1268,8 +1309,7 @@ Reusable refresh icon (`RefreshCw`) with spin animation on press. Used on Home, 
 ```
 
 - Paginated, pull-to-refresh. 20 orders load first; an outlined "Load more orders" button under the list adds the next 20, and the footer says "Showing 20 of 55 orders" (then "All 55 orders shown"). The header count is the customer's real total, not the number loaded. On the web the status chips are applied by the server and show the real number of orders in each status
-- Empty state: Lucide `package` + "No orders yet" + "Start Shopping" secondary button
-- Not logged in: Lucide `user` + "Log in to view orders" + "Log In" primary button
+- Empty and logged-out states (redesigned to the mockup) use the same layout as the empty Cart (`EmptyStateScreen`): centred wordmark with the wishlist heart, a left-aligned serif "Orders" title, a drawn picture (two cardboard parcels, the small one on the big one, each tied with a woven ribbon with cream diamonds, gold sparkles, on the soft two-ring peach backdrop; `EmptyOrdersArt`, drawn in code), a serif heading, one line of text, a full-width filled pill button and the faint ikat border along the bottom. **Not logged in:** "Log in to view your orders" / "Track your deliveries and view your order history in one place." / "Log In →" (opens Account). **Logged in, no orders:** "No orders yet" / "When you place an order, you can track it here." / "Start Shopping →" (opens Shop). The screen title is in the normal text colour, not burgundy.
 - Shimmer: 3 card placeholders
 
 ---
@@ -1341,6 +1381,7 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 └─────────────────────────────┘
 ```
 
+- Tap an item to open its saree (app and website), which is the way from a delivered order to the Reviews screen and its "Write a Review" button
 - No cancel button (removed from scope)
 - WhatsApp: `wa.me/91XXXXXXXXXX?text=Order%20JUH-00000042`
 
@@ -1504,6 +1545,75 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 - Question: 14px medium, `#1A1A1A`; Answer: 14px, `#6B6B6B`
 - Row height: 52px collapsed, auto expanded
 - Content hardcoded in app (no CMS for pilot)
+
+---
+
+### 13.23 Reviews & Ratings (Screen 23)
+
+**Purpose:** read what other customers said, and (after delivery) write one review. App: `ReviewsScreen`, opened from the row on the product page. Website: the section under the product details (`components/ProductReviews.tsx`).
+
+```
+┌─────────────────────────────┐
+│  ←   Reviews                │
+│                             │
+│   4.0     5 ★ ████████  6   │  ← Average (large, accent) + five stars + "13 reviews";
+│  ★★★★☆    4 ★ █████     4   │     a bar and count per star
+│ 13 reviews 3 ★ ██        1   │
+│            2 ★ ██        1   │
+│            1 ★ ██        1   │
+│                             │
+│  ★★★★★  ✓ Verified Purchase │  ← Review card: stars, tag, title (semibold), text,
+│  Great                      │     reviewer name · date
+│  Beautiful saree, the weave │
+│  is exactly as shown.       │
+│  Ritu Mohanty · 14 Dec 2026 │
+│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
+│  ...                        │
+│     Load more reviews       │  ← After every 10
+├─────────────────────────────┤
+│ ┌─────────────────────────┐ │  ← Only for a customer whose order of this saree was
+│ │     Write a Review      │ │     delivered and who has not reviewed it yet
+│ └─────────────────────────┘ │
+└─────────────────────────────┘
+```
+
+- **No reviews:** "No reviews yet." (website: "No reviews yet. Buy this saree and be the first to review it!" when logged in). The summary block is hidden.
+- **Write a Review button:** only when the API's `can-review` is true. Logged-out visitors and customers without a delivered order do not see it (no message either).
+- **Reviewer name:** the full name saved on the profile (shown to everybody), or "Customer" when there is none.
+- **Text is plain text:** HTML or script typed into a review is shown as typed. Long unbroken text wraps (website: `break-words`, `overflow-wrap:anywhere`).
+- **Website, your own review:** after writing one it shows first with a "Your review" tag and a Delete link (no confirmation yet). Deleting brings the "+ Write a review" button back. There is no edit anywhere in the UI.
+- **App:** no delete of your own review yet.
+- **Colours:** theme tokens only (accent for stars and bars, success for "Verified purchase"), so dark mode is readable.
+
+### 13.24 Write a Review (Screen 24)
+
+**Purpose:** one review per saree, after delivery. App: `WriteReviewScreen` (header "Write a Review"). Website: the "Write a review" form that opens in place.
+
+```
+┌─────────────────────────────┐
+│  ←   Write a Review         │
+│  Pasapali Silk Saree        │  ← the saree's name
+│                             │
+│       Tap to rate           │
+│     ★ ★ ★ ★ ☆               │  ← Tap a star (required)
+│     Very Good               │  ← Poor · Fair · Good · Very Good · Excellent
+│  Tell us more (optional)    │
+│  ┌─────────────────────────┐│
+│  │ Summary                 ││  ← optional, up to 100 characters
+│  └─────────────────────────┘│
+│  ┌─────────────────────────┐│
+│  │ Why this rating?        ││  ← optional, up to 2000 characters
+│  └─────────────────────────┘│
+│  ┌─────────────────────────┐│
+│  │     Submit Review       ││  ← disabled until a star is chosen
+│  └─────────────────────────┘│
+└─────────────────────────────┘
+```
+
+- **After sending (app):** a "Thank you!" panel ("Your review has been submitted.") with Done, which returns to the Reviews screen showing the new review (and no Write button any more). **Website:** the form closes and the review appears first, marked "Your review".
+- **Website form:** "Your rating" stars, "Summary (optional)", "Tell others about this product…", button "Submit review". Sending without a star shows "Please select a star rating." (it clears when a star is chosen).
+- **Rules shown as errors in plain words:** not delivered yet ("You can only review a product after it has been delivered to you."), already reviewed ("You have already submitted a review for this product.").
+- **No editing** after submission, in either app.
 
 ---
 

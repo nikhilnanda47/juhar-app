@@ -415,8 +415,13 @@ export async function getCategories(): Promise<Category[]> {
   return request<Category[]>('/api/v1/categories');
 }
 
-export async function getProducts(params?: Record<string, string>): Promise<PaginatedData<Product> & { total: number }> {
-  const query = params ? '?' + new URLSearchParams(params).toString() : '';
+export async function getProducts(params?: Record<string, string | string[]>): Promise<PaginatedData<Product> & { total: number }> {
+  // a list becomes a repeated parameter: fabric=Cotton&fabric=Pure+Silk
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    for (const v of Array.isArray(value) ? value : [value]) search.append(key, v);
+  }
+  const query = params ? '?' + search.toString() : '';
   const data = await request<PaginatedData<Product>>(`/api/v1/products${query}`);
   const items = data.items ?? [];
   return { items, cursor: data.cursor ?? null, hasMore: data.hasMore ?? false, total: data.total ?? items.length };

@@ -13,7 +13,7 @@
 > - `config/` holds only `env.validation.ts` (see 5.5).
 > - Guards live in `modules/auth/guards/` (`jwt-auth`, `admin-auth`, `roles`), not `common/guards/`.
 > - `common/` has `decorators/`, `dto/pagination.dto.ts`, `filters/` and `interceptors/`. There is no `pipes/` (`ValidationPipe` is registered globally in `main.ts`) and no `utils/` (money, slug and order-number helpers are in `packages/shared`).
-> - Implemented modules: auth, users, addresses, categories, products, inventory, cart, checkout, orders, media. `payments` and `admin` do not exist (`PaymentsModule` and `AdminModule` are commented out in `app.module.ts`). There is also a `health.controller.ts`.
+> - Implemented modules: auth, users, addresses, categories, products, inventory, cart, checkout, orders, media, wishlist, reviews (2.8c). `payments` and `admin` do not exist (`PaymentsModule` and `AdminModule` are commented out in `app.module.ts`). There is also a `health.controller.ts`.
 
 ```
 src/
@@ -63,6 +63,8 @@ src/
     ├── media/
     ├── inventory/
     ├── cart/
+    ├── wishlist/
+    ├── reviews/
     ├── checkout/
     ├── orders/
     ├── payments/
@@ -344,14 +346,17 @@ class ProductQueryDto {
   @IsOptional() @IsString()
   search?: string;              // ILIKE on title, description, tags
 
-  @IsOptional() @IsString()
-  fabric?: string;              // Exact filter
+  @IsOptional() @IsString({ each: true })
+  fabric?: string[];            // One or more (?fabric=A&fabric=B); a saree matching any is shown
 
-  @IsOptional() @IsString()
-  weaveMethod?: string;
+  @IsOptional() @IsString({ each: true })
+  weaveMethod?: string[];       // Same
 
-  @IsOptional() @IsString()
-  color?: string;               // Filter via variants
+  @IsOptional() @IsString({ each: true })
+  color?: string[];             // Same; filter via variants
+
+  @IsOptional() @IsBoolean()
+  inStock?: boolean;            // Only sarees with a variant in stock (and of the chosen colour / price)
 
   @IsOptional() @IsInt() @Min(0)
   minPrice?: number;            // In paise
@@ -793,6 +798,33 @@ class CartItemResponse {
 - **A saved product that stops being sold** stays in the list with `isListed: false` (the apps show "No longer available", no Add to Bag, no link to a page that no longer exists) and can still be removed.
 - **Apps:** the heart on a shop card is for the whole saree (filled when any colour is saved; tapping a filled one removes the saved colours, tapping an empty one saves the card's `firstVariantId`); the heart on a product page is for the selected colour, and the page opens on the saved colour when there is one. A guest's hearts are kept in the browser or phone (`juhar_local_wishlist`) and moved into the account at login, like the guest bag; logging out clears the list from the screen (`AUTH_CHANGED_EVENT` on web, `onAuthChanged` on mobile). The mobile app reads the saved login before deciding between guest and account (it used to decide first and show an empty list). **Staying up to date without a reload:** a tap updates the screen at once and then reads the list again from the account, so the screen always matches it. Changes made elsewhere (the other app, another tab, another device) are picked up when the customer returns to the tab or the app (web: `focus` / `visibilitychange`; mobile: the app coming to the foreground and each screen coming into view), when another tab of the site changes something (web: a `BroadcastChannel` named `juhar-wishlist`, plus the `storage` event for the guest list), and every 30 seconds while the tab or app is open and visible (`apps/web/src/lib/wishlist-refresh.ts`, `apps/mobile/src/services/wishlistRefresh.ts`). A background refresh is skipped while a tap of the same tab is still waiting for the server.
 
+### 2.8c Reviews Module (ratings and reviews)
+
+**Purpose:** a customer's star rating and optional words for a saree: `reviews` (see database-design 3.19). Reading is public; writing needs a login and a delivered order. Code: `apps/api/src/modules/reviews/` (`reviews.service.ts`, `reviews.controller.ts` with `ReviewsController` for customers and `ReviewsAdminController` for admins, `dto/create-review.dto.ts`).
+
+| Route | Who | What it does |
+|---|---|---|
+| `GET /products/:slug/reviews?cursor=` | Public | `{ items, hasMore, nextCursor }`: published reviews, newest first, 10 a page. Each item: `id`, `rating`, `title`, `body`, `createdAt`, `verified`, `reviewer` (the customer's saved name, or `Customer`). |
+| `GET /products/:slug/reviews/summary` | Public | `{ average, total, breakdown }`: counts published reviews only; `average` has one decimal and is null when there are none. |
+| `POST /products/:slug/reviews` | Customer | Writes the review (rating 1 to 5, optional title up to 100, optional text up to 2000; any other field is refused). |
+| `GET /products/:slug/reviews/my` | Customer | `{ review }` (null when none). |
+| `GET /products/:slug/reviews/can-review` | Customer | `{ canReview }`: a delivered order contains the saree and no review exists yet. |
+| `PATCH /products/:slug/reviews` | Customer | Changes the customer's own review. The apps do not offer it (one review, not editable once submitted); the API still accepts it. |
+| `DELETE /products/:slug/reviews` | Customer | Deletes the customer's own review (the website offers it; the app does not yet). |
+| `PATCH /admin/reviews/:id/hide` | Admin: owner, catalog_editor | Sets `status = 'hidden'`. |
+| `DELETE /admin/reviews/:id` | Admin: owner, catalog_editor | Removes the row. |
+
+- **Who may review:** only a customer with an order of status `delivered` that contains a colour of this saree (403 `MUST_PURCHASE_BEFORE_REVIEWING`), once per saree (409 `ALREADY_REVIEWED`). The review stores that order's id, which is what `verified` means. Deleting a review lets the customer write a new one.
+- **Which sarees:** only published ones. An unknown or unpublished slug is 404 `PRODUCT_NOT_FOUND` (a draft is not revealed). `can-review` answers `false` instead of 404 for an unknown slug.
+- **Two requests at once:** the service does not read-then-write. It creates, and the unique key (`P2002`) is the answer "already reviewed" (409), never a 500.
+- **Paging:** the cursor is the `createdAt` of the last review of the previous page, sent back as `?cursor=` (the list asks for 11 rows to know whether there is a next page). A cursor that is not a date is 400 `INVALID_CURSOR` (before, it was a 500). The cursor is the time alone, so two reviews created in the same instant could be split across pages.
+- **Hidden reviews** leave the list, the average and the count but stay in the table. There is no admin screen for hide or delete yet; they are API calls only, and neither writes an audit event yet.
+- **Admin routes** use `JwtAuthGuard`, `AdminAuthGuard` and `RolesGuard` with `@Roles('owner', 'catalog_editor')` on the controller; a support or fulfilment admin gets 403. The `:id` is checked with `ParseUUIDPipe` (400 for anything else, before, a 500).
+- **Errors** (`common/errors/error-catalog.ts`): `PRODUCT_NOT_FOUND`, `MUST_PURCHASE_BEFORE_REVIEWING`, `ALREADY_REVIEWED`, `REVIEW_NOT_FOUND`, `INVALID_CURSOR`, each with a plain-language message for the apps.
+- **Order items carry `productSlug`** (`GET /orders/:id`), so the order screens can open the saree and, from there, its reviews.
+- **Reviewer names are public.** The full name saved on the profile is shown to everybody next to the review.
+- **Tests:** `reviews.service.spec.ts` (rules, paging, summary, errors), `reviews-admin.spec.ts` (roles and UUID check), and source-inspection specs in the web and mobile apps (`reviews-no-edit.spec.ts`, `reviews-layout.spec.ts`, `product-detail-review-summary.spec.ts`).
+
 ### 2.9 Checkout Module
 
 **Purpose:** Quote generation + atomic order placement.
@@ -983,7 +1015,7 @@ async placeOrder(userId: string, dto: PlaceOrderDto) {
 
 > **Implementation status (2026-11-22):**
 > - The state machine is in `packages/shared` (`ORDER_TRANSITIONS`, `canTransitionOrder`), not `modules/orders/order-state-machine.ts`.
-> - **Shop search and filters:** `GET /products` takes `search`, `fabric`, `weaveMethod`, `color`, `minPrice` and `maxPrice` together with `sortBy`, `categoryId` and paging. `GET /products/filters` (public) returns what those can be chosen from, read from the catalog (`fabrics`, `weaveMethods`, `colors`, `minPricePaise`, `maxPricePaise`; visible products only, capital letters ignored, alphabetical), so a filter list never offers a value that matches nothing. The price range matches a product when one of its active variants is in the range (colour and price together must be the same variant); the card shows the cheapest variant, so a card can show a price below the minimum. Web and mobile (`apps/web/src/lib/shop-list.ts`, `apps/mobile/src/services/shopList.ts`) send a search only from 2 letters, wait 300 ms after typing, send price limits in paise (typed in rupees), and never send a price range whose lowest is above its highest.
+> - **Shop search and filters:** `GET /products` takes `search`, `fabric`, `weaveMethod`, `color`, `minPrice`, `maxPrice` and `inStock` together with `sortBy`, `categoryId` and paging. `fabric`, `weaveMethod` and `color` accept one value or several as a repeated parameter (`?fabric=Cotton&fabric=Pure+Silk`): a saree matching any of the values of one filter is shown, and different filters narrow each other down (a single value, as the web store sends, still works). `inStock=true` shows only sarees that have an active variant with stock left (on hand − reserved − unavailable > 0), and when a colour or price range is also chosen, that same variant must fit them (a Maroon saree whose Maroon is sold out does not count because its Gold is in stock). Capital letters are ignored in all the value filters. `GET /products/filters` (public) returns what those can be chosen from, read from the catalog (`fabrics`, `weaveMethods`, `colors`, `minPricePaise`, `maxPricePaise`; visible products only, capital letters ignored, alphabetical), so a filter list never offers a value that matches nothing. The price range matches a product when one of its active variants is in the range (colour and price together must be the same variant); the card shows the cheapest variant, so a card can show a price below the minimum. Web and mobile (`apps/web/src/lib/shop-list.ts`, `apps/mobile/src/services/shopList.ts`) send a search only from 2 letters, wait 300 ms after typing, send price limits in paise (typed in rupees), and never send a price range whose lowest is above its highest.
 > - **Admin catalog list:** `GET /admin/products` takes `publishStatus` (`draft`, `published`, `archived`), `categoryId`, `search`, `cursor` and `limit` (1 to 50). Its query is the class `AdminProductQueryDto`, so the global validation pipe checks and converts it (it used to be an inline type, which skipped validation and made any `?limit=` fail with a 500). Products and orders are sorted newest first with the id as tie-break, so rows created in the same instant keep one fixed order and paging never skips or repeats a row (tested on real Postgres). The reply carries `counts` over the whole catalog: `products`, `published`, `draft`, `archived`, `variants`, `lowStock` (active variants with 1 to `lowStockThreshold` pieces available; none left is out of stock, not low) and `lowStockThreshold` (`INVENTORY.LOW_STOCK_THRESHOLD` = 3, also used by the cart's "Only N left" warning). The dashboard's Low Stock tile shows `counts.lowStock`; the Catalog page filters by `publishStatus` on the server and shows the real totals; the Catalog and Inventory pages load 20 products at a time with a Load more button.
 > - **Customer endpoints:** `GET /orders` (newest first; `status`, `cursor`, `limit`; the reply also carries `total`, the orders matching the status filter over every page, and `counts`, the customer's orders in each status, so the apps show "55 orders" and the filter numbers without loading everything; the apps load 20 at a time with a Load more button), `GET /orders/:id` (items and shipments; payments are not included) and `POST /orders/:id/cancel`. Cancel works for `placed`/`confirmed` only, releases `held`/`committed` reservations and stores `cancellation_reason`, but writes **no audit event**. Customer-side cancellation is out of scope for now (in discovery): no app calls this endpoint. `POST /orders/:id/return` is not implemented.
 > - **Admin order page:** `GET /admin/orders/:id` (`OrdersService.findOneAdmin`, any admin role; 404 when missing) returns the items (with colour and SKU), `address` (the frozen `addressSnapshot`), `customer`, totals, payments, shipments, `waitingMinutes`/`overdue` and `history`. History is built from the order's own timestamps (placed, confirmed, dispatched, shipped, delivered, cancelled), so old orders without audit rows still show their steps; the `order.status_changed` audit rows only add *who*. **The audit `actor_id` holds the acting person's `users.id` (the login id, the same `user=<id>` as the logs), not `admin_users.id`**, because the JWT's `sub` is the user row; the admin record (name, role) is found through the link `admin_users.user_id` (item 69; it used to be a match on phone numbers, which a changed number broke). `resolveActors` asks once, for the logins with their `adminUser` relation. A person who is no longer an admin is still named from their login, with no role. Sign-in and token refresh find the admin the same way (`AuthService.findActiveAdmin`) and only while `admin_users.status` is `active`.
@@ -1892,31 +1924,44 @@ Note: Circular dependencies between Orders ↔ Payments resolved using `forwardR
 ```
 apps/web/
 ├── src/
+│   ├── middleware.ts           # The Coming Soon switch (see 7.4)
 │   ├── app/
-│   │   ├── layout.tsx          # Root layout (ThemeProvider, CartProvider, Header, BottomNav, theme flash-prevention script)
+│   │   ├── layout.tsx          # Root layout: fonts, <html>/<body>, theme flash-prevention script. No header: that is SiteShell
 │   │   ├── globals.css         # Tailwind + theme CSS variables (:root / .dark) + component classes
-│   │   ├── page.tsx            # Home (/, hero, collections, arrivals)
-│   │   ├── shop/
-│   │   │   ├── page.tsx        # Product listing (search, filters, grid)
-│   │   │   └── [slug]/page.tsx # Product detail (image, variants, add to bag)
-│   │   ├── cart/page.tsx       # Cart (items, stepper, price summary)
-│   │   ├── checkout/
-│   │   │   ├── address/
-│   │   │   │   ├── page.tsx    # Select address
-│   │   │   │   └── new/page.tsx# Add new address
-│   │   │   └── review/page.tsx # Order review
-│   │   ├── order-success/page.tsx # Order confirmation
-│   │   ├── orders/
-│   │   │   ├── page.tsx        # Orders list (table on desktop)
-│   │   │   └── [id]/page.tsx   # Order detail (timeline, tracking)
-│   │   └── account/page.tsx    # Profile / Auth (split-panel login)
+│   │   ├── not-found.tsx       # 404 (wraps itself in SiteShell so the header stays)
+│   │   ├── global-error.tsx
+│   │   ├── icon.png, apple-icon.png, favicon.ico   # Browser tab and home-screen icons (the logo's crest)
+│   │   ├── coming-soon/page.tsx   # The pre-launch page (no header, cart or bottom bar)
+│   │   └── (site)/             # Route group: the shop. The folder name is not part of any address
+│   │       ├── layout.tsx      # Wraps every page below in SiteShell
+│   │       ├── error.tsx       # Error boundary for the shop pages
+│   │       ├── page.tsx        # Home (/, hero, collections, arrivals)
+│   │       ├── shop/
+│   │       │   ├── page.tsx        # Product listing (search, suggestions, filters, grid)
+│   │       │   └── [slug]/page.tsx # Product detail (image, variants, add to bag, reviews)
+│   │       ├── cart/page.tsx       # Cart (items, stepper, price summary)
+│   │       ├── wishlist/page.tsx   # Saved items
+│   │       ├── checkout/
+│   │       │   ├── address/
+│   │       │   │   ├── page.tsx    # Select address
+│   │       │   │   └── new/page.tsx# Add new address
+│   │       │   └── review/page.tsx # Order review
+│   │       ├── order-success/page.tsx # Order confirmation
+│   │       ├── orders/
+│   │       │   ├── page.tsx        # Orders list (table on desktop)
+│   │       │   └── [id]/page.tsx   # Order detail (timeline, tracking, items link to the saree)
+│   │       └── account/            # Profile / Auth (split-panel login), addresses
 │   ├── components/
+│   │   ├── SiteShell.tsx       # ThemeProvider, CartProvider, WishlistProvider, Header, <main>, BottomNav
 │   │   ├── Header.tsx          # Sticky header (brand, nav, cart badge)
-│   │   └── BottomNav.tsx       # Mobile bottom nav (5 tabs, cart badge)
+│   │   ├── BottomNav.tsx       # Mobile bottom nav (5 tabs, cart badge)
+│   │   ├── ProductReviews.tsx  # Ratings summary, review list, write / delete (see 7.5)
+│   │   └── StarRating.tsx      # Read-only or clickable stars
 │   └── lib/
 │       ├── api.ts              # API client (mirrors mobile api.ts)
 │       ├── cart-context.tsx    # CartProvider, useCartCount()
 │       └── theme-context.tsx   # ThemeProvider, useTheme() → { isDark, toggleTheme }
+├── public/brand/               # Logo pictures (light, dark) and the 1200x630 share image
 ├── tailwind.config.ts          # Design tokens as CSS-variable colors; darkMode: 'class'
 ├── next.config.js
 └── package.json
@@ -1932,7 +1977,7 @@ apps/web/
 ### 7.1 Theme System (Light / Dark)
 
 - **Tokens:** `globals.css` defines every color as an RGB triplet CSS variable, e.g. `--color-primary: 139 58 74`, under `:root` (light) and `.dark` (dark; e.g. `--color-background: 18 18 18`). `tailwind.config.ts` maps each token with a `cssVar(name)` helper to `rgb(var(--color-<name>) / <alpha-value>)`, so opacity modifiers such as `bg-primary/10` and `bg-surface/80` work in both themes. `darkMode` is `'class'`.
-- **Provider:** `ThemeProvider` (`src/lib/theme-context.tsx`) wraps the app in `layout.tsx` (outside `CartProvider`). It adds or removes the `dark` class on `<html>`, saves the choice in `localStorage` under `juhar_theme` (`light` | `dark`), and updates `<meta name="theme-color">` (`#FAFAF7` light, `#121212` dark) so the mobile browser bar follows the toggle.
+- **Provider:** `ThemeProvider` (`src/lib/theme-context.tsx`) wraps the shop pages inside `SiteShell` (outside `CartProvider`). The Coming Soon page has no provider; the inline script below still applies a saved dark choice to it, but it has no toggle. It adds or removes the `dark` class on `<html>`, saves the choice in `localStorage` under `juhar_theme` (`light` | `dark`), and updates `<meta name="theme-color">` (`#FAFAF7` light, `#121212` dark) so the mobile browser bar follows the toggle.
 - **No flash on load:** an inline `<script>` in `<head>` reads `juhar_theme` and adds `dark` before first paint, and `<html>` has `suppressHydrationWarning`.
 - **Default:** light. The OS appearance setting is not followed.
 - **Toggle:** a Sun/Moon button in `Header` at every width (on a phone it is the only button left in the header, since the bottom bar carries the pages, so logged-out visitors can switch) and a "Dark Mode / Light Mode" switch in the Account page menu after login.
@@ -1947,6 +1992,32 @@ apps/web/
 
 - **Order detail (`orders/[id]`):** a five-step timeline (placed, confirmed, dispatched, shipped, delivered). `cancelled` replaces the timeline with a banner showing the cancel date and reason (matching mobile). Return and refund statuses (`return_requested`, `return_approved`, `return_rejected`, `returned`, `refund_pending`, `refunded`) show a status notice above a fully completed timeline. The payment badge reflects `paymentMode` (`COD Order` / `UPI Order`).
 - **Orders list (`orders`):** `STATUS_STYLES` has a badge style and label for all twelve statuses, using token classes.
+
+### 7.4 Coming Soon page (pre-launch)
+
+While the store is closed, every website address shows one branded page. It is a switch, not a code change, and it only affects `apps/web` (the API, admin panel and mobile app are untouched).
+
+- **The switch:** `src/middleware.ts` reads `COMING_SOON` at request time. `true`: every page is answered with `/coming-soon` (a rewrite, so the address in the browser does not change). Anything else: pages work normally and `/coming-soon` redirects to `/`. Set it for **Production only** in Vercel (preview deployments stay open) and redeploy after changing it. To open the store: delete it and redeploy.
+- **Team access while closed:** `/?preview=<PREVIEW_SECRET>` sets an httpOnly cookie (`juhar_preview`, 30 days) and redirects to the same address without the parameter. `/?preview=off` clears it. A wrong value sets nothing. With `PREVIEW_SECRET` unset nobody can get past the page (an empty cookie or an empty `?preview=` never matches).
+- **Files are never gated:** any address ending in a file extension (the logo, `favicon.ico`, `robots.txt`) passes through, otherwise the page could not load its own pictures. Real pages have no dot in their address.
+- **Search engines:** only `/` is left indexable (the page has a canonical link to `https://juhar.co.in/`); every other address gets `X-Robots-Tag: noindex, nofollow` while the page is up.
+- **The page** (`app/coming-soon/page.tsx`): the logo (white version in light mode, dark version in dark mode, `public/brand/juhar-logo-light.webp` and `juhar-logo-dark.webp`), the headline, one intro text (`INTRO`, also used for the search description and the share preview), a "Coming soon" tag, a "Follow our journey" button (Instagram, `https://www.instagram.com/juhar.official/` unless `NEXT_PUBLIC_INSTAGRAM_URL` says otherwise) and `hello@juhar.co.in`. The page background is the logo pictures' own colour (white, and a near-black), so the picture merges into it.
+- **Share preview and icons:** Open Graph and Twitter card tags with `public/brand/og-juhar.jpg` (1200x630). The tab icon, `apple-icon.png` and `favicon.ico` come from the logo's crest (`app/icon.png` etc., picked up by Next's file convention).
+- **Why a route group:** the shop pages live in `app/(site)/` and get their header and bottom bar from `SiteShell`, so the Coming Soon page, outside the group, can be a bare page. URLs do not change. Anything new that needs the shop frame goes inside `(site)`.
+- **Settings and the go-live step:** `docs/operations/runbook-pilot.md` (section 2, website variables, and section 7).
+- **Tests:** `src/middleware.spec.ts` (switch off, switch on, preview cookie, files, no secret).
+- **Not built yet:** a "Notify me" box that collects phone numbers or emails.
+
+### 7.5 Ratings and reviews on the product page
+
+`components/ProductReviews.tsx` (with `StarRating.tsx`) sits under the product details on `shop/[slug]`. API: see 2.8c.
+
+- **Summary:** the average, five stars, "N reviews" and a bar per star (hidden when there are no reviews).
+- **List:** 10 reviews at a time with "Load more reviews"; each shows stars, a "Verified purchase" tag, the title, the text, the reviewer's name and the date. Text is shown as plain text (HTML or script typed into a review is displayed literally), and long unbroken text wraps instead of widening the page (`break-words`, `overflow-wrap:anywhere`).
+- **Writing:** the "+ Write a review" button appears for a logged-in customer for whom `can-review` is true. The form asks for stars (required), an optional summary and text. After sending, the customer's own review shows at the top with a "Your review" tag and a Delete link (no confirmation yet); deleting brings the button back. There is no edit.
+- **Logged out:** no button; a customer who has not had the saree delivered also sees no button.
+- **Colours:** theme tokens only (`text-text-primary`, `bg-surface-container-low`, `text-accent`, `text-success`, `border-border`), so dark mode is readable. This is covered by `reviews-layout.spec.ts`, which fails on fixed greys.
+- **Order pages:** each item on `orders/[id]` links to its saree (via `productSlug`), which is how a customer gets from a delivered order to the "Write a review" button.
 
 ---
 
@@ -1984,7 +2055,9 @@ apps/web/
 |---|---|---|---|
 | Home | `HomeScreen` | Tab: Home | `GET /products` (new arrivals), static collections |
 | Explore | `ExploreScreen` | Tab: Explore | `GET /products` + `GET /categories` |
-| Product Detail | `ProductDetailScreen` | Stack: Explore → Detail | `GET /products/:slug` |
+| Product Detail | `ProductDetailScreen` | Stack: Explore → Detail | `GET /products/:slug`, `GET /products/:slug/reviews/summary` (read again whenever the screen comes back into view) |
+| Reviews & Ratings | `ReviewsScreen` | Stack: Product Detail → Reviews | `GET /products/:slug/reviews`, `.../summary`, `.../can-review` |
+| Write a Review | `WriteReviewScreen` | Stack: Reviews → Write | `POST /products/:slug/reviews` |
 | Cart | `CartScreen` | Tab: Cart | `GET /cart` (authenticated) |
 | Select Address | `SelectAddressScreen` | Stack: Cart → Checkout | `GET /me/addresses` |
 | Add Address | `AddAddressScreen` | Stack: Checkout → Add | `POST /me/addresses` |
@@ -1996,7 +2069,7 @@ apps/web/
 | Screen | Component | Route | Data Source |
 |---|---|---|---|
 | Orders List | `OrdersScreen` | Tab: Orders | `GET /orders` (authenticated) |
-| Order Detail | `OrderDetailScreen` | Stack: Orders → Detail | `GET /orders/:id` |
+| Order Detail | `OrderDetailScreen` | Stack: Orders → Detail | `GET /orders/:id` (an item opens its saree, from where the reviews are reachable) |
 
 ### 8.5 Profile & Addresses
 

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
-import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
+import { Home, Search, ShoppingCart, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tabBarMetrics } from '../utils/tabBar';
+import { tabBarMetrics, tabBarSideInset, activeTabTint } from '../utils/tabBar';
+import GlassTabBarBackground from './GlassTabBarBackground';
 import { loadToken, getCart } from '../services/api';
 import { getLocalCart, localCartToResponse } from '../services/localCart';
 import { onCartChanged } from '../services/cartEvents';
@@ -108,9 +109,79 @@ function AccountStackScreen() {
   );
 }
 
+// One tab of the floating bar: the icon and label sit on a soft rounded pill that is tinted when the tab is active.
+// Switching tabs animates: the pill grows in under the new tab and fades out under the old one, and the new tab's icon
+// gives a small bounce. With "Reduce motion" on, the change is instant.
+function PillTabButton({ tint, ...props }: BottomTabBarButtonProps & { tint: string }) {
+  const selected = !!props['aria-selected'];
+  const progress = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const bounce = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((on) => { if (alive) setReduceMotion(on); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
+    return () => { alive = false; sub?.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reduceMotion) {
+      progress.setValue(selected ? 1 : 0);
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: selected ? 1 : 0,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+    if (selected) {
+      bounce.setValue(0.82);
+      Animated.spring(bounce, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    }
+  }, [selected, reduceMotion, progress, bounce]);
+
+  return (
+    <Pressable
+      onPress={props.onPress}
+      onLongPress={props.onLongPress ?? undefined}
+      testID={props.testID}
+      role={props.role}
+      aria-label={props['aria-label']}
+      aria-selected={selected}
+      style={[
+        props.style,
+        { justifyContent: 'center', alignItems: 'center', marginVertical: 6, marginHorizontal: 2, borderRadius: 24 },
+      ]}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: 24,
+            backgroundColor: tint,
+            opacity: progress,
+            transform: [{ scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
+          },
+        ]}
+      />
+      <Animated.View style={{ alignItems: 'center', justifyContent: 'center', transform: [{ scale: bounce }] }}>
+        {props.children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function TabNavigator() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabBar = tabBarMetrics(useSafeAreaInsets().bottom);
+  const sideInset = tabBarSideInset(useWindowDimensions().width);
   const [cartCount, setCartCount] = useState(0);
   const latestRefresh = useRef(0);
 
@@ -159,21 +230,37 @@ export default function TabNavigator() {
           const sw = focused ? 2.5 : 1.5;
           if (route.name === 'Home') return <Home size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Shop') return <Search size={iconSize} color={color} strokeWidth={sw} />;
-          if (route.name === 'Cart') return <ShoppingBag size={iconSize} color={color} strokeWidth={sw} />;
+          if (route.name === 'Cart') return <ShoppingCart size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Orders') return <Package size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Account') return <User size={iconSize} color={color} strokeWidth={sw} />;
           return null;
         },
+        // The screens slide a little in the direction of the tab you pick, instead of switching instantly
+        animation: 'shift',
+        // the floating bar steps out of the way while a keyboard is open (it would otherwise sit under or on top of it)
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
+        tabBarButton: (props) => <PillTabButton {...props} tint={activeTabTint(colors.primary, isDark)} />,
+        // A floating glass bar, drawn over the screens so what they scroll shows through it. Each screen leaves room for
+        // it under its last item (see useTabBarOffset).
+        tabBarBackground: () => <GlassTabBarBackground />,
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
+          position: 'absolute',
+          // start/end, not left/right: the library's own bar style sets start/end: 0, which on a phone wins over left/right
+          // and would stretch the bar edge to edge.
+          start: sideInset,
+          end: sideInset,
+          bottom: tabBar.marginBottom,
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
           height: tabBar.height,
-          paddingBottom: tabBar.paddingBottom,
-          paddingTop: 10,
+          borderRadius: tabBar.borderRadius,
+          paddingTop: 0,
+          paddingBottom: 0,
+          paddingHorizontal: 6,
         },
+        tabBarItemStyle: { flex: 1 },
         tabBarLabelStyle: {
           fontFamily: 'DMSans-Medium',
           fontSize: 10,

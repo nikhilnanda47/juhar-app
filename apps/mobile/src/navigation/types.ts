@@ -9,7 +9,7 @@ import type { Address, Order } from '../services/api';
 export type ScreenNavigation = NativeStackNavigationProp<ParamListBase>;
 
 export type ExploreStackParams = {
-  ExploreList: { categorySlug?: string } | undefined; // a tap on a Home collection tile opens the Shop on that category
+  ExploreList: { categorySlug?: string; focusSearch?: boolean } | undefined; // a tap on a Home collection tile opens the Shop on that category; the Home search bar opens it with the search box ready to type in
   ProductDetail: { slug: string };
   Reviews: { slug: string; productTitle: string };
   WriteReview: { slug: string; productTitle: string };

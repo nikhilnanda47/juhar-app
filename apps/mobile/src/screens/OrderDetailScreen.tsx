@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getOrder, cancelOrder, formatPaise, messageOf, type Order } from '../services/api';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
 import LoadFailed from '../components/LoadFailed';
@@ -37,6 +38,7 @@ interface Props { navigation: ScreenNavigation; route: { params: { orderId: stri
 export default function OrderDetailScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { copiedKey, copy } = useCopyToClipboard();
   const [order, setOrder] = useState<Order | null>(null);
@@ -89,7 +91,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 + tabOffset }]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={async () => {
           setRefreshing(true);

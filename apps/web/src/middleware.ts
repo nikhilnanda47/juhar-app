@@ -15,11 +15,18 @@ import { NextResponse, type NextRequest } from 'next/server';
 const COOKIE = 'juhar_preview';
 const LANDING = '/coming-soon';
 
+// Public documents that must open for anyone, even while the store is closed (Meta and other services check these links
+// when an app is set up, and the law asks for them to be available). The legal pages live in app/(legal).
+const ALWAYS_OPEN = ['/privacy', '/terms', '/data-deletion'];
+
 export function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
 
   // Pictures, icons and other files (the logo on the Coming Soon page itself) are never gated. Real pages have no dot.
   if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next();
+
+  // The legal pages are open to everyone, whatever the switch says
+  if (ALWAYS_OPEN.includes(pathname.replace(/\/+$/, ''))) return NextResponse.next();
 
   const closed = process.env.COMING_SOON === 'true';
 

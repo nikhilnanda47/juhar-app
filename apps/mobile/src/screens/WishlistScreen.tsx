@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Heart, Trash2, ShoppingBag, ChevronLeft } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import { addToCart, getCart, formatPaise, isLoggedIn, referenceOf, messageOf } from '../services/api';
 import { onCartChanged } from '../services/cartEvents';
@@ -19,6 +20,7 @@ interface Props {
 
 export default function WishlistScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(56);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { loaded, items, toggleVariant, total, refreshWishlist } = useWishlist();
@@ -93,7 +95,7 @@ export default function WishlistScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={[styles.list, { paddingBottom: spacing.margin + tabOffset }]}>
           {items.map((item) => {
             const v = item.variant;
             const p = v.product;

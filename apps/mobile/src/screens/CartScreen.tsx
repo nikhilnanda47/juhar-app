@@ -6,14 +6,17 @@ import {
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import {
-  ShoppingBag, Trash2, Heart, Minus, Plus, Package,
+  Trash2, Heart, Minus, Plus, Package,
   ChevronLeft, Truck, ArrowRight, Leaf,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import RefreshButton from '../components/RefreshButton';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
+import EmptyStateScreen from '../components/EmptyStateScreen';
+import EmptyCartArt from '../components/EmptyCartArt';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import {
   loadToken,
@@ -35,7 +38,8 @@ import type { ScreenNavigation } from '../navigation/types';
 
 export default function CartScreen() {
   const navigation = useNavigation<ScreenNavigation>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(48);
   const [cart, setCart] = useState<CartResponse | null>(null);
@@ -117,14 +121,25 @@ export default function CartScreen() {
 
   if (!cart || cart.items.length === 0) {
     return (
-      <View style={styles.center}>
-        <ShoppingBag size={48} color={colors.textTertiary} strokeWidth={1.5} />
-        <Text style={styles.emptyTitle}>Your bag is empty</Text>
-        <Text style={styles.emptySubtext}>Browse our collection and add something you love.</Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Shop')}>
-          <Text style={styles.primaryBtnText}>Start Shopping</Text>
-        </TouchableOpacity>
-      </View>
+      <EmptyStateScreen
+        title="Cart"
+        heading="Your cart is empty"
+        message="Explore our collections and find a saree you'll love."
+        buttonLabel="Start Shopping"
+        onPress={() => navigation.navigate('Shop', { screen: 'ExploreList' })}
+        art={(size) => (
+          <EmptyCartArt
+            size={size}
+            primary={colors.primary}
+            deep={colors.primaryDark}
+            accent={colors.accent}
+            backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+            backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+            cloth={isDark ? '#F2E6D4' : colors.white}
+            basketFill={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)'}
+          />
+        )}
+      />
     );
   }
 
@@ -212,11 +227,11 @@ export default function CartScreen() {
           )}
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
 
       {/* Sticky Bottom Bar */}
-      <View style={styles.stickyBar}>
+      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
         <View style={styles.stickyLeft}>
           <Text style={styles.stickyLabel}>PAYABLE TOTAL</Text>
           <View style={styles.stickyPriceRow}>
@@ -358,8 +373,6 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     flex: 1, justifyContent: 'center', alignItems: 'center',
     backgroundColor: colors.background, paddingHorizontal: spacing.xl, gap: 8,
   },
-  emptyTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary, marginTop: spacing.md },
-  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
   primaryBtn: {
     marginTop: spacing.md, backgroundColor: colors.primary,
     borderRadius: 6, paddingVertical: 12, paddingHorizontal: 32,

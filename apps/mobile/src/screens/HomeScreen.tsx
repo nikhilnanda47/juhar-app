@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,33 +6,76 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  useWindowDimensions,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Search, Heart, ArrowRight } from 'lucide-react-native';
 import { useTheme, type ColorPalette } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
-import { spacing, borderRadius } from '../theme';
+import { spacing } from '../theme';
 import { getProducts, getCategories, formatPaise, type Product, type Category } from '../services/api';
+import { homeBannerUrl } from '../services/siteMedia';
+import { useWishlist } from '../contexts/WishlistContext';
 import { FadeInUp, ScalePress } from '../components/AnimatedUI';
-import RefreshButton from '../components/RefreshButton';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
+import BucketPhoto from '../components/BucketPhoto';
+import Wordmark from '../components/Wordmark';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import type { ScreenNavigation } from '../navigation/types';
 
+// The banner pictures come from the media bucket (see services/siteMedia.ts).
+const MEDIA_BASE = process.env.EXPO_PUBLIC_MEDIA_URL;
+
+// The banner: a few slides, swiped sideways. (Slides 2 and 3 are first drafts of the wording.)
+const BANNERS = [
+  {
+    eyebrow: 'ROOTED IN TRADITION',
+    title: 'Discover the Beauty of Sambalpuri',
+    cta: 'Explore Collection',
+    alt: 'A woman in a red and black Sambalpuri saree',
+  },
+  {
+    eyebrow: 'NEW ARRIVALS',
+    title: 'Fresh from the Loom',
+    cta: 'See What’s New',
+    alt: 'Folded Sambalpuri sarees in red, black, mustard and green',
+  },
+  {
+    eyebrow: 'HANDWOVEN IN ODISHA',
+    title: 'Every Saree Tells a Story',
+    cta: 'Shop Sarees',
+    alt: 'A weaver at a handloom',
+  },
+];
+const BANNER_HEIGHT = 190;
+const ARRIVALS_SHOWN = 6;
 
 export default function HomeScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(56);
-  // two collection tiles per row: sized from the grid's real width once it is on screen (a width worked out at start-up was
+  const { width: windowWidth } = useWindowDimensions();
+  const bannerWidth = windowWidth - spacing.margin * 2;
+  const [bannerIndex, setBannerIndex] = useState(0);
+  // two tiles / cards per row: sized from the grid's real width once it is on screen (a width worked out at start-up was
   // wrong in a window of another size, and percentage widths did not draw on the phone)
   const [gridWidth, setGridWidth] = useState(0);
   const tileSize = gridWidth > 0 ? Math.floor((gridWidth - spacing.gutter - 2) / 2) : 0; // 2 px of slack: a rounded-up width must never push the second tile onto a new row
+  // New Arrivals slide sideways: about two and a bit cards are visible, so the next one peeks in from the right edge
+  const arrivalWidth = Math.min(220, Math.floor(bannerWidth * 0.44));
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the first load failed
+  const { refreshWishlist, isProductSaved, toggleProduct } = useWishlist();
+  // the hearts are read again whenever Home comes back into view (something may have changed elsewhere)
+  useFocusEffect(useCallback(() => { refreshWishlist(); }, [refreshWishlist]));
 
   const fetchData = async () => {
     try {
@@ -54,77 +97,119 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  // Nothing could be loaded (offline, or the server is down): say so, with a way to try again, instead of an empty page
-  // the banner shows the newest saree that has a photo (a dedicated banner picture can replace this later)
-  const heroPhoto = newArrivals.find((p) => p.primaryImage)?.primaryImage;
+  const onBannerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / bannerWidth);
+    setBannerIndex(Math.max(0, Math.min(BANNERS.length - 1, i)));
+  };
 
+  // Nothing could be loaded (offline, or the server is down): say so, with a way to try again, instead of an empty page
   if (failure && newArrivals.length === 0 && categories.length === 0) {
     return <LoadFailed failure={failure} onRetry={fetchData} />;
   }
 
+  const goShop = () => navigation.navigate('Shop', { screen: 'ExploreList' });
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + tabOffset }]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
       }
     >
-      {/* Brand Sub-header */}
+      {/* Brand header: the wordmark, and the wishlist */}
       <FadeInUp delay={0} duration={600}>
         <View style={[styles.subHeader, { paddingTop: topPad }]}>
-          <View style={styles.brandRow}>
-            <Text style={styles.brandName}>Juhar</Text>
-            <Text style={styles.odiaScript}>ଜୁହାର୍</Text>
-          </View>
-          <View style={styles.subHeaderRight}>
-            <Text style={styles.originLabel}>WESTERN ODISHA</Text>
-            <RefreshButton onRefresh={onRefresh} />
+          <Wordmark height={36} />
+          <TouchableOpacity
+            style={styles.heartBtn}
+            onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
+            accessibilityRole="button"
+            accessibilityLabel="My wishlist"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Heart size={28} color={colors.primary} strokeWidth={1.75} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Search: opens the Shop with the search box ready to type in */}
+        <TouchableOpacity
+          style={styles.searchBar}
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate('Shop', { screen: 'ExploreList', params: { focusSearch: true } })}
+          accessibilityRole="search"
+          accessibilityLabel="Search sarees, colours, weaves"
+        >
+          <Search size={20} color={colors.textTertiary} strokeWidth={1.75} />
+          <Text style={styles.searchPlaceholder}>Search sarees, colours, weaves...</Text>
+        </TouchableOpacity>
+      </FadeInUp>
+
+      {/* Banner */}
+      <FadeInUp delay={150} duration={700}>
+        <View style={styles.heroWrap}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onScroll={onBannerScroll}
+            scrollEventThrottle={16}
+            style={{ width: bannerWidth }}
+            decelerationRate="fast"
+          >
+            {BANNERS.map((b, i) => (
+              <ScalePress key={i} onPress={goShop} scale={0.99}>
+                <View style={[styles.hero, { width: bannerWidth }]}>
+                  <View style={styles.heroPhotoWrap}>
+                    <BucketPhoto remoteUrl={homeBannerUrl(i, MEDIA_BASE)} style={styles.heroPhoto} alt={b.alt} />
+                    <View style={styles.heroFade} />
+                  </View>
+                  <View style={styles.heroText}>
+                    <Text style={styles.heroEyebrow}>{b.eyebrow}</Text>
+                    <View style={styles.heroRule} />
+                    <Text style={styles.heroTitle}>{b.title}</Text>
+                    <View style={styles.heroCta}>
+                      <Text style={styles.heroCtaText}>{b.cta}</Text>
+                      <ArrowRight size={16} color={colors.white} strokeWidth={2} />
+                    </View>
+                  </View>
+                </View>
+              </ScalePress>
+            ))}
+          </ScrollView>
+          <View style={styles.bannerDots}>
+            {BANNERS.map((_, i) => (
+              <View key={i} style={[styles.bannerDot, i === bannerIndex ? styles.bannerDotActive : styles.bannerDotInactive]} />
+            ))}
           </View>
         </View>
       </FadeInUp>
 
-      {/* Hero Banner — 16:9 */}
-      <FadeInUp delay={150} duration={700}>
-        <ScalePress onPress={() => navigation.navigate('Shop')} scale={0.98}>
-          <View style={styles.heroWrap}>
-            <View style={styles.hero}>
-              <View style={styles.heroPlaceholder}>
-                <ProductImage uri={heroPhoto?.url} alt={heroPhoto?.alt || 'Sambalpuri Baandha Silk'} />
-              </View>
-              {/* Gradient overlay with text */}
-              <View style={styles.heroOverlay}>
-                <Text style={styles.heroLabel}>HANDWOVEN ARCHIVE</Text>
-                <Text style={styles.heroTitle}>Sambalpuri Baandha Silk</Text>
-              </View>
-            </View>
-          </View>
-        </ScalePress>
-      </FadeInUp>
-
-      {/* Collections */}
+      {/* Shop by Collection */}
       <FadeInUp delay={300} duration={600}>
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Collections</Text>
-          <Text style={styles.sectionCount}>{categories.length} WEAVES</Text>
+          <Text style={styles.sectionTitle}>Shop by Collection</Text>
+          <TouchableOpacity onPress={goShop} accessibilityRole="button">
+            <Text style={styles.seeAll}>View all →</Text>
+          </TouchableOpacity>
         </View>
         <View style={styles.collectionsGrid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
           {tileSize > 0 && categories.map((cat) => (
             <TouchableOpacity
               key={cat.id}
-              style={[styles.collectionCard, { width: tileSize, height: tileSize }]}
+              style={[styles.collectionCard, { width: tileSize }]}
               activeOpacity={0.85}
               onPress={() => navigation.navigate('Shop', {
                 screen: 'ExploreList',
                 params: { categorySlug: cat.slug },
               })}
             >
-              <View style={styles.collectionImage}>
+              <View style={[styles.collectionImage, { height: Math.round(tileSize * 0.52) }]}>
                 <ProductImage uri={cat.coverImage?.url} alt={cat.coverImage?.alt || cat.name} />
               </View>
-              <View style={styles.collectionGradient}>
-                <Text style={styles.collectionName}>{cat.name}</Text>
+              <View style={styles.collectionLabel}>
+                <Text style={styles.collectionName} numberOfLines={1}>{cat.name}</Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -137,24 +222,30 @@ export default function HomeScreen() {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>New Arrivals</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Shop')}>
-            <Text style={styles.seeAll}>See all →</Text>
+          <TouchableOpacity onPress={goShop} accessibilityRole="button">
+            <Text style={styles.seeAll}>View all →</Text>
           </TouchableOpacity>
         </View>
         {newArrivals.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.arrivalsScroll}
+            style={styles.arrivalsScroll}
+            contentContainerStyle={styles.arrivalsRow}
+            snapToInterval={arrivalWidth + spacing.gutter}
+            snapToAlignment="start"
+            decelerationRate="fast"
           >
-            {newArrivals.map((product) => {
+            {newArrivals.slice(0, ARRIVALS_SHOWN).map((product) => {
               const price = product.startingPricePaise ?? 0;
               const compare = product.compareAtPaise ?? null;
               const lowStock = product.totalStock !== undefined && product.totalStock > 0 && product.totalStock <= 3;
+              // the heart is for the whole saree: filled when any colour of it is saved
+              const saved = isProductSaved(product.id);
               return (
                 <TouchableOpacity
                   key={product.id}
-                  style={styles.arrivalCard}
+                  style={[styles.arrivalCard, { width: arrivalWidth }]}
                   activeOpacity={0.85}
                   onPress={() => navigation.navigate('Shop', {
                     screen: 'ProductDetail',
@@ -163,6 +254,14 @@ export default function HomeScreen() {
                 >
                   <View style={styles.arrivalImage}>
                     <ProductImage uri={product.primaryImage?.url} alt={product.primaryImage?.alt || product.title} />
+                    <TouchableOpacity
+                      style={styles.arrivalHeart}
+                      onPress={(e) => { e.stopPropagation?.(); toggleProduct(product.id, product.firstVariantId); }}
+                      accessibilityLabel={saved ? 'Remove from wishlist' : 'Save this saree'}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Heart size={16} color={saved ? colors.primary : colors.textTertiary} fill={saved ? colors.primary : 'none'} strokeWidth={2} />
+                    </TouchableOpacity>
                   </View>
                   <View style={styles.arrivalMeta}>
                     <Text style={styles.arrivalTitle} numberOfLines={1}>{product.title}</Text>
@@ -184,7 +283,7 @@ export default function HomeScreen() {
           </ScrollView>
         ) : (
           <View style={styles.shimmerRow}>
-            {[0, 1, 2].map((i) => (
+            {[0, 1].map((i) => (
               <View key={i} style={styles.shimmerCard} />
             ))}
           </View>
@@ -192,10 +291,15 @@ export default function HomeScreen() {
       </View>
       </FadeInUp>
 
-      <View style={{ height: spacing.lg }} />
     </ScrollView>
   );
 }
+
+// the banner's text side fades into the picture: the banner colour, from solid to see-through
+const fadeFrom = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `linear-gradient(to right, ${hex}, ${hex} 25%, rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0))`;
+};
 
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   container: {
@@ -206,83 +310,65 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     paddingBottom: 100,
   },
 
-  // ── Sub-header ──
+  // ── Header ──
   subHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     paddingHorizontal: spacing.margin,
-    paddingTop: 56,
     paddingBottom: spacing.sm,
   },
-  brandRow: {
+  heartBtn: { padding: 4 },
+  searchBar: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
+    marginHorizontal: spacing.margin,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.borderMedium,
+    backgroundColor: colors.surface,
   },
-  brandName: {
-    fontFamily: 'NotoSerif-Regular',
-    fontSize: 22,
-    color: colors.primary,
-    letterSpacing: -0.3,
-  },
-  odiaScript: {
-    fontFamily: 'DMSans-Regular',
-    fontSize: 15,
-    color: colors.textTertiary,
-    letterSpacing: 0.5,
-  },
-  subHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  originLabel: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 11,
-    color: colors.textTertiary,
-    letterSpacing: 2,
-  },
+  searchPlaceholder: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textTertiary },
 
-  // ── Hero ──
+  // ── Banner ──
   heroWrap: {
     paddingHorizontal: spacing.margin,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   hero: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: borderRadius.md,
+    height: BANNER_HEIGHT,
+    borderRadius: 22,
     overflow: 'hidden',
-    backgroundColor: colors.placeholder,
-    position: 'relative',
+    backgroundColor: colors.primaryDark,
   },
-  heroPlaceholder: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.placeholder,
-  },
-  heroOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
-    padding: spacing.md,
+  heroPhotoWrap: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '58%' },
+  heroPhoto: { width: '100%', height: '100%' },
+  heroFade: {
+    position: 'absolute', top: 0, left: 0, bottom: 0, width: '60%',
     backgroundColor: 'transparent',
-    backgroundImage: 'linear-gradient(to top, rgba(26,28,27,0.7), rgba(26,28,27,0.15), transparent)',
+    backgroundImage: fadeFrom(colors.primaryDark),
   },
-  heroLabel: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 11,
-    color: colors.white,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    opacity: 0.9,
-    marginBottom: 2,
+  heroText: { position: 'absolute', top: 0, left: 0, bottom: 0, width: '64%', paddingLeft: 20, paddingVertical: 18, justifyContent: 'center' },
+  heroEyebrow: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 1.6 },
+  heroRule: { width: 26, height: 2, backgroundColor: colors.accent, marginTop: 6, marginBottom: 8 },
+  heroTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 24, lineHeight: 28, color: colors.white, letterSpacing: -0.3 },
+  heroCta: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+    marginTop: 12, height: 36, paddingHorizontal: 14, borderRadius: 18,
+    borderWidth: 1.5, borderColor: colors.accent,
   },
-  heroTitle: {
-    fontFamily: 'NotoSerif-Regular',
-    fontSize: 20,
-    color: colors.white,
-    lineHeight: 26,
-  },
+  heroCtaText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.white },
+  bannerDots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 10 },
+  bannerDot: { height: 6, borderRadius: 3 },
+  bannerDotActive: { width: 18, backgroundColor: colors.primary },
+  bannerDotInactive: { width: 6, backgroundColor: colors.borderMedium },
 
   // ── Sections ──
   section: {
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     paddingHorizontal: spacing.margin,
   },
   sectionHeader: {
@@ -292,20 +378,14 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionTitle: {
-    fontFamily: 'NotoSerif-Regular',
-    fontSize: 18,
-    lineHeight: 24,
+    fontFamily: 'NotoSerif-Medium',
+    fontSize: 22,
+    lineHeight: 28,
     color: colors.textPrimary,
     letterSpacing: -0.3,
   },
-  sectionCount: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 11,
-    color: colors.textTertiary,
-    letterSpacing: 2,
-  },
   seeAll: {
-    fontFamily: 'DMSans-Regular',
+    fontFamily: 'DMSans-Medium',
     fontSize: 14,
     color: colors.primary,
   },
@@ -318,66 +398,72 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.gutter,
   },
   collectionCard: {
-    borderRadius: borderRadius.md,
+    borderRadius: 16,
     overflow: 'hidden',
-    position: 'relative',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   collectionImage: {
-    ...StyleSheet.absoluteFill,
+    width: '100%',
     backgroundColor: colors.placeholder,
+    overflow: 'hidden',
   },
-  collectionGradient: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 32,
-    paddingBottom: 10,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(26,28,27,0.5)',
-  },
+  collectionLabel: { paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center' },
   collectionName: {
-    fontFamily: 'DMSans-SemiBold',
+    fontFamily: 'NotoSerif-Medium',
     fontSize: 16,
-    color: colors.white,
+    color: colors.textPrimary,
     letterSpacing: -0.2,
   },
 
   // ── New Arrivals ──
+  // the row runs to both screen edges (cancelling the section's side padding) so cards slide off the edge, and the first
+  // card still lines up with the rest of the page
   arrivalsScroll: {
+    marginHorizontal: -spacing.margin,
+  },
+  arrivalsRow: {
+    paddingHorizontal: spacing.margin,
     gap: spacing.gutter,
   },
   arrivalCard: {
-    width: 160,
-    flexDirection: 'column',
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   arrivalImage: {
     width: '100%',
-    aspectRatio: 3 / 4,
-    borderRadius: borderRadius.md,
+    aspectRatio: 4 / 3,
     overflow: 'hidden',
     backgroundColor: colors.placeholder,
-    marginBottom: spacing.xs,
+  },
+  arrivalHeart: {
+    position: 'absolute', top: 8, right: 8, width: 32, height: 32, borderRadius: 16,
+    backgroundColor: colors.surfaceOverlay, justifyContent: 'center', alignItems: 'center',
   },
   arrivalMeta: {
-    paddingTop: 2,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   arrivalTitle: {
-    fontFamily: 'DMSans-SemiBold',
+    fontFamily: 'DMSans-Regular',
     fontSize: 15,
     lineHeight: 20,
     color: colors.textPrimary,
-    letterSpacing: -0.2,
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
+    gap: 6,
     marginTop: 4,
   },
   arrivalPrice: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 16,
+    fontFamily: 'DMSans-Bold',
+    fontSize: 17,
     color: colors.textPrimary,
     letterSpacing: -0.3,
   },
@@ -401,9 +487,9 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     gap: spacing.gutter,
   },
   shimmerCard: {
-    width: 160,
-    height: 260,
+    flex: 1,
+    height: 200,
     backgroundColor: colors.placeholder,
-    borderRadius: borderRadius.md,
+    borderRadius: 16,
   },
 });

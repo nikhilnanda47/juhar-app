@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { MapPin, Plus, Phone, Pencil, Trash2 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, updateAddress, deleteAddress, referenceOf, messageOf, type Address } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
 import type { ScreenNavigation } from '../navigation/types';
@@ -16,6 +17,7 @@ interface Props { navigation: ScreenNavigation; }
 /** Account > Addresses: see, edit, delete and choose the default of the saved delivery addresses. */
 export default function ManageAddressesScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +70,7 @@ export default function ManageAddressesScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + tabOffset }]}>
         <View style={styles.sectionHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sectionTitle}>Saved Addresses</Text>
