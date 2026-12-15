@@ -149,7 +149,16 @@ export default function CartScreen() {
         </View>
         <Text style={styles.emptyScreenTitle} accessibilityRole="header">Cart</Text>
         <View style={[styles.emptyBody, { paddingBottom: tabOffset + 24 }]}>
-          <EmptyCartArt size={artSize} primary={colors.primary} accent={colors.accent} backdrop={isDark ? 'rgba(181,149,107,0.14)' : 'rgba(232,150,110,0.14)'} cloth={colors.white} />
+          <EmptyCartArt
+            size={artSize}
+            primary={colors.primary}
+            deep={colors.primaryDark}
+            accent={colors.accent}
+            backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+            backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+            cloth={isDark ? '#F2E6D4' : colors.white}
+            basketFill={isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)'}
+          />
           <Text style={styles.emptyTitle}>Your cart is empty</Text>
           <Text style={styles.emptySubtext}>Explore our collections and find a saree you'll love.</Text>
           <TouchableOpacity
