@@ -4,13 +4,15 @@ import {
   ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Package, User, ArrowRight } from 'lucide-react-native';
+import { Package, ArrowRight } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
 import RefreshButton from '../components/RefreshButton';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
+import EmptyStateScreen from '../components/EmptyStateScreen';
+import EmptyOrdersArt from '../components/EmptyOrdersArt';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import { loadToken, getOrders, formatPaise, type OrderSummary } from '../services/api';
 import { appendUnique } from '../services/paging';
@@ -28,7 +30,7 @@ const getStatusStyles = (colors: ColorPalette): Record<string, { bg: string; tex
 interface Props { navigation: ScreenNavigation; }
 
 export default function OrdersScreen({ navigation }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(56);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -43,6 +45,20 @@ export default function OrdersScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the first page could not be loaded
+  // the picture for the screens with no orders to show
+  const ordersArt = (size: number) => (
+    <EmptyOrdersArt
+      size={size}
+      primary={colors.primary}
+      accent={colors.accent}
+      backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+      backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+      cloth={isDark ? '#F2E6D4' : colors.white}
+      front={isDark ? '#3B312D' : '#FBEBDD'}
+      side={isDark ? '#2B2421' : '#F0C7A3'}
+      top={isDark ? '#4A3D38' : '#FFF6EE'}
+    />
+  );
 
   useFocusEffect(useCallback(() => { checkAndLoad(); }, []));
 
@@ -92,13 +108,14 @@ export default function OrdersScreen({ navigation }: Props) {
 
   if (!loggedIn) {
     return (
-      <View style={styles.center}>
-        <User size={48} color={colors.textTertiary} strokeWidth={1.5} />
-        <Text style={styles.emptyTitle}>Log in to view orders</Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Account')}>
-          <Text style={styles.primaryBtnText}>Log In</Text>
-        </TouchableOpacity>
-      </View>
+      <EmptyStateScreen
+        title="Orders"
+        heading="Log in to view your orders"
+        message="Track your deliveries and view your order history in one place."
+        buttonLabel="Log In"
+        onPress={() => navigation.navigate('Account')}
+        art={ordersArt}
+      />
     );
   }
 
@@ -109,14 +126,14 @@ export default function OrdersScreen({ navigation }: Props) {
 
   if (orders.length === 0) {
     return (
-      <View style={styles.center}>
-        <Package size={48} color={colors.textTertiary} strokeWidth={1.5} />
-        <Text style={styles.emptyTitle}>No orders yet</Text>
-        <Text style={styles.emptySubtext}>Your orders will appear here.</Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Shop')}>
-          <Text style={styles.primaryBtnText}>Start Shopping</Text>
-        </TouchableOpacity>
-      </View>
+      <EmptyStateScreen
+        title="Orders"
+        heading="No orders yet"
+        message="When you place an order, you can track it here."
+        buttonLabel="Start Shopping"
+        onPress={() => navigation.navigate('Shop', { screen: 'ExploreList' })}
+        art={ordersArt}
+      />
     );
   }
 

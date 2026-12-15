@@ -1303,8 +1303,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 ```
 
 - Paginated, pull-to-refresh. 20 orders load first; an outlined "Load more orders" button under the list adds the next 20, and the footer says "Showing 20 of 55 orders" (then "All 55 orders shown"). The header count is the customer's real total, not the number loaded. On the web the status chips are applied by the server and show the real number of orders in each status
-- Empty state: Lucide `package` + "No orders yet" + "Start Shopping" secondary button
-- Not logged in: Lucide `user` + "Log in to view orders" + "Log In" primary button
+- Empty and logged-out states (redesigned to the mockup) use the same layout as the empty Cart (`EmptyStateScreen`): centred wordmark with the wishlist heart, a left-aligned serif "Orders" title, a drawn picture (two cardboard parcels, the small one on the big one, each tied with a woven ribbon with cream diamonds, gold sparkles, on the soft two-ring peach backdrop; `EmptyOrdersArt`, drawn in code), a serif heading, one line of text, a full-width filled pill button and the faint ikat border along the bottom. **Not logged in:** "Log in to view your orders" / "Track your deliveries and view your order history in one place." / "Log In →" (opens Account). **Logged in, no orders:** "No orders yet" / "When you place an order, you can track it here." / "Start Shopping →" (opens Shop). The screen title is in the normal text colour, not burgundy.
 - Shimmer: 3 card placeholders
 
 ---
