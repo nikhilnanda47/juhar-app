@@ -27,7 +27,7 @@ export default async function FaqPage() {
       <h1 className="font-serif text-3xl sm:text-4xl text-text-primary">Frequently asked questions</h1>
       <p className="font-sans text-base text-text-secondary leading-relaxed mt-4">
         Quick answers about ordering, delivery, our sarees and returns. Cannot find yours? Write to{' '}
-        <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
+        <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
       </p>
 
       {groups.map((group) => (
@@ -42,7 +42,7 @@ export default async function FaqPage() {
                 </summary>
                 <div className="px-5 pb-5 -mt-1 font-sans text-base text-text-secondary leading-relaxed">
                   <p>{item.a}</p>
-                  {item.more && <p className="mt-3"><Link href={item.more.href} className="text-primary underline underline-offset-2">{item.more.label}</Link></p>}
+                  {item.more && <p className="mt-3"><Link href={item.more.href} className="text-brand underline underline-offset-2">{item.more.label}</Link></p>}
                 </div>
               </details>
             ))}

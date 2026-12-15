@@ -19,7 +19,7 @@ export default function DataDeletionPage() {
       <H>How to ask</H>
       <ol className="list-decimal pl-6 mt-3 space-y-2 font-sans text-base text-text-secondary leading-relaxed marker:text-primary marker:font-semibold">
         <li>
-          Send an email to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> with the subject <strong className="text-text-primary">“Delete my Juhar account”</strong>, and the <strong className="text-text-primary">mobile number</strong> you log in with.
+          Send an email to <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> with the subject <strong className="text-text-primary">“Delete my Juhar account”</strong>, and the <strong className="text-text-primary">mobile number</strong> you log in with.
         </li>
         <li>
           We will confirm that the number is yours (usually by sending an OTP to it), so that nobody else can delete your account.
@@ -64,7 +64,7 @@ export default function DataDeletionPage() {
       <H>Not sure, or want something else?</H>
       <P>
         You can ask us what information we hold about you, ask us to correct it, or withdraw a consent, by writing to the same email address. Read how we use personal information in our{' '}
-        <Link href="/privacy" className="text-primary underline">Privacy Policy</Link>.
+        <Link href="/privacy" className="text-brand underline">Privacy Policy</Link>.
       </P>
 
       <ContactBlock />

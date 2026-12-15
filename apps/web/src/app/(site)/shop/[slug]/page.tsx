@@ -399,7 +399,7 @@ export default function ProductDetailPage() {
                 Check Delivery
               </p>
               <div className="flex gap-2">
-                <div className="flex-1 lg:max-w-[260px] h-12 bg-surface rounded-xl border border-border flex items-center px-4 focus-within:border-primary">
+                <div className="flex-1 min-w-0 lg:max-w-[260px] h-12 bg-surface rounded-xl border border-border flex items-center px-4 focus-within:border-primary">
                   <input
                     type="text"
                     inputMode="numeric"

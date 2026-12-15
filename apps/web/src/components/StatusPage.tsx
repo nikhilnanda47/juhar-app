@@ -15,10 +15,10 @@ export default function StatusPage({
 }) {
   return (
     <div className="page-container flex flex-col items-center justify-center min-h-[60vh] py-12 text-center" role="alert">
-      <div className="w-20 h-20 rounded-full bg-surface-container flex items-center justify-center mb-5 text-text-tertiary">
+      <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center mb-5 text-brand">
         {icon}
       </div>
-      <h1 className="font-serif text-headline-lg-mobile lg:text-headline-lg text-text-primary mb-2">{title}</h1>
+      <h1 className="page-title text-[24px] lg:text-headline-lg mb-2">{title}</h1>
       {children ? <div className="font-sans text-body-md text-text-secondary max-w-md mb-6">{children}</div> : <div className="mb-4" />}
       {actions ? <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">{actions}</div> : null}
     </div>

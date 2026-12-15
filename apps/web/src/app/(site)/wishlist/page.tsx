@@ -3,20 +3,25 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductImage from '@/components/ProductImage';
-import { Heart, ShoppingBag, Trash2, ArrowLeft } from 'lucide-react';
+import { Heart, ArrowLeft, Grid3x3 } from 'lucide-react';
 import { isLoggedIn, addToCart, getCart, formatPaise, referenceOf, messageOf } from '@/lib/api';
 import { CART_CHANGED_EVENT } from '@/lib/cart-events';
 import { useWishlist } from '@/lib/wishlist-context';
 import ErrorReference from '@/components/ErrorReference';
+import EmptyState from '@/components/EmptyState';
+import EmptyWishlistArt from '@/components/art/EmptyWishlistArt';
+import { useArtColors } from '@/components/art/useArtColors';
+import { swatchColor } from '@/lib/color-swatch';
 
 export default function WishlistPage() {
   const { loaded, items, toggleVariant, total, refreshWishlist } = useWishlist();
   const [addingId, setAddingId] = useState<string | null>(null);
-  // Which of these are in the bag right now. It is read from the bag itself, so "Go to Bag" goes away
+  // Which of these are in the cart right now. It is read from the cart itself, so "Go to Cart" goes away
   // when the bag is emptied somewhere else (another tab, the bag page) instead of staying until reload.
   const [inBag, setInBag] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
   const [errorRef, setErrorRef] = useState(''); // the API's reference for the failed request
+  const art = useArtColors();
 
   // Opening the page always asks again, so it is never older than the last time the customer looked
   useEffect(() => { refreshWishlist(); }, [refreshWishlist]);
@@ -44,33 +49,31 @@ export default function WishlistPage() {
     return <div className="flex items-center justify-center min-h-[60vh]"><div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
   }
 
+  const heartArt = <EmptyWishlistArt size={260} {...art} />;
+
   if (!isLoggedIn()) {
     return (
-      <div className="page-container flex flex-col items-center justify-center min-h-[60vh] text-center">
-        <Heart size={48} className="text-text-tertiary mb-4" strokeWidth={1.5} />
-        <h1 className="font-serif text-headline-md text-text-primary mb-2">Your Wishlist</h1>
-        <p className="font-sans text-body-md text-text-secondary mb-6">
-          {total > 0
-            ? `You have ${total} on your wishlist on this device. Sign in to keep ${total === 1 ? 'it' : 'them'} in your account.`
-            : 'Sign in to save your favourite sarees.'}
-        </p>
-        <Link href="/account" className="btn-primary px-8 py-3 rounded-xl font-sans text-title-sm text-white bg-primary hover:bg-primary-dark transition-colors">
-          Sign In
-        </Link>
-      </div>
+      <EmptyState
+        art={heartArt}
+        heading="Sign in to see your wishlist"
+        message={total > 0
+          ? `You have ${total} on your wishlist on this device. Sign in to keep ${total === 1 ? 'it' : 'them'} in your account.`
+          : 'Sign in to save your favourite sarees.'}
+        buttonLabel="Sign In"
+        href="/account"
+      />
     );
   }
 
   if (total === 0) {
     return (
-      <div className="page-container flex flex-col items-center justify-center min-h-[60vh] text-center">
-        <Heart size={48} className="text-text-tertiary mb-4" strokeWidth={1.5} />
-        <h1 className="font-serif text-headline-md text-text-primary mb-2">Your wishlist is empty</h1>
-        <p className="font-sans text-body-md text-text-secondary mb-6">Tap the heart on any saree to save it here.</p>
-        <Link href="/shop" className="px-8 py-3 rounded-xl font-sans text-title-sm text-white bg-primary hover:bg-primary-dark transition-colors">
-          Browse Sarees
-        </Link>
-      </div>
+      <EmptyState
+        art={heartArt}
+        heading="Your wishlist is empty"
+        message="Save the sarees you love and find them here whenever you like."
+        buttonLabel="Browse Sarees"
+        href="/shop"
+      />
     );
   }
 
@@ -81,23 +84,17 @@ export default function WishlistPage() {
       setInBag((prev) => new Set(prev).add(variantId)); // the bag change event re-reads it too
     } catch (e) {
       // used to fail without a word
-      setError(messageOf(e, 'Could not add this saree to your bag. Please try again.'));
+      setError(messageOf(e, 'Could not add this saree to your cart. Please try again.'));
       setErrorRef(referenceOf(e));
     }
     setAddingId(null);
   };
 
   return (
-    <div className="page-container py-6 lg:py-10">
-      <div className="flex items-center gap-3 mb-6">
-        <Link href="/account" className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center lg:hidden">
-          <ArrowLeft size={18} className="text-text-primary" />
-        </Link>
-        <div>
-          <h1 className="font-serif text-headline-lg-mobile lg:text-headline-xl text-text-primary">Wishlist</h1>
-          <p className="font-sans text-body-sm text-text-tertiary">{total} {total === 1 ? 'item' : 'items'}</p>
-        </div>
-      </div>
+    <div className="page-container py-4 lg:py-10">
+      <Link href="/account" aria-label="Back" className="inline-flex w-10 h-10 items-center text-brand lg:hidden"><ArrowLeft size={24} strokeWidth={1.75} /></Link>
+      <h1 className="page-title text-[24px] lg:text-headline-xl">Wishlist</h1>
+      <p className="font-sans text-body-md text-text-secondary mt-0.5 mb-5">{total} saved {total === 1 ? 'saree' : 'sarees'}</p>
 
       {error && (
         <div role="alert" className="mb-4">
@@ -106,73 +103,63 @@ export default function WishlistPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-gutter lg:gap-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-5">
         {items.map((item) => {
           const v = item.variant;
           const p = v.product;
-          const discount = v.compareAtPaise && v.compareAtPaise > v.pricePaise
-            ? Math.round((1 - v.pricePaise / v.compareAtPaise) * 100)
-            : null;
-          const card = (
-            <>
-              <div className="relative aspect-[3/4] rounded-xl bg-surface-container-low overflow-hidden mb-2 group-hover:shadow-md transition-shadow">
-                <ProductImage src={v.imageUrl} alt={v.product.title} />
-                {discount && v.isListed && (
-                  <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-primary text-white font-sans text-label-sm font-semibold">
-                    {discount}% off
-                  </div>
-                )}
-                {!v.isAvailable && (
-                  <div className="absolute inset-0 bg-surface/70 flex items-center justify-center text-center px-2">
-                    <span className="font-sans text-label-md text-text-secondary font-medium">
-                      {v.isListed ? 'Out of Stock' : 'No longer available'}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <p className="font-sans text-body-md text-text-primary font-medium truncate">{p.title}</p>
-              <p className="font-sans text-body-sm text-text-secondary truncate">{v.color || v.name || p.origin || ''}</p>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="font-sans text-price-md text-accent">{formatPaise(v.pricePaise)}</span>
-                {v.compareAtPaise && v.compareAtPaise > v.pricePaise && (
-                  <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(v.compareAtPaise)}</span>
-                )}
-              </div>
-            </>
+          const off = v.compareAtPaise && v.compareAtPaise > v.pricePaise
+            ? Math.round(((v.compareAtPaise - v.pricePaise) / v.compareAtPaise) * 100) : 0;
+          const dot = v.color ? swatchColor(v.color) : null;
+          const photo = (
+            <div className="relative aspect-[4/3] bg-surface-container-low overflow-hidden">
+              <ProductImage src={v.imageUrl} alt={p.title} />
+              {off > 0 && (
+                <span className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-primary text-white font-sans text-label-sm font-semibold">{off}% OFF</span>
+              )}
+            </div>
           );
           return (
-            <div key={item.id} className="group relative">
-              {/* a product that is no longer sold has no page to open */}
-              {v.isListed ? <Link href={`/shop/${p.slug}`}>{card}</Link> : <div>{card}</div>}
-              <div className="flex gap-2 mt-2">
-                {v.isAvailable && (
-                  inBag.has(v.id) ? (
-                    <Link
-                      href="/cart"
-                      className="flex-1 h-9 rounded-lg bg-accent text-white font-sans text-label-md font-medium flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
-                    >
-                      <ShoppingBag size={14} strokeWidth={2} />
-                      Go to Bag
-                    </Link>
-                  ) : (
-                    <button
-                      onClick={() => handleAddToCart(v.id)}
-                      disabled={addingId === v.id}
-                      className="flex-1 h-9 rounded-lg bg-primary text-white font-sans text-label-md font-medium flex items-center justify-center gap-1.5 hover:bg-primary-dark transition-colors disabled:opacity-60"
-                    >
-                      <ShoppingBag size={14} strokeWidth={2} />
-                      {addingId === v.id ? 'Adding...' : 'Add to Bag'}
-                    </button>
-                  )
-                )}
+            <div key={item.id} className="bg-surface rounded-xl border border-border overflow-hidden flex flex-col">
+              <div className="relative">
+                {/* a product that is no longer sold has no page to open */}
+                {v.isListed ? <Link href={`/shop/${p.slug}`}>{photo}</Link> : photo}
                 <button
                   onClick={() => toggleVariant(v.id, p.id)}
-                  className="w-9 h-9 rounded-lg border border-border flex items-center justify-center hover:bg-error/10 hover:border-error transition-colors"
-                  title="Remove from wishlist"
+                  className="absolute top-2 right-2 w-9 h-9 rounded-full bg-surface/90 backdrop-blur flex items-center justify-center"
                   aria-label={`Remove ${p.title} from wishlist`}
                 >
-                  <Trash2 size={14} className="text-text-tertiary hover:text-error" strokeWidth={2} />
+                  <Heart size={19} className="text-primary dark:text-[#D9909F] fill-primary dark:fill-[#D9909F]" strokeWidth={1.8} />
                 </button>
+              </div>
+              <div className="p-3 flex flex-col flex-1">
+                <p className="font-sans text-body-md text-text-primary font-medium line-clamp-2">{p.title}</p>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {!!p.fabric && (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container-low font-sans text-label-sm text-text-secondary max-w-full">
+                      <Grid3x3 size={12} strokeWidth={1.6} /><span className="truncate">{p.fabric}</span>
+                    </span>
+                  )}
+                  {!!v.color && (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-surface-container-low font-sans text-label-sm text-text-secondary max-w-full">
+                      <span className="w-2.5 h-2.5 rounded-full border border-border shrink-0" style={{ backgroundColor: dot ?? '#B5956B' }} /><span className="truncate">{v.color}</span>
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-baseline gap-1.5 mt-2">
+                  <span className="font-sans text-[16px] font-bold text-text-primary">{formatPaise(v.pricePaise)}</span>
+                  {off > 0 && <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(v.compareAtPaise as number)}</span>}
+                </div>
+                <div className="flex-1" />
+                {!v.isAvailable ? (
+                  <p className="font-sans text-label-md text-text-secondary font-semibold mt-3">{v.isListed ? 'Out of Stock' : 'No longer available'}</p>
+                ) : inBag.has(v.id) ? (
+                  <Link href="/cart" className="mt-3 h-11 rounded-full bg-primary text-white font-sans text-label-md font-semibold flex items-center justify-center">Go to Cart</Link>
+                ) : (
+                  <button onClick={() => handleAddToCart(v.id)} disabled={addingId === v.id}
+                    className="mt-3 h-11 rounded-full border-[1.5px] border-primary dark:border-[#D9909F] text-brand font-sans text-label-md font-semibold disabled:opacity-60">
+                    {addingId === v.id ? 'Adding...' : 'Add to Cart'}
+                  </button>
+                )}
               </div>
             </div>
           );

@@ -40,13 +40,13 @@ export default function AboutPage() {
         'Browse the collection on the website or in the app, and add a saree to your cart.',
         'Log in with your mobile number and a one-time password. There is no password to remember.',
         'Pay by cash on delivery or online. We deliver across India, usually in 5 to 7 business days.',
-        <>If you are not happy, you can return a saree within {LEGAL.returnDays} days of delivery. See the <Link href="/faq" className="text-primary underline">FAQs</Link> and the <Link href="/terms" className="text-primary underline">Terms of Service</Link> for the details.</>,
+        <>If you are not happy, you can return a saree within {LEGAL.returnDays} days of delivery. See the <Link href="/faq" className="text-brand underline">FAQs</Link> and the <Link href="/terms" className="text-brand underline">Terms of Service</Link> for the details.</>,
       ]} />
 
       <H>Our promise about your information</H>
       <P>
         We ask only for what we need to deliver your order, and we do not sell your personal information. Read the{' '}
-        <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> for the details, and delete your account whenever you like.
+        <Link href="/privacy" className="text-brand underline">Privacy Policy</Link> for the details, and delete your account whenever you like.
       </P>
 
       <ContactBlock heading="Talk to us" />

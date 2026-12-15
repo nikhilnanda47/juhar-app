@@ -93,8 +93,8 @@ export default function PrivacyPage() {
       ]} />
       <P>
         To delete your account and data, follow the steps on our{' '}
-        <Link href="/data-deletion" className="text-primary underline">Data Deletion page</Link>. For anything else, write to{' '}
-        <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. We may need to confirm it is you (for example by an OTP to your registered number) before we act. We aim to answer within {LEGAL.requestDays} days.
+        <Link href="/data-deletion" className="text-brand underline">Data Deletion page</Link>. For anything else, write to{' '}
+        <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. We may need to confirm it is you (for example by an OTP to your registered number) before we act. We aim to answer within {LEGAL.requestDays} days.
       </P>
 
       <H>9. Children</H>

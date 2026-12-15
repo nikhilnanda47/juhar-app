@@ -432,12 +432,16 @@ export interface OrderItem {
   productSlug?: string | null;
   /** the small photo of the saree; the reply to placing an order has none, the order page does */
   imageUrl?: string | null;
+  /** the colour that was bought, so "Buy Again" can put it back in the cart */
+  variantId?: string | null;
 }
 
 export interface OrderShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  /** the courier's own page for this parcel, when the shop saved one */
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
@@ -466,6 +470,8 @@ export interface Order {
   deliveredAt?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  /** who cancelled it: the customer, the shop, or the system (an online payment that timed out) */
+  cancelledBy?: 'customer' | 'shop' | 'system' | null;
   createdAt: string;
 }
 

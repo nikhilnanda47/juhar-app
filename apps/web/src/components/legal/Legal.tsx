@@ -40,7 +40,7 @@ export function ContactBlock({ heading = 'Contact us' }: { heading?: string }) {
         <p className="text-text-primary font-medium">{LEGAL.businessName || LEGAL.brand}</p>
         {LEGAL.address && <p>{LEGAL.address}</p>}
         <p>
-          Email: <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
+          Email: <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
         </p>
         {LEGAL.phone && <p>Phone: {LEGAL.phone}</p>}
         <p className="mt-3">
@@ -58,7 +58,7 @@ export function LegalLinks() {
   return (
     <nav aria-label="Information and legal pages" className="flex flex-wrap gap-x-6 gap-y-2 font-sans text-sm">
       {LEGAL_PAGES.map((p) => (
-        <Link key={p.href} href={p.href} className="text-primary underline underline-offset-2">{p.label}</Link>
+        <Link key={p.href} href={p.href} className="text-brand underline underline-offset-2">{p.label}</Link>
       ))}
     </nav>
   );

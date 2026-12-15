@@ -62,7 +62,7 @@ export default function TermsPage() {
       <UL items={[
         <>You may return a saree within <strong className="text-text-primary">{LEGAL.returnDays} days of delivery</strong> if you are not happy with it.</>,
         'It must be unused, unwashed and unaltered (no stitching, falls, pico or blouse stitching), with its tags, and in its original packaging.',
-        <>Start a return by writing to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> with your order number. We will arrange a pick-up where we can.</>,
+        <>Start a return by writing to <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> with your order number. We will arrange a pick-up where we can.</>,
         'Once we receive and check the saree, we refund the price you paid for it. The delivery charge is refunded only if the return is because we sent the wrong or a damaged item.',
         'Refunds go to the original payment method. For cash on delivery orders we will ask for a UPI ID or bank account to send the refund to. Refunds usually reach you within 5 to 7 working days after we approve them; your bank may take a little longer.',
         'We cannot take back a saree that is used, washed, altered, damaged by you, or returned late, or one that was made or changed specially for you.',
@@ -96,7 +96,7 @@ export default function TermsPage() {
 
       <H>14. Privacy</H>
       <P>
-        How we handle your personal information is described in our <Link href="/privacy" className="text-primary underline">Privacy Policy</Link>. You can ask us to delete your account on the <Link href="/data-deletion" className="text-primary underline">Data Deletion page</Link>.
+        How we handle your personal information is described in our <Link href="/privacy" className="text-brand underline">Privacy Policy</Link>. You can ask us to delete your account on the <Link href="/data-deletion" className="text-brand underline">Data Deletion page</Link>.
       </P>
 
       <H>15. Changes to these terms</H>

@@ -17,7 +17,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">
             {children}
           </main>
-          <footer className="px-4 md:px-6 lg:px-10 xl:px-16 pb-24 lg:pb-8 pt-4">
+          <footer className="px-4 md:px-6 lg:px-10 xl:px-16 pb-32 lg:pb-8 pt-4">
             <LegalLinks />
           </footer>
           <BottomNav />
