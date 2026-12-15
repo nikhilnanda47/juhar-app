@@ -15,17 +15,22 @@ export type ExploreStackParams = {
   WriteReview: { slug: string; productTitle: string };
 };
 
+/** Paying for an online-payment order: the order, and where the customer came from (decides where they go once it is paid) */
+export type PaymentParams = { order: Order; from: 'checkout' | 'orders' };
+
 export type CartStackParams = {
   CartView: undefined;
   SelectAddress: undefined;
   AddAddress: { address?: Address } | undefined; // with an address it edits that one
   OrderReview: { addressId: string };
   OrderSuccess: { order: Order }; // the order the API just returned; the screen reads a few fields of it
+  Payment: PaymentParams;
 };
 
 export type OrdersStackParams = {
   OrdersList: undefined;
   OrderDetail: { orderId: string };
+  Payment: PaymentParams;
   ProductDetail: { slug: string };
   Reviews: { slug: string; productTitle: string };
   WriteReview: { slug: string; productTitle: string };

@@ -1,21 +1,28 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator,
+  ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { MapPin, Plus, Phone, Pencil, ShieldCheck, ArrowRight, Leaf } from 'lucide-react-native';
-import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { Plus, Pencil, ArrowRight, House, Briefcase, MapPin, Truck } from 'lucide-react-native';
+import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, type Address } from '../services/api';
+import EmptyAddressesArt from '../components/EmptyAddressesArt';
+import IkatMotif from '../components/IkatMotif';
+import { formatPhone } from '../utils/formatPhone';
+import { formatDeliveryRange, DEFAULT_DELIVERY_DAYS } from '../services/deliveryDates';
 import type { ScreenNavigation } from '../navigation/types';
 
 interface Props { navigation: ScreenNavigation; }
 
 export default function SelectAddressScreen({ navigation }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const brand = isDark ? '#D9909F' : colors.primary; // burgundy that stays readable on the dark surfaces
+  const { width, height } = useWindowDimensions();
+  const artSize = Math.min(230, Math.round(width * 0.58));
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,8 +33,8 @@ export default function SelectAddressScreen({ navigation }: Props) {
     try {
       const data = await getAddresses();
       setAddresses(data);
-      const def = data.find((a) => a.isDefault) || data[0];
-      if (def) setSelected(def.id);
+      // coming back from an edit keeps the address that was chosen, if it is still there; otherwise the default one
+      setSelected((cur) => (cur && data.some((a) => a.id === cur) ? cur : (data.find((a) => a.isDefault) || data[0])?.id ?? null));
     } catch {}
     setLoading(false);
   };
@@ -36,217 +43,206 @@ export default function SelectAddressScreen({ navigation }: Props) {
     return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
   }
 
-  const selectedAddr = addresses.find((a) => a.id === selected);
+  const delivery = formatDeliveryRange(new Date(), DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max);
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Section Header */}
-        <View style={styles.sectionHeader}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitle}>Saved Addresses</Text>
-            <Text style={styles.sectionSub}>Select where your parcel should be delivered</Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Text style={styles.countText}>{addresses.length} PLACES</Text>
-          </View>
-        </View>
+        {/* Title */}
+        <Text style={styles.pageTitle} accessibilityRole="header">Delivery Address</Text>
+        <Text style={styles.pageSub}>Choose where you'd like your order delivered.</Text>
 
         {addresses.length === 0 ? (
           <View style={styles.empty}>
-            <MapPin size={48} color={colors.textTertiary} strokeWidth={1.5} />
-            <Text style={styles.emptyTitle}>No saved addresses</Text>
-            <Text style={styles.emptySubtext}>Add a delivery address to continue</Text>
+            <EmptyAddressesArt
+              size={artSize}
+              primary={colors.primary}
+              accent={colors.accent}
+              backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+              backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+              cloth={isDark ? '#F2E6D4' : colors.white}
+              wall={isDark ? '#2A2421' : '#FFF6EE'}
+              leaf={isDark ? '#7A6448' : '#F0C494'}
+            />
+            <Text style={styles.emptyTitle}>No saved addresses yet</Text>
+            <Text style={styles.emptySubtext}>Add a delivery address to continue with your order.</Text>
           </View>
         ) : (
-          addresses.map((addr) => {
-            const isSelected = selected === addr.id;
-            return (
-              <TouchableOpacity
-                key={addr.id}
-                style={[styles.addrCard, isSelected && styles.addrCardSelected]}
-                onPress={() => setSelected(addr.id)}
-                activeOpacity={0.85}
-              >
-                <View style={styles.addrRow}>
-                  <View style={[styles.radio, isSelected && styles.radioActive]}>
-                    {isSelected && <View style={styles.radioDot} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.labelRow}>
-                      <Text style={styles.addrLabel}>{addr.label || 'Address'}</Text>
-                      {addr.isDefault && (
-                        <View style={styles.defaultBadge}>
-                          <Text style={styles.defaultText}>Default</Text>
-                        </View>
-                      )}
+          <>
+            <View style={styles.countPill}>
+              <Text style={styles.countText}>{addresses.length} saved {addresses.length === 1 ? 'address' : 'addresses'}</Text>
+            </View>
+            {addresses.map((addr) => {
+              const isSelected = selected === addr.id;
+              const Icon = addr.label === 'Office' ? Briefcase : addr.label === 'Other' ? MapPin : House;
+              const line = [
+                [addr.line1, addr.line2, addr.landmark, addr.city, addr.state].filter(Boolean).join(', '),
+                addr.pinCode,
+              ].filter(Boolean).join(' – ');
+              return (
+                <TouchableOpacity
+                  key={addr.id}
+                  style={[styles.addrCard, isSelected && styles.addrCardSelected]}
+                  onPress={() => setSelected(addr.id)}
+                  activeOpacity={0.85}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`${addr.label || 'Address'}, ${addr.recipientName}`}
+                >
+                  <View style={styles.addrRow}>
+                    <View style={[styles.radio, isSelected && styles.radioActive]}>
+                      {isSelected && <View style={styles.radioDot} />}
                     </View>
-                    <Text style={styles.addrName}>{addr.recipientName}</Text>
-                    <Text style={styles.addrLine}>
-                      {[addr.line1, addr.line2, addr.landmark].filter(Boolean).join(', ')}
-                    </Text>
-                    <Text style={styles.addrLine}>
-                      {addr.city}, {addr.state}, {addr.pinCode}
-                    </Text>
-                    <View style={styles.phoneRow}>
-                      <Phone size={14} color={colors.textTertiary} strokeWidth={1.5} />
-                      <Text style={styles.phoneText}>{addr.recipientPhone}</Text>
+                    <View style={styles.iconTile}>
+                      <Icon size={22} color={brand} strokeWidth={1.6} />
                     </View>
+                    <Text style={styles.addrLabel} numberOfLines={1}>{addr.label || 'Address'}</Text>
+                    {addr.isDefault && (
+                      <View style={styles.defaultBadge}>
+                        <Text style={styles.defaultText}>Default</Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }} />
+                    <TouchableOpacity
+                      style={styles.editBtn}
+                      onPress={() => navigation.push('AddAddress', { address: addr })}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit address for ${addr.recipientName}`}
+                    >
+                      <Pencil size={17} color={brand} strokeWidth={1.75} />
+                      <Text style={styles.editText}>Edit</Text>
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity
-                    style={styles.editBtn}
-                    onPress={() => navigation.push('AddAddress', { address: addr })}
-                    accessibilityLabel={`Edit address for ${addr.recipientName}`}
-                  >
-                    <Pencil size={16} color={colors.textTertiary} strokeWidth={1.5} />
-                  </TouchableOpacity>
-                </View>
 
-                <View style={styles.deliveryStrip}>
-                  <View style={styles.deliveryStripLeft}>
-                    <Leaf size={14} color={colors.accent} strokeWidth={2} />
-                    <Text style={styles.deliveryStripText}>Cotton muslin wrapped dispatch</Text>
+                  <View style={styles.addrBody}>
+                    <Text style={styles.addrName}>{addr.recipientName}</Text>
+                    <Text style={styles.addrPhone}>{formatPhone(addr.recipientPhone)}</Text>
+                    <Text style={styles.addrLine}>{line}</Text>
                   </View>
-                  <Text style={styles.deliveryEst}>Est. 5-7 Days</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })
+
+                  <View style={styles.cardDivider} />
+                  <View style={styles.deliveryRow}>
+                    <View style={styles.truckTile}>
+                      <Truck size={24} color={colors.success} strokeWidth={1.5} />
+                    </View>
+                    <View style={styles.deliveryDivider} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.deliveryLabel}>Estimated delivery</Text>
+                      <Text style={styles.deliveryDate}>{delivery}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </>
         )}
 
         <TouchableOpacity
-          style={styles.addBtn}
+          style={addresses.length === 0 ? styles.addBtnPrimary : styles.addBtn}
           onPress={() => navigation.push('AddAddress')}
+          accessibilityRole="button"
         >
-          <Plus size={20} color={colors.primary} strokeWidth={2} />
-          <Text style={styles.addBtnText}>Add New Address</Text>
+          <Plus size={20} color={addresses.length === 0 ? colors.white : brand} strokeWidth={2} />
+          <Text style={addresses.length === 0 ? styles.addBtnPrimaryText : styles.addBtnText}>Add New Address</Text>
         </TouchableOpacity>
 
-        <View style={styles.assuranceNote}>
-          <ShieldCheck size={20} color={colors.accent} strokeWidth={1.5} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.assuranceTitle}>Handcrafted Saree Packaging</Text>
-            <Text style={styles.assuranceSub}>
-              Each Sambalpuri weave arrives inside a signature unbleached kora cloth cover with its certified weaver provenance card.
-            </Text>
-          </View>
-        </View>
-
-        <View style={{ height: 100 + tabOffset }} />
-      </ScrollView>
-
-      {selected && (
-        <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
-          <View style={styles.stickyInfo}>
-            <Text style={styles.stickyLabel}>
-              Deliver to: <Text style={styles.stickyValue}>{selectedAddr?.label || 'Address'} ({selectedAddr?.pinCode})</Text>
-            </Text>
-          </View>
+        {selected && addresses.length > 0 && (
           <TouchableOpacity
             style={styles.deliverBtn}
             onPress={() => navigation.navigate('OrderReview', { addressId: selected })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
           >
             <Text style={styles.deliverBtnText}>Deliver Here</Text>
-            <ArrowRight size={18} color={colors.white} strokeWidth={2} />
+            <ArrowRight size={20} color={colors.white} strokeWidth={2} />
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+
+        {/* the faint ikat border, running edge to edge under the last button (left out on a short screen) */}
+        {(height >= 720 || addresses.length > 0) && (
+          <View style={styles.border} pointerEvents="none">
+            {Array.from({ length: Math.ceil(width / 44) + 1 }, (_, i) => (
+              <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />
+            ))}
+          </View>
+        )}
+        <View style={{ height: 24 + tabOffset }} />
+      </ScrollView>
+
     </View>
   );
 }
 
-const createStyles = (colors: ColorPalette) => StyleSheet.create({
+const createStyles = (colors: ColorPalette, isDark = false) => {
+  const brand = isDark ? '#D9909F' : colors.primary;
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { padding: spacing.margin, paddingBottom: 140 },
+  scrollContent: { paddingHorizontal: spacing.margin, paddingTop: spacing.sm, paddingBottom: 40 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
 
-  empty: { alignItems: 'center', paddingVertical: 60, gap: 8 },
-  emptyTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary, marginTop: spacing.md },
-  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
+  pageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 34, color: colors.textPrimary, textAlign: 'center', marginTop: spacing.sm },
+  pageSub: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: spacing.lg },
+  border: { marginTop: spacing.lg, marginHorizontal: -spacing.margin, height: 44, flexDirection: 'row', overflow: 'hidden', opacity: 0.4 },
 
-  sectionHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-    marginBottom: spacing.md,
+  empty: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
+  emptyTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 29, color: colors.textPrimary, marginTop: spacing.lg, textAlign: 'center' },
+  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8, textAlign: 'center', maxWidth: 340 },
+
+  countPill: {
+    alignSelf: 'flex-start', backgroundColor: isDark ? 'rgba(217,144,159,0.14)' : 'rgba(139,58,74,0.09)',
+    paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, marginBottom: spacing.md,
   },
-  sectionTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  sectionSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  countBadge: {
-    backgroundColor: colors.accentBg, paddingHorizontal: 8, paddingVertical: 4,
-    borderRadius: borderRadius.full,
-  },
-  countText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 1.5 },
+  countText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: brand },
 
   addrCard: {
-    backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md,
-    marginBottom: spacing.md,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    backgroundColor: colors.surface, borderRadius: 16, padding: 16, marginBottom: spacing.md,
+    borderWidth: 1, borderColor: colors.border,
   },
-  addrCardSelected: {},
-  addrRow: { flexDirection: 'row', gap: 12 },
+  addrCardSelected: { borderWidth: 1.5, borderColor: colors.primary },
+  addrRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 
-  radio: {
-    width: 20, height: 20, borderRadius: 10, borderWidth: 2,
-    borderColor: colors.borderMedium, justifyContent: 'center', alignItems: 'center',
-    marginTop: 2,
-  },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.borderMedium, justifyContent: 'center', alignItems: 'center' },
   radioActive: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  addrLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  defaultBadge: {
-    backgroundColor: colors.statusDeliveredBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: borderRadius.full,
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
+  iconTile: {
+    width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: isDark ? 'rgba(217,144,159,0.14)' : 'rgba(139,58,74,0.09)',
   },
-  defaultText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.statusDeliveredText, letterSpacing: 0.8, textTransform: 'uppercase' },
+  addrLabel: { flexShrink: 1, fontFamily: 'DMSans-SemiBold', fontSize: 17, color: colors.textPrimary },
+  defaultBadge: { backgroundColor: isDark ? 'rgba(181,149,107,0.20)' : 'rgba(232,170,90,0.22)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14 },
+  defaultText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: isDark ? '#E0C49A' : '#8A5A14' },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  editText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: brand, textDecorationLine: 'underline' },
 
-  addrName: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary, marginBottom: 4 },
-  addrLine: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary, lineHeight: 22 },
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  phoneText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
+  addrBody: { marginTop: 12, paddingLeft: 34 },
+  addrName: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
+  addrPhone: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, marginTop: 2 },
+  addrLine: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
 
-  editBtn: { padding: 4 },
-
-  deliveryStrip: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: 14, paddingTop: 10, paddingHorizontal: 10, paddingVertical: 6,
-    backgroundColor: colors.surfaceAlt, borderRadius: 8,
-  },
-  deliveryStripLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  deliveryStripText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textSecondary, letterSpacing: 0.3 },
-  deliveryEst: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.primary },
+  cardDivider: { height: 1, backgroundColor: colors.border, marginTop: 14, marginBottom: 12 },
+  deliveryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  truckTile: { width: 46, height: 46, borderRadius: 10, backgroundColor: colors.statusDeliveredBg, justifyContent: 'center', alignItems: 'center' },
+  deliveryDivider: { width: 1, height: 38, backgroundColor: colors.borderMedium },
+  deliveryLabel: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary },
+  deliveryDate: { fontFamily: 'DMSans-Bold', fontSize: 19, color: colors.success, marginTop: 1 },
 
   addBtn: {
-    width: '100%', height: 48, flexDirection: 'row',
-    justifyContent: 'center', alignItems: 'center', gap: 8,
-    backgroundColor: colors.surfaceAlt, borderRadius: 8,
-    marginBottom: spacing.md,
+    alignSelf: 'stretch', height: 52, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
+    borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: isDark ? 'rgba(217,144,159,0.5)' : 'rgba(139,58,74,0.35)',
+    marginBottom: spacing.lg,
   },
-  addBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.primary, letterSpacing: -0.2 },
+  addBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: brand },
+  addBtnPrimary: {
+    alignSelf: 'stretch', height: 50, borderRadius: 25, backgroundColor: colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: spacing.md,
+  },
+  addBtnPrimaryText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
 
-  assuranceNote: {
-    flexDirection: 'row', gap: 12, padding: spacing.md,
-    backgroundColor: colors.surfaceAlt, borderRadius: borderRadius.md,
-  },
-  assuranceTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.textPrimary, letterSpacing: 0.2 },
-  assuranceSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
-
-  stickyBar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.stickyBar,
-    paddingHorizontal: spacing.margin, paddingTop: 10, paddingBottom: 28,
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.04, shadowRadius: 16, elevation: 5,
-  },
-  stickyInfo: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 8, paddingHorizontal: 4,
-  },
-  stickyLabel: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
-  stickyValue: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.textPrimary },
   deliverBtn: {
-    width: '100%', height: 48, borderRadius: 8,
-    backgroundColor: colors.primary, flexDirection: 'row',
-    justifyContent: 'center', alignItems: 'center', gap: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    alignSelf: 'stretch', height: 52, borderRadius: 26, backgroundColor: colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
   },
-  deliverBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
-});
+  deliverBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white },
+  });
+};

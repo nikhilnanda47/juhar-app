@@ -432,12 +432,16 @@ export interface OrderItem {
   productSlug?: string | null;
   /** the small photo of the saree; the reply to placing an order has none, the order page does */
   imageUrl?: string | null;
+  /** the colour that was bought, so "Buy Again" can put it back in the cart */
+  variantId?: string | null;
 }
 
 export interface OrderShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  /** the courier's own page for this parcel, when the shop saved one */
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
@@ -466,6 +470,8 @@ export interface Order {
   deliveredAt?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  /** who cancelled it: the customer, the shop, or the system (an online payment that timed out) */
+  cancelledBy?: 'customer' | 'shop' | 'system' | null;
   createdAt: string;
 }
 
@@ -513,6 +519,43 @@ export async function getOrders(
   };
 }
 
+// ── Online payment ──
+
+/** What the API's "start payment" call returns: everything Razorpay's checkout needs to open */
+export interface PaymentStart {
+  orderId: string;
+  razorpayOrderId: string;
+  amountPaise: number;
+  currency: string;
+  keyId: string;
+  gateway: 'razorpay' | 'mock';
+  publicNumber: string;
+  /** Only the fake gateway of a development server sends this: a ready-made "payment" (no checkout window to open) */
+  mockPayment?: PaymentProof;
+}
+
+/** The three values Razorpay's checkout hands back; the API checks the signature before it marks an order paid */
+export interface PaymentProof {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+/** Is online payment switched on? When it is not, checkout only offers cash on delivery. */
+export async function getPaymentConfig(): Promise<{ enabled: boolean; gateway: string }> {
+  return request<{ enabled: boolean; gateway: string }>('/api/v1/payments/config');
+}
+
+export async function startPayment(orderId: string): Promise<PaymentStart> {
+  loadToken();
+  return request<PaymentStart>(`/api/v1/payments/${orderId}/initiate`, { method: 'POST' });
+}
+
+export async function verifyPayment(proof: PaymentProof): Promise<{ orderId: string; paymentStatus: string; status: string }> {
+  loadToken();
+  return request('/api/v1/payments/verify', { method: 'POST', body: JSON.stringify(proof) });
+}
+
 export async function getOrder(id: string): Promise<Order> {
   loadToken();
   return request<Order>(`/api/v1/orders/${id}`);
@@ -538,8 +581,8 @@ export interface ShippingRule {
   freeAbovePaise: number;
 }
 
-export async function getShippingRule(): Promise<ShippingRule> {
-  return request<ShippingRule>('/api/v1/config/shipping');
+export async function getShippingRule(options: RequestInit = {}): Promise<ShippingRule> {
+  return request<ShippingRule>('/api/v1/config/shipping', options);
 }
 
 // ── Wishlist types ──

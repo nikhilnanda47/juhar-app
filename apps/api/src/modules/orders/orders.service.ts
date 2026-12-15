@@ -38,6 +38,7 @@ type OrderForSummary = Pick<Order, 'id' | 'publicNumber' | 'status' | 'paymentMo
 };
 interface DetailItem {
   id: string;
+  variantId?: string | null;
   productTitle: string;
   variantName: string | null;
   sku: string;
@@ -50,6 +51,7 @@ interface DetailShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: Date | null;
   deliveredAt: Date | null;
@@ -93,7 +95,8 @@ export class OrdersService {
     const limit = query.limit ?? PAGINATION.DEFAULT_LIMIT;
 
     const where: Prisma.OrderWhereInput = { userId };
-    if (query.status) where.status = query.status;
+    if (Array.isArray(query.status)) where.status = { in: query.status };
+    else if (query.status) where.status = query.status;
 
     const findArgs = {
       where,
@@ -150,7 +153,28 @@ export class OrdersService {
     const detail = this.toOrderDetail({ ...order, items: itemsWithSlug });
     // a small photo next to each saree (the colour's own photo when there is one)
     const photos = await this.media.thumbnailsForVariants(order.items.map((i) => i.variantId));
-    return { ...detail, items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })) };
+    return {
+      ...detail,
+      items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })),
+      cancelledBy: order.status === OrderStatus.CANCELLED
+        ? (order.paymentStatus === PaymentStatus.EXPIRED ? 'system' : await this.whoCancelled(orderId))
+        : null,
+    };
+  }
+
+  /**
+   * Who cancelled an order: the shop writes an audit entry when it cancels (the customer's own cancellation writes none),
+   * so an entry means the shop and no entry means the customer.
+   */
+  private async whoCancelled(orderId: string): Promise<'customer' | 'shop'> {
+    const byShop = await this.prisma.auditEvent.findFirst({
+      where: {
+        entityType: 'order', entityId: orderId, action: 'order.status_changed', actorType: 'admin',
+        afterState: { path: ['status'], equals: OrderStatus.CANCELLED },
+      },
+      select: { id: true },
+    });
+    return byShop ? 'shop' : 'customer';
   }
 
   /**
@@ -192,7 +216,7 @@ export class OrdersService {
         include: { items: true },
       });
 
-      return this.toOrderDetail(updated);
+      return { ...this.toOrderDetail(updated), cancelledBy: 'customer' as const };
     });
     this.logger.log(`order ${order.publicNumber ?? orderId} ${order.status} -> cancelled by the customer user=${userId}`);
     return result;
@@ -328,6 +352,7 @@ export class OrdersService {
         id: s.id,
         carrier: s.carrier,
         trackingId: s.trackingId,
+        trackingUrl: s.trackingUrl,
         status: s.status,
         dispatchedAt: s.dispatchedAt,
         deliveredAt: s.deliveredAt,
@@ -413,6 +438,14 @@ export class OrdersService {
       throw new BadRequestException(
         `Cannot transition from "${order.status}" to "${dto.status}"`,
       );
+    }
+
+    // An online-payment order is only worked on once the money is in
+    if (
+      order.paymentMode === PaymentMode.UPI && order.paymentStatus !== PaymentStatus.SUCCESS &&
+      dto.status !== OrderStatus.CANCELLED
+    ) {
+      throw new BadRequestException('This order has not been paid for yet');
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -556,11 +589,13 @@ export class OrdersService {
         unitPricePaise: i.unitPricePaise,
         totalPaise: i.totalPaise,
         productSlug: i.productSlug ?? null,
+        variantId: i.variantId ?? null,
       })) || [],
       shipments: order.shipments?.map((s) => ({
         id: s.id,
         carrier: s.carrier,
         trackingId: s.trackingId,
+        trackingUrl: s.trackingUrl,
         status: s.status,
         dispatchedAt: s.dispatchedAt,
         deliveredAt: s.deliveredAt,

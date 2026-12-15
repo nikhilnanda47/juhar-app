@@ -7,6 +7,7 @@ function setup(expired: unknown[]) {
   const tx = {
     inventory: { update: jest.fn().mockResolvedValue({}) },
     inventoryReservation: { update: jest.fn().mockResolvedValue({}) },
+    order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const prisma = {
     inventoryReservation: { findMany: jest.fn().mockResolvedValue(expired) },
@@ -77,4 +78,19 @@ describe('ReservationExpiryCron', () => {
     expect(tx.inventoryReservation.update).toHaveBeenCalledWith({ where: { id: 'r2' }, data: { status: 'expired' } });
   });
 
+
+  it('cancels an online-payment order whose time ran out unpaid, and only that kind of order', async () => {
+    const { tx, cron } = setup([{ ...held('r1', 'v1', 1), orderId: 'order-1' }]);
+    await cron.handleExpiredReservations();
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'order-1', status: 'placed', paymentMode: 'upi', paymentStatus: { in: ['pending', 'initiated', 'failed'] } },
+      data: expect.objectContaining({ status: 'cancelled', paymentStatus: 'expired', cancellationReason: 'Payment was not completed in time' }),
+    });
+  });
+
+  it('does not touch any order for a hold that belongs to none (a cart hold)', async () => {
+    const { tx, cron } = setup([held('r1', 'v1', 1)]);
+    await cron.handleExpiredReservations();
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+  });
 });

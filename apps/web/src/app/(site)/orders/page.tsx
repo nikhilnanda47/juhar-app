@@ -2,32 +2,40 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Package, User, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Truck } from 'lucide-react';
 import { loadToken, getOrders, formatPaise, type OrderSummary } from '@/lib/api';
 import { appendUnique } from '@/lib/paging';
 import ProductImage from '@/components/ProductImage';
 import { useOnMount } from '@/lib/hooks';
 
-const STATUS_STYLES: Record<string, { bgClass: string; textClass: string; label: string }> = {
-  placed: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Placed' },
-  confirmed: { bgClass: 'bg-status-confirmed-bg', textClass: 'text-status-confirmed-text', label: 'Confirmed' },
-  dispatched: { bgClass: 'bg-status-packed-bg', textClass: 'text-status-packed-text', label: 'Dispatched' },
-  shipped: { bgClass: 'bg-status-packed-bg', textClass: 'text-status-packed-text', label: 'Shipped' },
-  delivered: { bgClass: 'bg-secondary-container/40', textClass: 'text-accent-dark', label: 'Delivered' },
-  cancelled: { bgClass: 'bg-status-cancelled-bg', textClass: 'text-status-cancelled-text', label: 'Cancelled' },
-  return_requested: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Return requested' },
-  return_approved: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Return approved' },
-  return_rejected: { bgClass: 'bg-status-cancelled-bg', textClass: 'text-status-cancelled-text', label: 'Return rejected' },
-  returned: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Returned' },
-  refund_pending: { bgClass: 'bg-surface-container-high', textClass: 'text-primary', label: 'Refund pending' },
-  refunded: { bgClass: 'bg-secondary-container/40', textClass: 'text-accent-dark', label: 'Refunded' },
+import StatusPill, { ACTIVE_STATUSES, STATUS_LABELS, titleCase } from '@/components/StatusPill';
+import EmptyState from '@/components/EmptyState';
+import EmptyOrdersArt from '@/components/art/EmptyOrdersArt';
+import { useArtColors } from '@/components/art/useArtColors';
+import { useTheme } from '@/lib/theme-context';
+import { formatDateTime } from '@/lib/format-date';
+import { DEFAULT_DELIVERY_DAYS, formatDeliveryRange } from '@/lib/delivery-dates';
+
+// The four tabs under the title. "Active" is every order that is still on its way to the customer.
+type Filter = 'all' | 'active' | 'delivered' | 'cancelled';
+const FILTER_STATUSES: Record<Filter, string[]> = {
+  all: [], active: ACTIVE_STATUSES, delivered: ['delivered'], cancelled: ['cancelled'],
+};
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' }, { key: 'active', label: 'Active' },
+  { key: 'delivered', label: 'Delivered' }, { key: 'cancelled', label: 'Cancelled' },
+];
+const EMPTY_FILTER_TEXT: Record<Filter, string> = {
+  all: '', active: 'No active orders right now.', delivered: 'No delivered orders yet.', cancelled: 'No cancelled orders.',
 };
 
-const FILTERS = ['All', 'Placed', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+/** how many orders a tab holds, from the per-status counts the API sends */
+const countFor = (counts: Record<string, number>, filter: Filter) =>
+  filter === 'all'
+    ? Object.values(counts).reduce((sum, n) => sum + n, 0)
+    : FILTER_STATUSES[filter].reduce((sum, status) => sum + (counts[status] ?? 0), 0);
 
 export default function OrdersPage() {
-  const router = useRouter();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -38,14 +46,17 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [listLoading, setListLoading] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
-  const [activeFilter, setActiveFilter] = useState('All');
+  const [activeFilter, setActiveFilter] = useState<Filter>('all');
+  const [total, setTotal] = useState(0); // orders in the tab being shown, not just the ones loaded
+  const { isDark } = useTheme();
+  const art = useArtColors();
   // Only the newest request may change the list (a slow answer for an old filter is dropped)
   const requestId = useRef(0);
 
-  const allOrders = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  const statusOf = (filter: string) => (filter === 'All' ? undefined : filter.toLowerCase());
+  const allOrders = countFor(counts, 'all');
+  const statusOf = (filter: Filter) => (filter === 'all' ? undefined : FILTER_STATUSES[filter].join(','));
 
-  const loadFirstPage = async (filter: string) => {
+  const loadFirstPage = async (filter: Filter) => {
     const mine = ++requestId.current;
     setListLoading(true);
     setLoadError('');
@@ -56,6 +67,7 @@ export default function OrdersPage() {
       setCursor(page.cursor);
       setHasMore(page.hasMore);
       setCounts(page.counts);
+      setTotal(page.total);
     } catch {
       if (mine === requestId.current) setLoadError('Could not load your orders. Please try again.');
     } finally {
@@ -75,6 +87,7 @@ export default function OrdersPage() {
       setCursor(page.cursor);
       setHasMore(page.hasMore);
       setCounts(page.counts);
+      setTotal(page.total);
     } catch {
       setLoadError('Could not load more orders. Please try again.');
     } finally {
@@ -86,218 +99,115 @@ export default function OrdersPage() {
   useOnMount(() => {
     const hasToken = loadToken();
     setLoggedIn(hasToken);
-    if (hasToken) loadFirstPage('All');
+    if (hasToken) loadFirstPage('all');
     else setLoading(false);
   });
 
-  const changeFilter = (filter: string) => {
+  const changeFilter = (filter: Filter) => {
     setActiveFilter(filter);
     loadFirstPage(filter);
   };
 
-  const filteredOrders = orders; // the API already applied the filter
-
   if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
+  const ordersArt = <EmptyOrdersArt size={260} {...art} front={isDark ? '#3B312D' : '#FBEBDD'} side={isDark ? '#2B2421' : '#F0C7A3'} top={isDark ? '#4A3D38' : '#FFF6EE'} />;
+
   if (!loggedIn) return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-      <User size={48} className="text-text-tertiary mb-4" strokeWidth={1.5} />
-      <h2 className="section-title mb-4">Log in to view orders</h2>
-      <button onClick={() => router.push('/account')} className="btn-primary px-8">Log In</button>
-    </div>
+    <EmptyState art={ordersArt} heading="Log in to view your orders" message="Track your deliveries and view your order history in one place." buttonLabel="Log In" href="/account" />
   );
 
-  if (orders.length === 0 && activeFilter === 'All' && !listLoading && !loadError) return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-      <Package size={48} className="text-text-tertiary mb-4" strokeWidth={1.5} />
-      <h2 className="section-title mb-2">No orders yet</h2>
-      <p className="font-sans text-body-md text-text-secondary mb-6">Your handloom orders will appear here.</p>
-      <button onClick={() => router.push('/shop')} className="btn-outline px-8">Start Shopping</button>
-    </div>
+  if (orders.length === 0 && activeFilter === 'all' && !listLoading && !loadError) return (
+    <EmptyState art={ordersArt} heading="No orders yet" message="When you place an order, you can track it here." buttonLabel="Start Shopping" href="/shop" />
   );
 
   return (
-    <div className="page-container py-6 lg:py-10">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between mb-6 lg:mb-8">
-        <div>
-          <h1 className="font-serif text-headline-lg-mobile lg:text-headline-xl text-text-primary">My Orders</h1>
-          <p className="font-sans text-body-md text-text-secondary mt-1 hidden lg:block">Track and manage your handloom purchases</p>
-        </div>
-        {/* Stats — desktop */}
-        <div className="hidden lg:flex items-center gap-6 mt-4 lg:mt-0">
-          <div className="flex items-center gap-2 text-text-secondary">
-            <Package size={18} className="text-accent" strokeWidth={1.5} />
-            <span className="font-sans text-body-md"><strong className="text-text-primary">{allOrders || orders.length}</strong> orders</span>
-          </div>
-          <div className="flex items-center gap-2 text-text-secondary">
-            <ShieldCheck size={18} className="text-accent" strokeWidth={1.5} />
-            <span className="font-sans text-body-md">Artisan Certified</span>
-          </div>
-        </div>
-      </div>
+    <div className="page-container py-4 lg:py-10 max-w-[900px] mx-auto">
+      <h1 className="page-title text-[24px] lg:text-headline-xl">Orders</h1>
+      <p className="font-sans text-body-md text-text-secondary mt-0.5 mb-4">{allOrders} {allOrders === 1 ? 'order' : 'orders'}</p>
 
-      {/* Summary banner — mobile */}
-      <div className="lg:hidden card flex items-center justify-between mb-4 !bg-surface-container-low">
-        <div className="flex items-center gap-2">
-          <Package size={18} className="text-accent" strokeWidth={2} />
-          <span className="font-sans text-body-sm text-text-secondary font-medium">{allOrders || orders.length} Handcrafted Orders</span>
-        </div>
-        <span className="label-upper text-accent">ARTISAN CERTIFIED</span>
-      </div>
-
-      {/* Filter chips — desktop */}
-      <div className="hidden lg:flex gap-2 mb-6">
-        {FILTERS.map((f) => (
+      {/* Tabs with their counts */}
+      <div className="flex gap-2 mb-5 overflow-x-auto" role="tablist" aria-label="Order status">
+        {FILTERS.map(({ key, label }) => (
           <button
-            key={f}
-            onClick={() => changeFilter(f)}
-            className={`px-4 py-2 rounded-full font-sans text-label-md transition-all ${
-              activeFilter === f
-                ? 'bg-primary text-white shadow-sm'
-                : 'bg-surface text-text-secondary border border-border hover:bg-surface-container-low'
+            key={key}
+            role="tab"
+            aria-selected={activeFilter === key}
+            onClick={() => changeFilter(key)}
+            className={`h-10 px-3 flex flex-1 items-center justify-center rounded-full font-sans text-label-md font-semibold whitespace-nowrap transition-all border-[1.5px] ${
+              activeFilter === key ? 'bg-primary text-white border-primary' : 'border-primary/60 dark:border-[#D9909F]/60 text-brand'
             }`}
           >
-            {f}
-            {f !== 'All' && (
-              <span className="ml-1.5 opacity-70">
-                {counts[f.toLowerCase()] ?? 0}
-              </span>
-            )}
+            {label} ({countFor(counts, key)})
           </button>
         ))}
       </div>
 
-      {/* Desktop: table-like layout */}
-      <div className="hidden lg:block">
-        {/* Table header */}
-        <div className="grid grid-cols-[1fr_200px_120px_140px_100px] gap-4 px-5 py-3 bg-surface-container-low rounded-t-xl">
-          <span className="font-sans text-label-sm text-text-tertiary uppercase tracking-wider">Order</span>
-          <span className="font-sans text-label-sm text-text-tertiary uppercase tracking-wider">Items</span>
-          <span className="font-sans text-label-sm text-text-tertiary uppercase tracking-wider">Status</span>
-          <span className="font-sans text-label-sm text-text-tertiary uppercase tracking-wider text-right">Total</span>
-          <span />
-        </div>
+      {listLoading && <div className="flex justify-center py-8"><div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>}
+      {!listLoading && orders.length === 0 && !loadError && (
+        <p className="text-center font-sans text-body-md text-text-secondary py-10">{EMPTY_FILTER_TEXT[activeFilter]}</p>
+      )}
 
-        {/* Table rows */}
-        <div className="border border-border rounded-b-xl overflow-hidden divide-y divide-border">
-          {filteredOrders.map((order) => {
-            const sc = STATUS_STYLES[order.status] || STATUS_STYLES.placed;
-            const firstItem = order.items?.[0];
-            const moreCount = (order.itemCount || order.items?.length || 0) - 1;
-            return (
-              <Link
-                key={order.id}
-                href={`/orders/${order.id}`}
-                className="grid grid-cols-[1fr_200px_120px_140px_100px] gap-4 px-5 py-4 items-center bg-surface hover:bg-surface-container-low/30 transition-colors group"
-              >
-                {/* Order info */}
-                <div>
-                  <p className="font-sans text-title-sm text-text-primary">{order.publicNumber}</p>
-                  <p className="font-sans text-body-sm text-text-tertiary mt-0.5">
-                    {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </p>
-                </div>
-
-                {/* Items preview */}
-                <div className="flex items-center gap-3">
-                  <div className="relative w-10 h-14 rounded-lg bg-surface-container-low overflow-hidden shrink-0">
-                    <ProductImage src={firstItem?.imageUrl} alt={firstItem?.productTitle || 'Handloom saree'} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-sans text-body-sm text-text-primary truncate">{firstItem?.productTitle || 'Handloom Saree'}</p>
-                    {moreCount > 0 && <p className="font-sans text-label-sm text-primary">+{moreCount} more</p>}
-                  </div>
-                </div>
-
-                {/* Status */}
-                <div>
-                  <span className={`badge ${sc.bgClass} ${sc.textClass}`}>
-                    {sc.label}
-                  </span>
-                </div>
-
-                {/* Total */}
-                <p className="font-sans text-title-sm text-text-primary text-right">{formatPaise(order.totalPaise)}</p>
-
-                {/* Arrow */}
-                <div className="flex justify-end">
-                  <div className="w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center group-hover:bg-primary group-hover:text-white text-text-tertiary transition-all">
-                    <ArrowRight size={16} strokeWidth={2} />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
-        {filteredOrders.length === 0 && !listLoading && (
-          <div className="flex flex-col items-center py-16 text-center">
-            <Package size={40} className="text-text-tertiary mb-3" strokeWidth={1.5} />
-            <p className="font-sans text-body-md text-text-secondary">No {activeFilter.toLowerCase()} orders</p>
-          </div>
-        )}
-      </div>
-
-      {/* Mobile/Tablet: card layout */}
-      <div className="lg:hidden grid gap-3 md:grid-cols-2">
-        {orders.map((order) => {
-          const sc = STATUS_STYLES[order.status] || STATUS_STYLES.placed;
+      <div className="space-y-4">
+        {!listLoading && orders.map((order) => {
           const firstItem = order.items?.[0];
           const moreCount = (order.itemCount || order.items?.length || 0) - 1;
+          const onItsWay = ACTIVE_STATUSES.includes(order.status);
           return (
-            <Link key={order.id} href={`/orders/${order.id}`} className="card group hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start">
-                <div>
+            <Link key={order.id} href={`/orders/${order.id}`} className="block card !p-0 hover:shadow-md transition-shadow" aria-label={`Order ${order.publicNumber}, ${STATUS_LABELS[order.status] ?? titleCase(order.status)}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2 p-4">
+                <div className="min-w-0">
                   <p className="font-sans text-title-sm text-text-primary">{order.publicNumber}</p>
-                  <p className="font-sans text-body-sm text-text-secondary mt-0.5">
-                    {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </p>
+                  <p className="font-sans text-body-sm text-text-secondary mt-0.5">Placed on {formatDateTime(order.createdAt)}</p>
                 </div>
-                <span className={`badge ${sc.bgClass} ${sc.textClass}`}>
-                  {sc.label}
-                </span>
+                <StatusPill status={order.status} />
               </div>
-              <div className="flex items-center gap-3 bg-surface-container-low/50 p-1.5 rounded-lg mt-3">
-                <div className="relative w-12 h-16 rounded-lg bg-surface-container-high overflow-hidden shrink-0">
+              <div className="h-px bg-border" />
+              <div className="flex gap-3 p-4">
+                <div className="relative w-[76px] h-[100px] rounded-xl bg-surface-container-low overflow-hidden shrink-0">
                   <ProductImage src={firstItem?.imageUrl} alt={firstItem?.productTitle || 'Handloom saree'} />
                 </div>
-                <div className="min-w-0">
-                  <p className="font-sans text-body-md text-text-primary font-medium truncate">{firstItem?.productTitle || 'Handloom Saree'}</p>
-                  {moreCount > 0 && <p className="font-sans text-label-sm text-primary mt-0.5">+{moreCount} more</p>}
+                <div className="flex-1 min-w-0">
+                  <p className="font-serif text-[16px] leading-snug text-text-primary line-clamp-2">{firstItem?.productTitle || 'Handloom Saree'}</p>
+                  <p className="font-sans text-body-sm text-text-secondary mt-1 truncate">
+                    {firstItem?.variantName ? `${firstItem.variantName} · ` : ''}Qty: {firstItem?.qty || 1}
+                  </p>
+                  {moreCount > 0 && <p className="font-sans text-body-sm text-brand font-semibold mt-0.5">+{moreCount} more item{moreCount > 1 ? 's' : ''}</p>}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
+                    <span className="font-sans text-[17px] font-bold text-text-primary">{formatPaise(firstItem?.totalPaise ?? order.totalPaise)}</span>
+                    {onItsWay && (
+                      <span className="flex items-center gap-2 text-success">
+                        <Truck size={20} strokeWidth={1.5} />
+                        <span className="leading-tight">
+                          <span className="block font-sans text-label-sm text-text-secondary">Est. Delivery</span>
+                          <span className="block font-sans text-label-md font-bold">{formatDeliveryRange(new Date(order.createdAt), DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max)}</span>
+                        </span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="flex justify-between items-center mt-3 pt-2 border-t border-border">
-                <div>
-                  <p className="label-upper">ORDER TOTAL</p>
-                  <p className="font-sans text-title-sm text-text-primary">{formatPaise(order.totalPaise)}</p>
-                </div>
-                <div className="flex items-center gap-1 text-primary group-hover:gap-2 transition-all">
-                  <span className="font-sans text-label-md">View Details</span>
-                  <ArrowRight size={16} strokeWidth={2} />
-                </div>
+              <div className="h-px bg-border" />
+              <div className="flex items-center justify-between p-4">
+                <p className="font-sans text-body-md text-text-secondary">Order Total: <b className="text-text-primary">{formatPaise(order.totalPaise)}</b></p>
+                <span className="flex items-center gap-1.5 font-sans text-label-md font-semibold text-brand">View Details <ArrowRight size={18} strokeWidth={2} /></span>
               </div>
             </Link>
           );
         })}
       </div>
 
-      {/* Footer */}
-      <div className="flex flex-col items-center mt-8 gap-3 text-center">
-        <div className="w-8 h-1 rounded-full bg-surface-container-high" />
+      <div className="flex flex-col items-center mt-6 gap-3 text-center">
         {loadError && <p role="alert" className="font-sans text-body-sm text-error">{loadError}</p>}
-        {hasMore && (
-          <button
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="btn-outline px-8 disabled:opacity-60"
-          >
+        {hasMore && !listLoading && (
+          <button onClick={loadMore} disabled={loadingMore} className="btn-outline px-8 w-full max-w-[360px]">
             {loadingMore ? 'Loading...' : 'Load more orders'}
           </button>
         )}
-        <p className="font-sans text-body-sm text-text-tertiary">
-          {hasMore ? `Showing ${orders.length} orders` : `All ${orders.length} ${activeFilter === 'All' ? '' : activeFilter.toLowerCase() + ' '}orders shown`} · Need help? <a href="#" className="text-primary hover:underline">Contact support</a>
-        </p>
+        {orders.length > 0 && (
+          <p className="font-sans text-body-sm text-text-tertiary">
+            {hasMore ? `Showing ${orders.length} of ${total} orders` : `All ${total} ${activeFilter === 'all' ? '' : activeFilter + ' '}${total === 1 ? 'order' : 'orders'} shown`}
+          </p>
+        )}
       </div>
     </div>
   );

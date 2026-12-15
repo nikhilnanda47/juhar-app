@@ -136,6 +136,24 @@ describe('OrdersService.updateStatus and stock', () => {
     expect(tx.order.update.mock.calls[0][0].data).not.toHaveProperty('cancellationReason');
   });
 
+  describe('online payment', () => {
+    it('does not let an order that has not been paid for be confirmed', async () => {
+      const { service, tx } = setup('placed', { paymentMode: 'upi', paymentStatus: 'initiated' });
+      await expect(service.updateStatus('order-1', { status: 'confirmed' } as any, 'admin-1')).rejects.toThrow('has not been paid for');
+      expect(tx.order.update).not.toHaveBeenCalled();
+    });
+
+    it('confirms a paid online order', async () => {
+      const { service } = setup('placed', { paymentMode: 'upi', paymentStatus: 'success' });
+      await expect(service.updateStatus('order-1', { status: 'confirmed' } as any, 'admin-1')).resolves.toBeDefined();
+    });
+
+    it('still lets the shop cancel an unpaid online order', async () => {
+      const { service } = setup('placed', { paymentMode: 'upi', paymentStatus: 'pending' });
+      await expect(service.updateStatus('order-1', { status: 'cancelled', reason: 'Out of stock' } as any, 'admin-1')).resolves.toBeDefined();
+    });
+  });
+
   describe('rules', () => {
     it('refuses a change the state machine does not allow, before any stock is touched', async () => {
       const { service, inventory, prisma } = setup('placed');

@@ -49,7 +49,7 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 | 25 | My Addresses — see, edit, delete and choose the default address (Account > Addresses, and the pencil on the checkout list) | ✅ |
 | 26 | Ratings and reviews — "Reviews & Ratings" row on the product page, Reviews screen (average, star bars, verified reviews, load more), Write a Review for customers whose order was delivered; order items open their saree | ✅ |
 
-### Customer Website (Web) — 15 features + dark mode
+### Customer Website (Web) — 16 features + dark mode
 
 | # | Feature | Status |
 |---|---------|--------|
@@ -68,6 +68,7 @@ Juhar is an own-brand, direct-to-consumer (D2C) Sambalpuri fashion e-commerce pl
 | 13 | My Addresses (`/account/addresses`) — edit, delete, make default; the pencil on the checkout list opens the same edit page | ✅ |
 | 14 | Ratings and reviews on the product page — average and star bars, verified reviews (10 at a time), write one review and delete it again after a delivered order; order items link to their saree | ✅ |
 | 15 | Coming Soon page — while `COMING_SOON=true` every address shows the branded pre-launch page (logo, intro, Instagram, email); team access with `/?preview=<PREVIEW_SECRET>`; website only (see [Coming Soon page](#coming-soon-page-website)) | ✅ |
+| 16 | Same look as the app: wordmark header, floating tab bar, pill buttons, the app's empty-state pictures, product page with folding rows and Buy Now, Orders tabs, order tracking, cancel sheet with reasons, Account with Help & Information (see [Website redesign](docs/design/ui-specification.md)) | ✅ |
 
 ### Admin Panel (Web) — 18 features working
 
@@ -153,7 +154,7 @@ Open items as of 2026-11-22, grouped by urgency. The team tracker holds owners a
 | Database | PostgreSQL 16 + Prisma ORM |
 | Admin Panel | Next.js 14 (App Router) + TypeScript |
 | Auth | Phone OTP → JWT (15min access + 7d refresh) |
-| Payments | COD (pilot); Razorpay/Cashfree planned |
+| Payments | Cash on delivery, and online payment (UPI, cards, netbanking) with Razorpay: test keys while testing, live keys at launch. See [Online payment](docs/architecture/LLD.md#211-payments-module) |
 | Shipping | Manual entry (pilot); no courier API |
 | Monorepo | npm workspaces |
 | CI/CD | GitHub Actions — API, Web, Admin and Mobile jobs (see [Continuous Integration](#continuous-integration)) |

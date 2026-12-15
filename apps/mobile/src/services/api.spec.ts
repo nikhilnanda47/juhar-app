@@ -244,6 +244,29 @@ describe('mobile API client', () => {
   });
 });
 
+describe('mobile API client — online payment', () => {
+  const proof = { razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' };
+
+  it('starts a payment for the order and sends the checkout answer to the API to be checked', async () => {
+    serve((path) => (path.endsWith('/verify') ? ok({ orderId: 'o1', paymentStatus: 'success', status: 'placed' }) : ok({ razorpayOrderId: 'order_1' })));
+    const api = await signedIn('TOKEN-A');
+
+    await api.startPayment('o1');
+    const verified = await api.verifyPayment(proof);
+
+    expect(calls[0]).toMatchObject({ path: '/api/v1/payments/o1/initiate', auth: 'Bearer TOKEN-A' });
+    expect(calls[1]).toMatchObject({ path: '/api/v1/payments/verify', body: proof });
+    expect(verified.paymentStatus).toBe('success');
+  });
+
+  it('asks the API whether online payment is switched on', async () => {
+    serve(() => ok({ enabled: false, gateway: 'mock' }));
+    const api = await signedIn();
+    await expect(api.getPaymentConfig()).resolves.toEqual({ enabled: false, gateway: 'mock' });
+    expect(calls[0].path).toBe('/api/v1/payments/config');
+  });
+});
+
 describe('mobile API client — reviews', () => {
   it('getReviewSummary: GETs /api/v1/products/:slug/reviews/summary (public)', async () => {
     serve(() => ok({ average: 4.2, total: 6, breakdown: { 1: 0, 2: 1, 3: 0, 4: 2, 5: 3 } }));

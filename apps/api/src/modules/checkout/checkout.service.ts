@@ -6,6 +6,7 @@ import { Order, OrderItem } from '@prisma/client';
 import { asJson } from '../../common/audit/json';
 import { InventoryService } from '../inventory/inventory.service';
 import { CheckoutQuoteDto, PlaceOrderDto } from './dto';
+import { onlinePaymentsEnabled } from '../../config/payment-config';
 import { calculateShippingPaise, checkDelivery, generateOrderNumber, PaymentMode } from '@juhar/shared';
 
 @Injectable()
@@ -114,6 +115,10 @@ export class CheckoutService {
     });
     if (!address) throw new NotFoundException('ADDRESS_NOT_FOUND');
     this.ensureDeliverable(address.pinCode, dto.paymentMode);
+    // An online-payment order that could never be paid would only hold stock for 30 minutes and then be cancelled
+    if (dto.paymentMode === PaymentMode.UPI && !onlinePaymentsEnabled(process.env)) {
+      throw new BadRequestException('ONLINE_PAYMENTS_NOT_AVAILABLE');
+    }
 
     let replayed = false;
     const order = await this.prisma.$transaction(async (tx) => {

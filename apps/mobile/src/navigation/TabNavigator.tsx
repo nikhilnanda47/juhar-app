@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StackActions } from '@react-navigation/native';
+import { StackActions, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Home, Search, ShoppingCart, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,10 +18,12 @@ import ProductDetailScreen from '../screens/ProductDetailScreen';
 import ReviewsScreen from '../screens/ReviewsScreen';
 import WriteReviewScreen from '../screens/WriteReviewScreen';
 import CartScreen from '../screens/CartScreen';
+import CheckoutHeader from '../components/CheckoutHeader';
 import SelectAddressScreen from '../screens/SelectAddressScreen';
 import AddAddressScreen from '../screens/AddAddressScreen';
 import OrderReviewScreen from '../screens/OrderReviewScreen';
 import OrderSuccessScreen from '../screens/OrderSuccessScreen';
+import PaymentScreen from '../screens/PaymentScreen';
 import OrdersScreen from '../screens/OrdersScreen';
 import OrderDetailScreen from '../screens/OrderDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -64,9 +66,10 @@ function CartStackScreen() {
       headerBackTitle: '',
     }}>
       <CartStack.Screen name="CartView" component={CartScreen} options={{ headerShown: false }} />
-      <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ headerTitle: 'Delivery Address' }} />
-      <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={({ route }) => ({ headerTitle: route.params?.address ? 'Edit Address' : 'Add Address' })} />
-      <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ headerTitle: 'Order Review' }} />
+      <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
+      <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
+      <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={2} onBack={navigation.goBack} /> }} />
+      <CartStack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false, gestureEnabled: false }} />
       <CartStack.Screen name="OrderSuccess" component={OrderSuccessScreen} options={{ headerShown: false }} />
     </CartStack.Navigator>
   );
@@ -83,7 +86,8 @@ function OrdersStackScreen() {
       headerBackTitle: '',
     }}>
       <OrdersStack.Screen name="OrdersList" component={OrdersScreen} options={{ headerShown: false }} />
-      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ headerTitle: 'Order Details' }} />
+      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('OrdersList'))} /> }} />
+      <OrdersStack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false, gestureEnabled: false }} />
       <OrdersStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
       <OrdersStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />
       <OrdersStack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerTitle: 'Write a Review' }} />
@@ -104,7 +108,7 @@ function AccountStackScreen() {
       <AccountStack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
       <AccountStack.Screen name="Wishlist" component={WishlistScreen} options={{ headerShown: false }} />
       <AccountStack.Screen name="Addresses" component={ManageAddressesScreen} options={{ headerTitle: 'My Addresses' }} />
-      <AccountStack.Screen name="AddAddress" component={AddAddressScreen} options={({ route }) => ({ headerTitle: route.params?.address ? 'Edit Address' : 'Add Address' })} />
+      <AccountStack.Screen name="AddAddress" component={AddAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={navigation.goBack} /> }} />
     </AccountStack.Navigator>
   );
 }
@@ -245,7 +249,8 @@ export default function TabNavigator() {
         // A floating glass bar, drawn over the screens so what they scroll shows through it. Each screen leaves room for
         // it under its last item (see useTabBarOffset).
         tabBarBackground: () => <GlassTabBarBackground />,
-        tabBarStyle: {
+        // While Razorpay's checkout is open the bar is hidden: it would sit on top of the checkout's Pay button
+        tabBarStyle: getFocusedRouteNameFromRoute(route) === 'Payment' ? { display: 'none' } : {
           position: 'absolute',
           // start/end, not left/right: the library's own bar style sets start/end: 0, which on a phone wins over left/right
           // and would stretch the bar edge to edge.
@@ -312,8 +317,10 @@ export default function TabNavigator() {
             // Pop the Orders stack back to its root before switching to it,
             // so a ProductDetail pushed from OrderDetail doesn't persist across tab switches.
             const state = navigation.getState();
-            const ordersRoute = state?.routes?.find((r: { name: string; state?: { key?: string } }) => r.name === 'Orders');
-            if (ordersRoute?.state?.key) {
+            const ordersRoute = state?.routes?.find((r: { name: string; state?: { key?: string; routes?: unknown[] } }) => r.name === 'Orders');
+            // only when there is a screen to go back to: popping a stack that is already at its first screen is not handled
+            // by any navigator and shows a development warning
+            if (ordersRoute?.state?.key && (ordersRoute.state.routes?.length ?? 0) > 1) {
               navigation.dispatch({ ...StackActions.popToTop(), target: ordersRoute.state.key });
             }
             navigation.navigate('Orders');

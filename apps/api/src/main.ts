@@ -13,7 +13,10 @@ import { parseTrustProxy } from './config/trust-proxy';
 import { LocalStorage, STORAGE_PROVIDER } from './modules/media/storage';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true, // payment webhooks are signed over the exact bytes sent, so the raw body is kept next to the parsed one
+  });
 
   // Logging: LOG_LEVEL picks how much is written; every line carries the request ID and
   // phone numbers and tokens are masked (see common/logging)

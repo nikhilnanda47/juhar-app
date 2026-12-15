@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Heart, ArrowRight } from 'lucide-react-native';
+import { Heart, ArrowRight, ArrowLeft, Plus } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
@@ -12,13 +12,17 @@ import type { ScreenNavigation } from '../navigation/types';
 // The layout shared by the empty / logged-out screens of the tabs (empty Cart, Orders when logged out or with no orders):
 // the wordmark with the wishlist heart, the screen's title, a picture, a heading, one line of text and one big button,
 // with a faint ikat border along the bottom. The picture is passed in as `art` and told how big to be.
-export default function EmptyStateScreen({ title, heading, message, buttonLabel, onPress, art }: {
+// A screen that was opened from another one (the Wishlist) passes `onBack`: it gets a back arrow where the others have nothing,
+// and no wishlist heart (it would open the screen you are already on).
+export default function EmptyStateScreen({ title, heading, message, buttonLabel, onPress, art, onBack, buttonIcon = 'arrow' }: {
   title: string;          // the screen's own name, e.g. "Cart"
   heading: string;        // e.g. "Your cart is empty"
   message: string;
   buttonLabel: string;
   onPress: () => void;
   art: (size: number) => React.ReactNode;
+  onBack?: () => void;
+  buttonIcon?: 'arrow' | 'plus'; // an arrow after the label (the default), or a plus before it
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -39,17 +43,23 @@ export default function EmptyStateScreen({ title, heading, message, buttonLabel,
         </View>
       )}
       <View style={[styles.topBar, { paddingTop: topPad }]}>
-        <View style={styles.topSide} />
+        <View style={styles.topSide}>
+          {onBack && (
+            <TouchableOpacity style={[styles.heart, styles.back]} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back">
+              <ArrowLeft size={24} color={colors.primary} strokeWidth={1.75} />
+            </TouchableOpacity>
+          )}
+        </View>
         <Wordmark height={32} />
         <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
-          <TouchableOpacity
+          {!onBack && <TouchableOpacity
             style={styles.heart}
             onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
             accessibilityRole="button"
             accessibilityLabel="My wishlist"
           >
             <Heart size={26} color={colors.primary} strokeWidth={1.75} />
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
       </View>
       <Text style={styles.screenTitle} accessibilityRole="header">{title}</Text>
@@ -58,8 +68,9 @@ export default function EmptyStateScreen({ title, heading, message, buttonLabel,
         <Text style={styles.heading}>{heading}</Text>
         <Text style={styles.message}>{message}</Text>
         <TouchableOpacity style={styles.button} onPress={onPress} activeOpacity={0.85} accessibilityRole="button">
+          {buttonIcon === 'plus' && <Plus size={20} color={colors.white} strokeWidth={2} />}
           <Text style={styles.buttonText}>{buttonLabel}</Text>
-          <ArrowRight size={20} color={colors.white} strokeWidth={2} />
+          {buttonIcon === 'arrow' && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
         </TouchableOpacity>
       </View>
     </View>
@@ -75,6 +86,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   topSide: { width: 44 },
   heart: { width: 44, height: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  back: { alignItems: 'flex-start' },
   screenTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 24, color: colors.textPrimary, paddingHorizontal: spacing.margin, marginTop: spacing.sm },
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.margin },
   heading: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 29, color: colors.textPrimary, marginTop: spacing.lg, textAlign: 'center' },

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform,
 } from 'react-native';
@@ -8,6 +8,8 @@ import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, updateAddress, deleteAddress, referenceOf, messageOf, type Address } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
+import EmptyStateScreen from '../components/EmptyStateScreen';
+import EmptyAddressesArt from '../components/EmptyAddressesArt';
 import type { ScreenNavigation } from '../navigation/types';
 
 const MAX_ADDRESSES = 10; // the same limit the API enforces
@@ -16,7 +18,7 @@ interface Props { navigation: ScreenNavigation; }
 
 /** Account > Addresses: see, edit, delete and choose the default of the saved delivery addresses. */
 export default function ManageAddressesScreen({ navigation }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -62,8 +64,41 @@ export default function ManageAddressesScreen({ navigation }: Props) {
     }
   };
 
+  // With no addresses the screen is the full-page empty state, which has its own top bar, so the navigator's header is hidden
+  // (and also while loading, so it does not flash in and out)
+  const showEmptyState = !loading && !error && addresses.length === 0;
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: !loading && !showEmptyState });
+  }, [navigation, loading, showEmptyState]);
+
   if (loading) {
     return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
+  }
+
+  if (showEmptyState) {
+    return (
+      <EmptyStateScreen
+        title="Saved Addresses"
+        heading="No saved addresses yet"
+        message="Save your delivery address for a faster checkout experience."
+        buttonLabel="Add New Address"
+        buttonIcon="plus"
+        onPress={() => navigation.push('AddAddress')}
+        onBack={() => navigation.goBack()}
+        art={(artSize) => (
+          <EmptyAddressesArt
+            size={artSize}
+            primary={colors.primary}
+            accent={colors.accent}
+            backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+            backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+            cloth={isDark ? '#F2E6D4' : colors.white}
+            wall={isDark ? '#2A2421' : '#FFF6EE'}
+            leaf={isDark ? '#7A6448' : '#F0C494'}
+          />
+        )}
+      />
+    );
   }
 
   const full = addresses.length >= MAX_ADDRESSES;

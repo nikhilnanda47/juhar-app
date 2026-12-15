@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Heart, ShoppingBag, Trash2, Minus, Plus, Truck, ArrowRight, Leaf } from 'lucide-react';
+import Link from 'next/link';
+import { Heart, Trash2, Minus, Plus, Truck, ArrowRight, Info, Tag, CalendarDays } from 'lucide-react';
 import { loadToken, getCart, getProductBySlug, updateCartItem, removeCartItem, formatPaise, type CartResponse } from '@/lib/api';
 import { readLocalCart, saveLocalCart, type LocalCartItem } from '@/lib/cart-events';
 import { remainingForFreeShipping, shippingFor, shippingProgressPercent, useShippingRule } from '@/lib/shipping';
 import { useWishlist } from '@/lib/wishlist-context';
 import ProductImage from '@/components/ProductImage';
+import EmptyState from '@/components/EmptyState';
+import EmptyCartArt from '@/components/art/EmptyCartArt';
+import { useArtColors } from '@/components/art/useArtColors';
+import { DEFAULT_DELIVERY_DAYS, formatDeliveryRange } from '@/lib/delivery-dates';
 
 
 const getLocalCart = readLocalCart;
@@ -41,6 +46,8 @@ export default function CartPage() {
   const [wishlistBusy, setWishlistBusy] = useState<Set<string>>(new Set());
   const { rule, loaded: ruleLoaded } = useShippingRule();
   const { isSaved, toggleVariant } = useWishlist();
+  const art = useArtColors();
+  const [shippingInfoOpen, setShippingInfoOpen] = useState(false);
 
   const handleWishlistToggle = async (item: CartResponse['items'][number]) => {
     const variantId = item.variant.id;
@@ -50,7 +57,9 @@ export default function CartPage() {
       // The heart on the shop card is per saree, so a save needs to know which saree this colour is from.
       // Bags saved before the bag carried it look it up by the saree's page address.
       const productId = item.variant.productId || (await getProductBySlug(item.variant.productSlug)).id;
-      await toggleVariant(variantId, productId);
+      // "Move to Wishlist": save the colour (if it is not saved yet), then take it out of the cart. If the save fails it stays in the cart.
+      if (!isSaved(variantId)) await toggleVariant(variantId, productId);
+      await handleRemove(item.id);
     } catch { /* could not look it up: nothing was saved, the heart stays as it was */ }
     setWishlistBusy((prev) => { const next = new Set(prev); next.delete(variantId); return next; });
   };
@@ -102,12 +111,13 @@ export default function CartPage() {
 
   if (!cart || cart.items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] px-margin text-center">
-        <ShoppingBag size={48} className="text-text-tertiary mb-4" strokeWidth={1.5} />
-        <h2 className="section-title mb-2">Your bag is empty</h2>
-        <p className="font-sans text-body-md text-text-secondary mb-6">Browse our collection and add something you love.</p>
-        <button onClick={() => router.push('/shop')} className="btn-outline px-8">Start Shopping</button>
-      </div>
+      <EmptyState
+        art={<EmptyCartArt size={260} {...art} basketFill="rgba(255,255,255,0.75)" />}
+        heading="Your cart is empty"
+        message="Explore our collections and find a saree you'll love."
+        buttonLabel="Start Shopping"
+        href="/shop"
+      />
     );
   }
 
@@ -116,94 +126,87 @@ export default function CartPage() {
   const totalPaise = cart.subtotalPaise + (shippingPaise ?? 0);
   const freeShippingMet = shippingPaise === 0;
   const shippingProgress = rule ? shippingProgressPercent(cart.subtotalPaise, rule) : 0;
+  const totalSavings = cart.items.reduce((sum, item) => {
+    const compare = item.variant.compareAtPaise || item.variant.pricePaise;
+    return sum + (compare - item.variant.pricePaise) * item.quantity;
+  }, 0) + (rule && shippingPaise === 0 ? rule.flatPaise : 0); // free shipping saves the flat charge
+  const itemsLabel = `${cart.itemCount} ${cart.itemCount === 1 ? 'item' : 'items'}`;
+  const delivery = formatDeliveryRange(new Date(), DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max);
 
   return (
-    <div className="page-container lg:grid lg:grid-cols-[1fr_380px] lg:gap-8 lg:py-8">
+    <div className="page-container pb-8 lg:grid lg:grid-cols-[1fr_400px] lg:gap-8 lg:py-8">
       <div>
-        <h1 className="font-sans text-title-sm text-text-primary mb-4 pt-4 lg:pt-0">My Bag ({cart.itemCount})</h1>
+        <h1 className="page-title text-[24px] mb-4 pt-2 lg:pt-0">Cart ({cart.itemCount})</h1>
 
-        {/* Shipping meter */}
-        {rule && <div className="card mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Truck size={16} className="text-accent" strokeWidth={2} />
-              <span className="font-sans text-body-sm text-accent font-medium">
-                {freeShippingMet ? 'Free delivery unlocked!' : `₹${(remainingForFreeShipping(cart.subtotalPaise, rule) / 100).toLocaleString('en-IN')} more for free shipping`}
-              </span>
+        {/* Free shipping meter */}
+        {rule && (
+          <div className="rounded-xl bg-accent/10 p-4 mb-4">
+            <div className="flex items-center gap-3">
+              <Truck size={30} className="text-brand shrink-0" strokeWidth={1.4} />
+              <p className="font-sans text-body-md text-text-primary">
+                {freeShippingMet
+                  ? 'Free shipping unlocked!'
+                  : <>Add <b>{formatPaise(remainingForFreeShipping(cart.subtotalPaise, rule))}</b> more to unlock free shipping.</>}
+              </p>
+            </div>
+            <div className="w-full h-2 bg-surface rounded-full overflow-hidden mt-3">
+              <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${Math.max(shippingProgress, 3)}%` }} />
+            </div>
+            <div className="flex justify-between mt-2 font-sans text-label-sm text-text-secondary">
+              <span>{formatPaise(cart.subtotalPaise)} / {formatPaise(rule.freeAbovePaise)}</span>
+              <span>Free Shipping at {formatPaise(rule.freeAbovePaise)}</span>
             </div>
           </div>
-          <div className="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
-            <div className="h-full bg-accent rounded-full transition-all" style={{ width: `${shippingProgress}%` }} />
-          </div>
-        </div>}
+        )}
 
         {/* Items */}
         {cart.items.map((item) => {
-          const discount = item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise
-            ? Math.round((1 - item.variant.pricePaise / item.variant.compareAtPaise) * 100) : null;
+          const hasCompare = !!item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise;
           return (
             <div key={item.id} className="card mb-3">
               <div className="flex gap-3">
-                <div className="relative w-20 h-[106px] rounded-lg bg-surface-container-low overflow-hidden shrink-0">
+                <Link href={`/shop/${item.variant.productSlug}`} className="relative w-24 h-32 rounded-xl bg-surface-container-low overflow-hidden shrink-0">
                   <ProductImage src={item.variant.imageUrl} alt={item.variant.productTitle} />
-                </div>
+                </Link>
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between gap-2">
-                    <p className="font-sans text-body-md text-text-primary font-semibold truncate">{item.variant.productTitle}</p>
-                    <button onClick={() => handleRemove(item.id)}>
-                      <Trash2 size={18} className="text-text-tertiary hover:text-error transition-colors" strokeWidth={1.5} />
+                    <Link href={`/shop/${item.variant.productSlug}`} className="font-serif text-[17px] leading-snug text-text-primary line-clamp-2">{item.variant.productTitle}</Link>
+                    <button onClick={() => handleRemove(item.id)} aria-label={`Remove ${item.variant.productTitle}`} className="shrink-0 h-7">
+                      <Trash2 size={20} className="text-brand" strokeWidth={1.6} />
                     </button>
                   </div>
-                  <p className="font-sans text-body-sm text-text-secondary mt-0.5">
-                    {[item.variant.color ? `Color: ${item.variant.color}` : null, item.variant.name].filter(Boolean).join(' • ')}
+                  <p className="font-sans text-body-sm text-text-secondary mt-1">
+                    {[item.variant.color ? `Colour: ${item.variant.color}` : null, item.variant.name].filter(Boolean).join(' • ')}
                   </p>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="font-sans text-price-md text-text-primary">{formatPaise(item.variant.pricePaise)}</span>
-                    {item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise && (
-                      <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(item.variant.compareAtPaise)}</span>
-                    )}
-                    {discount && <span className="font-sans text-label-sm text-primary">{discount}% off</span>}
+                  <div className="flex items-baseline gap-2 mt-1.5">
+                    <span className="font-sans text-[18px] font-bold text-text-primary">{formatPaise(item.variant.pricePaise)}</span>
+                    {hasCompare && <span className="font-sans text-body-sm text-text-tertiary line-through">{formatPaise(item.variant.compareAtPaise!)}</span>}
                   </div>
+                  {item.isAvailable ? (
+                    <p className="flex items-center gap-1.5 font-sans text-body-sm text-text-secondary mt-1.5">
+                      <CalendarDays size={14} strokeWidth={1.6} /> Estimated delivery: {delivery}
+                    </p>
+                  ) : (
+                    <p className="font-sans text-body-sm text-error font-semibold mt-1.5">Out of stock</p>
+                  )}
                 </div>
               </div>
-              {/* Stepper + Wishlist */}
-              <div className="flex items-center justify-between mt-3 pt-2 border-t border-border">
-                <div className="flex items-center bg-surface-container-low rounded-lg">
-                  <button
-                    className="w-8 h-8 flex items-center justify-center"
-                    onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
-                    disabled={updating === item.id}
-                  >
+              <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
+                <div className="flex items-center border border-border rounded-full">
+                  <button className="w-10 h-9 flex items-center justify-center" aria-label="Decrease quantity"
+                    onClick={() => handleUpdateQty(item.id, item.quantity - 1)} disabled={updating === item.id}>
                     <Minus size={14} className="text-text-primary" />
                   </button>
-                  <span className="w-8 text-center font-sans text-body-md font-semibold">
-                    {updating === item.id ? '…' : item.quantity}
-                  </span>
-                  <button
-                    className="w-8 h-8 flex items-center justify-center"
-                    onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
-                    disabled={updating === item.id}
-                  >
+                  <span className="w-8 text-center font-sans text-body-md font-semibold">{updating === item.id ? '…' : item.quantity}</span>
+                  <button className="w-10 h-9 flex items-center justify-center" aria-label="Increase quantity"
+                    onClick={() => handleUpdateQty(item.id, item.quantity + 1)} disabled={updating === item.id}>
                     <Plus size={14} className="text-text-primary" />
                   </button>
                 </div>
-                <button
-                  onClick={() => handleWishlistToggle(item)}
-                  disabled={wishlistBusy.has(item.variant.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
-                    isSaved(item.variant.id)
-                      ? 'text-primary'
-                      : 'text-text-tertiary hover:text-text-secondary'
-                  }`}
-                >
-                  <Heart
-                    size={15}
-                    strokeWidth={1.5}
-                    fill={isSaved(item.variant.id) ? 'currentColor' : 'none'}
-                  />
-                  <span className="font-sans text-body-sm font-medium">
-                    {isSaved(item.variant.id) ? 'Saved' : 'Save to Wishlist'}
-                  </span>
+                <button onClick={() => handleWishlistToggle(item)} disabled={wishlistBusy.has(item.variant.id)}
+                  className="flex items-center gap-1.5 text-brand disabled:opacity-50">
+                  <Heart size={16} strokeWidth={1.6} />
+                  <span className="font-sans text-body-sm font-semibold">Move to Wishlist</span>
                 </button>
               </div>
             </div>
@@ -211,45 +214,59 @@ export default function CartPage() {
         })}
       </div>
 
-      {/* Price summary sidebar (desktop) / bottom section (mobile) */}
-      <div className="lg:sticky lg:top-20 lg:self-start">
+      {/* Price details (beside the list on a wide screen, below it on a phone) */}
+      <div className="lg:sticky lg:top-24 lg:self-start lg:pt-11">
         <div className="card">
-          <h3 className="font-sans text-title-sm text-text-primary mb-3">Price Details ({cart.itemCount} Items)</h3>
-          <div className="flex justify-between mb-2">
-            <span className="font-sans text-body-md text-text-secondary">Subtotal</span>
+          <h3 className="font-serif text-[18px] text-text-primary mb-3">Price Details</h3>
+          <div className="flex justify-between mb-2.5">
+            <span className="font-sans text-body-md text-text-secondary">Subtotal <span className="text-body-sm">({itemsLabel})</span></span>
             <span className="font-sans text-body-md text-text-primary">{formatPaise(cart.subtotalPaise)}</span>
           </div>
-          <div className="flex justify-between mb-2">
-            <span className="font-sans text-body-md text-text-secondary">Shipping</span>
-            <span className={`font-sans text-body-md ${shippingPaise === 0 ? 'text-accent font-semibold' : 'text-text-primary'}`}>
+          <div className="flex justify-between mb-2.5">
+            <span className="font-sans text-body-md text-text-secondary flex items-center gap-1.5">
+              Shipping
+              <button onClick={() => setShippingInfoOpen((v) => !v)} aria-label="About shipping charges" aria-expanded={shippingInfoOpen}>
+                <Info size={16} className="text-brand" strokeWidth={1.8} />
+              </button>
+            </span>
+            <span className={`font-sans text-body-md ${shippingPaise === 0 ? 'text-success font-semibold' : 'text-text-primary'}`}>
               {shippingPaise === null ? 'At checkout' : shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}
             </span>
           </div>
+          {shippingInfoOpen && (
+            <p className="font-sans text-body-sm text-text-secondary mb-2.5">
+              {rule
+                ? `Delivery is free on orders of ${formatPaise(rule.freeAbovePaise)} or more. Below that it is ${formatPaise(rule.flatPaise)}.`
+                : 'The delivery charge is shown at checkout.'}
+            </p>
+          )}
           <div className="h-px bg-border my-3" />
           <div className="flex justify-between items-start">
             <div>
-              <p className="font-sans text-title-sm text-text-primary">Total Amount</p>
+              <p className="font-sans text-title-sm text-text-primary">Total Payable</p>
               <p className="font-sans text-body-sm text-text-tertiary">{shippingPaise === null ? 'Shipping is added at checkout' : 'Inclusive of all taxes'}</p>
             </div>
-            <span className="font-serif text-price-lg text-text-primary">{formatPaise(totalPaise)}</span>
+            <span className="font-sans text-[22px] font-bold text-text-primary">{formatPaise(totalPaise)}</span>
           </div>
-          {freeShippingMet && (
-            <div className="flex items-center gap-2 bg-surface-container-low rounded-lg p-2.5 mt-3">
-              <Leaf size={16} className="text-accent" />
-              <span className="font-sans text-body-sm text-accent font-medium">Free shipping applied</span>
-            </div>
-          )}
-          <button
-            onClick={() => {
-              if (!loggedIn) { router.push('/account'); return; }
-              router.push('/checkout/address');
-            }}
-            className="btn-primary w-full mt-4"
-          >
-            Proceed to Checkout
-            <ArrowRight size={18} />
-          </button>
         </div>
+
+        {totalSavings > 0 && (
+          <div className="flex items-center gap-2.5 rounded-xl bg-success/10 text-success p-3 mt-3">
+            <Tag size={20} strokeWidth={1.6} />
+            <span className="font-sans text-body-md">You&apos;re saving {formatPaise(totalSavings)} on this order.</span>
+          </div>
+        )}
+
+        <button
+          onClick={() => {
+            if (!loggedIn) { router.push('/account'); return; }
+            router.push('/checkout/address');
+          }}
+          className="btn-primary w-full mt-4 gap-2.5"
+        >
+          Proceed to Checkout · {formatPaise(totalPaise)}
+          <ArrowRight size={20} />
+        </button>
       </div>
     </div>
   );

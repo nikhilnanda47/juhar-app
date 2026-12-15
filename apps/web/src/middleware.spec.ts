@@ -40,7 +40,7 @@ describe('coming soon gate: switch on', () => {
     },
   );
 
-  it.each(['/privacy', '/terms', '/data-deletion', '/privacy/'])('keeps the public legal page %s open', (path) => {
+  it.each(['/privacy', '/terms', '/data-deletion', '/privacy/', '/faq', '/about', '/faq/'])('keeps the public page %s open', (path) => {
     expect(passesThrough(middleware(req(path)))).toBe(true);
     expect(middleware(req(path)).headers.get('x-robots-tag')).toBeNull();
   });

@@ -5,7 +5,7 @@ const SWATCHES: Record<string, string> = {
   orange: '#EE8A2B', brown: '#7B4B2A', cream: '#F6EBD0', ivory: '#F8F2E0', gold: '#C9A24B', mustard: '#D9A520',
   navy: '#1C2A5A', teal: '#1E8C8C', turquoise: '#2DB5B0', magenta: '#C2185B', olive: '#6B7A2A', rust: '#B4521F',
   peach: '#F5B895', lavender: '#B9A4DB', silver: '#C4C4C4', violet: '#6A3FA0', coral: '#F0705C',
-  emerald: '#1B8A5A', indigo: '#3F3A8C', 'sky blue': '#6EB6E8',
+  emerald: '#1B8A5A', indigo: '#3F3A8C', sapphire: '#1F3A93', 'sky blue': '#6EB6E8',
   'peacock blue': '#1B4965', 'forest green': '#283618', 'deep maroon': '#6E2334',
 };
 

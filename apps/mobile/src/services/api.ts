@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notifyCartChanged } from './cartEvents';
 import { notifyAuthChanged } from './authEvents';
 import { resolveApiBase } from './apiBase';
+import type { PaymentProof, PaymentStart } from './razorpay';
 
 // The server address is a setting of each build (EXPO_PUBLIC_API_URL; see apiBase.ts and eas.json).
 // Expo replaces `process.env.EXPO_PUBLIC_API_URL` when it bundles, so it has to be written exactly like this.
@@ -549,12 +550,16 @@ export interface OrderItem {
   productSlug?: string | null;
   /** the small photo of the saree; the reply to placing an order has none, the order page does */
   imageUrl?: string | null;
+  /** the colour that was bought, so "Buy Again" can put it back in the bag */
+  variantId?: string | null;
 }
 
 export interface OrderShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  /** the courier's own page for this parcel, when the shop saved one */
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
@@ -583,6 +588,8 @@ export interface Order {
   deliveredAt?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  /** who cancelled a cancelled order: the customer, or the shop */
+  cancelledBy?: 'customer' | 'shop' | 'system' | null;
   createdAt: string;
 }
 
@@ -642,6 +649,25 @@ export async function placeOrder(input: {
   const order = await request<Order>('/api/v1/orders', { method: 'POST', body: JSON.stringify(input) });
   notifyCartChanged(); // placing an order empties the cart
   return order;
+}
+
+// ── Online payment ──
+
+/** Is online payment switched on? (When it is not, the checkout only offers cash on delivery.) */
+export async function getPaymentConfig(): Promise<{ enabled: boolean; gateway: string }> {
+  return request<{ enabled: boolean; gateway: string }>('/api/v1/payments/config');
+}
+
+/** Start paying for an online-payment order: the API creates the payment with Razorpay and returns what the checkout needs. */
+export async function startPayment(orderId: string): Promise<PaymentStart> {
+  await loadToken();
+  return request<PaymentStart>(`/api/v1/payments/${orderId}/initiate`, { method: 'POST' });
+}
+
+/** Hand the checkout's answer to the API, which checks the signature before it marks the order paid. */
+export async function verifyPayment(proof: PaymentProof): Promise<{ orderId: string; paymentStatus: string; status: string }> {
+  await loadToken();
+  return request('/api/v1/payments/verify', { method: 'POST', body: JSON.stringify(proof) });
 }
 
 export async function cancelOrder(id: string, reason: string): Promise<Order> {

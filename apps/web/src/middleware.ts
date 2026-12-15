@@ -16,8 +16,8 @@ const COOKIE = 'juhar_preview';
 const LANDING = '/coming-soon';
 
 // Public documents that must open for anyone, even while the store is closed (Meta and other services check these links
-// when an app is set up, and the law asks for them to be available). The legal pages live in app/(legal).
-const ALWAYS_OPEN = ['/privacy', '/terms', '/data-deletion'];
+// when an app is set up, and the law asks for them to be available). The legal, FAQ and About pages live in app/(legal) (the mobile app links to them).
+const ALWAYS_OPEN = ['/privacy', '/terms', '/data-deletion', '/faq', '/about'];
 
 export function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;

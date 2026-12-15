@@ -98,23 +98,36 @@
     @apply max-w-mobile mx-auto min-h-screen relative;
   }
 
-  /* Card with shadow matching mobile mockups */
+  /* Card: white surface, soft 14px corners, hairline border (same as the app) */
   .card {
     @apply bg-surface rounded-xl p-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-border;
   }
 
-  /* Primary CTA button */
+  /* Primary CTA: a burgundy pill, like the app's buttons */
   .btn-primary {
-    @apply h-12 bg-primary hover:bg-primary-dark text-white font-sans font-semibold text-body-md rounded-lg
+    @apply h-[52px] px-6 bg-primary hover:bg-primary-dark text-white font-sans font-semibold text-body-lg rounded-full
            flex items-center justify-center gap-2 transition-all duration-200 shadow-sm
-           active:scale-[0.98];
+           active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
   }
 
-  /* Outline button */
+  /* Outline button: burgundy outline pill */
   .btn-outline {
-    @apply h-12 border border-primary text-primary font-sans font-semibold text-body-md rounded-lg
+    @apply h-[52px] px-6 border-[1.5px] border-primary text-primary dark:text-[#D9909F] dark:border-[#D9909F] font-sans font-semibold text-body-lg rounded-full
            flex items-center justify-center gap-2 transition-all duration-200
-           hover:bg-primary hover:text-white active:scale-[0.98];
+           hover:bg-primary/5 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /* Page title: serif, normal text colour (not burgundy), like the app's screen titles */
+  .page-title {
+    @apply font-serif text-headline-lg-mobile lg:text-headline-lg text-text-primary;
+  }
+
+  /* Burgundy that stays readable on the dark surfaces */
+  .text-brand { @apply text-primary dark:text-[#D9909F]; }
+
+  /* Round tinted icon tile used in the cards */
+  .icon-tile {
+    @apply w-11 h-11 rounded-xl bg-primary/10 text-brand flex items-center justify-center shrink-0;
   }
 
   /* Section title */

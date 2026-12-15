@@ -5,10 +5,15 @@ import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { OrderStatus } from '@juhar/shared';
 
 export class OrderQueryDto extends PaginationDto {
-  @ApiPropertyOptional({ enum: OrderStatus })
+  @ApiPropertyOptional({
+    enum: OrderStatus,
+    description: 'One status, or several separated by commas (for example "placed,confirmed,dispatched,shipped")',
+  })
   @IsOptional()
-  @IsEnum(OrderStatus)
-  status?: OrderStatus;
+  // "placed,confirmed" becomes ['placed', 'confirmed']; a single status stays a single status
+  @Transform(({ value }) => (typeof value === 'string' && value.includes(',') ? value.split(',').map((v) => v.trim()) : value))
+  @IsEnum(OrderStatus, { each: true })
+  status?: OrderStatus | OrderStatus[];
 }
 
 export class AdminOrderQueryDto extends PaginationDto {

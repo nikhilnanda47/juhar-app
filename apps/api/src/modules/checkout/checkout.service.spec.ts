@@ -79,6 +79,19 @@ describe('CheckoutService', () => {
   });
   afterEach(() => jest.useRealTimers());
 
+  describe('online payment', () => {
+    const prev = { ...process.env };
+    afterEach(() => { process.env = { ...prev }; });
+
+    it('refuses an online-payment order when online payment is not switched on', async () => {
+      process.env.NODE_ENV = 'production';
+      process.env.PAYMENT_GATEWAY = 'mock';
+      const { service, prisma } = setup([item()]);
+      await expect(service.placeOrder('user-1', placeDto({ paymentMode: 'upi' }))).rejects.toThrow('ONLINE_PAYMENTS_NOT_AVAILABLE');
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getQuote', () => {
     it('only accepts an address that belongs to the customer', async () => {
       const { service, prisma } = setup([item()], { address: null });

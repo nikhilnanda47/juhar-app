@@ -1,18 +1,18 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import {
-  Trash2, Heart, Minus, Plus, Package,
-  ChevronLeft, Truck, ArrowRight, Leaf,
+  Trash2, Heart, Minus, Plus, Truck, ArrowRight, CalendarDays, Info, Tag,
 } from 'lucide-react-native';
-import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
-import RefreshButton from '../components/RefreshButton';
+import Wordmark from '../components/Wordmark';
+import IkatMotif from '../components/IkatMotif';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import EmptyStateScreen from '../components/EmptyStateScreen';
@@ -32,6 +32,7 @@ import {
   getLocalCart, updateLocalCartItem, removeLocalCartItem,
   localCartToResponse,
 } from '../services/localCart';
+import { formatDeliveryRange, DEFAULT_DELIVERY_DAYS } from '../services/deliveryDates';
 import { remainingForFreeShipping, shippingFor, shippingProgressPercent, useShippingRule } from '../services/shipping';
 import { useLatest } from '../utils/hooks';
 import type { ScreenNavigation } from '../navigation/types';
@@ -40,8 +41,11 @@ export default function CartScreen() {
   const navigation = useNavigation<ScreenNavigation>();
   const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const brand = isDark ? '#D9909F' : colors.primary; // burgundy that stays readable on the dark surfaces
+  const [shippingInfoOpen, setShippingInfoOpen] = useState(false);
   const topPad = useTopPadding(48);
+  const { width: windowWidth } = useWindowDimensions();
   const [cart, setCart] = useState<CartResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the bag could not be loaded
@@ -49,6 +53,7 @@ export default function CartScreen() {
   const [updating, setUpdating] = useState<string | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
   const { rule, loaded: ruleLoaded } = useShippingRule();
+  const { isSaved, toggleVariant } = useWishlist();
 
   const checkAndLoad = async () => {
     const hasToken = await loadToken();
@@ -94,6 +99,20 @@ export default function CartScreen() {
       }
     } catch {}
     setUpdating(null);
+  };
+
+  // "Move to Wishlist": save the colour on the wishlist (unless it is already there), then take it out of the bag.
+  // If it could not be saved, it stays in the bag.
+  const handleMoveToWishlist = async (item: CartItemResponse) => {
+    try {
+      if (!isSaved(item.variant.id)) {
+        // the heart on the shop card is per saree, so a save needs to know which saree this colour is from; bags saved before
+        // the bag carried it look it up by the saree's page address
+        const productId = item.variant.productId || (await getProductBySlug(item.variant.productSlug)).id;
+        await toggleVariant(item.variant.id, productId);
+      }
+    } catch { return; /* nothing was saved: the saree stays in the bag */ }
+    await handleRemove(item.id);
   };
 
   const handleRemove = async (itemId: string) => {
@@ -153,43 +172,60 @@ export default function CartScreen() {
     return sum + (compare - item.variant.pricePaise) * item.quantity;
   }, 0) + (rule && shippingPaise === 0 ? rule.flatPaise : 0); // free shipping saves the flat charge
 
+  const count = cart.itemCount;
+  const itemsLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
+  const remaining = rule ? remainingForFreeShipping(cart.subtotalPaise, rule) : 0;
+  const checkout = () => {
+    if (!loggedIn) { navigation.navigate('Account'); return; }
+    navigation.navigate('SelectAddress');
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 + tabOffset }]}
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadCart(); }} tintColor={colors.primary} />}
       >
-        {/* Header */}
-        <View style={[styles.header, { paddingTop: topPad }]}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-              <ChevronLeft size={20} color={colors.textPrimary} strokeWidth={2} />
+        {/* Top bar: the wordmark in the middle and the wishlist heart on the right */}
+        <View style={[styles.topBar, { paddingTop: topPad }]}>
+          <View style={styles.topSide} />
+          <Wordmark height={32} />
+          <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
+            <TouchableOpacity
+              style={styles.heartBtn}
+              onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
+              accessibilityRole="button"
+              accessibilityLabel="My wishlist"
+            >
+              <Heart size={26} color={brand} strokeWidth={1.75} />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>My Bag ({cart.itemCount})</Text>
           </View>
-          <RefreshButton onRefresh={loadCart} />
         </View>
+        <Text style={styles.pageTitle} accessibilityRole="header">Cart ({count})</Text>
 
-        {/* Free Shipping Meter */}
-        {rule && <View style={styles.shippingMeter}>
-          <View style={styles.shippingRow}>
-            <View style={styles.shippingLeft}>
-              <Truck size={16} color={colors.accent} strokeWidth={2} />
+        {/* Free shipping meter */}
+        {rule && (
+          <View style={styles.shippingMeter}>
+            <View style={styles.shippingRow}>
+              <Truck size={34} color={brand} strokeWidth={1.4} />
               <Text style={styles.shippingText}>
                 {freeShippingMet
-                  ? 'Free delivery unlocked!'
-                  : `${formatPaise(remainingForFreeShipping(cart.subtotalPaise, rule))} more for free shipping`
-                }
+                  ? 'Free shipping unlocked!'
+                  : <>Add <Text style={styles.shippingBold}>{formatPaise(remaining)}</Text> more to unlock free shipping.</>}
               </Text>
             </View>
-            {freeShippingMet && <Text style={styles.shippingGoal}>{formatPaise(rule.freeAbovePaise)} met</Text>}
+            <View style={styles.progressBar}>
+              <View style={[styles.progressFill, { width: `${Math.max(shippingProgress, 3)}%` }]} />
+            </View>
+            <View style={styles.progressLabels}>
+              <Text style={styles.progressLeft}>{formatPaise(cart.subtotalPaise)} / {formatPaise(rule.freeAbovePaise)}</Text>
+              <Text style={styles.progressRight}>Free Shipping at {formatPaise(rule.freeAbovePaise)}</Text>
+            </View>
           </View>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${shippingProgress}%` }]} />
-          </View>
-        </View>}
+        )}
 
-        {/* Cart Items */}
+        {/* Cart items */}
         {cart.items.map((item) => (
           <CartItemCard
             key={item.id}
@@ -198,292 +234,244 @@ export default function CartScreen() {
             onIncrement={() => handleUpdateQty(item.id, item.quantity + 1)}
             onDecrement={() => handleUpdateQty(item.id, item.quantity - 1)}
             onRemove={() => handleRemove(item.id)}
+            onMoveToWishlist={() => handleMoveToWishlist(item)}
           />
         ))}
 
-        {/* Price Details */}
+        {/* Price details */}
         <View style={styles.priceCard}>
-          <Text style={styles.priceCardTitle}>Price Details ({cart.itemCount} Items)</Text>
-          <PriceRow label={`Subtotal (${cart.itemCount} items)`} value={formatPaise(cart.subtotalPaise)} colors={colors} />
-          <PriceRow
-            label="Shipping"
-            value={shippingPaise === null ? 'At checkout' : shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}
-            valueColor={shippingPaise === 0 ? colors.accent : undefined}
-            colors={colors}
-          />
+          <Text style={styles.priceCardTitle} accessibilityRole="header">Price Details</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Subtotal <Text style={styles.priceLabelSmall}>({itemsLabel})</Text></Text>
+            <Text style={styles.priceValue}>{formatPaise(cart.subtotalPaise)}</Text>
+          </View>
+          <View style={styles.priceRow}>
+            <View style={styles.priceLabelRow}>
+              <Text style={styles.priceLabel}>Shipping</Text>
+              <TouchableOpacity
+                onPress={() => setShippingInfoOpen((v) => !v)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="About shipping charges"
+                accessibilityState={{ expanded: shippingInfoOpen }}
+              >
+                <Info size={18} color={brand} strokeWidth={1.75} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.priceValue, shippingPaise === 0 && { color: colors.success, fontFamily: 'DMSans-SemiBold' }]}>
+              {shippingPaise === null ? 'At checkout' : shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}
+            </Text>
+          </View>
+          {shippingInfoOpen && (
+            <Text style={styles.shippingInfo}>
+              {rule
+                ? `Delivery is free on orders of ${formatPaise(rule.freeAbovePaise)} or more. Below that it is ${formatPaise(rule.flatPaise)}.`
+                : 'The delivery charge is shown at checkout.'}
+            </Text>
+          )}
           <View style={styles.priceDivider} />
           <View style={styles.totalRow}>
-            <View>
-              <Text style={styles.totalLabel}>Total Amount</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.totalLabel}>Total Payable</Text>
               <Text style={styles.totalTaxNote}>{shippingPaise === null ? 'Shipping is added at checkout' : 'Inclusive of all taxes'}</Text>
             </View>
             <Text style={styles.totalValue}>{formatPaise(totalPaise)}</Text>
           </View>
-          {freeShippingMet && (
-            <View style={styles.freeShipNote}>
-              <Leaf size={16} color={colors.accent} strokeWidth={2} />
-              <Text style={styles.freeShipText}>Free shipping applied on orders above {formatPaise(rule!.freeAbovePaise)}</Text>
-            </View>
-          )}
         </View>
 
-        <View style={{ height: 100 + tabOffset }} />
+        {totalSavings > 0 && (
+          <View style={styles.savingsNote}>
+            <Tag size={22} color={colors.success} strokeWidth={1.6} />
+            <Text style={styles.savingsText}>You're saving {formatPaise(totalSavings)} on this order.</Text>
+          </View>
+        )}
+
+        {/* Checkout */}
+        <TouchableOpacity style={styles.checkoutBtn} activeOpacity={0.85} onPress={checkout} accessibilityRole="button">
+          <Text style={styles.checkoutBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            Proceed to Checkout · {formatPaise(totalPaise)}
+          </Text>
+          <ArrowRight size={20} color={colors.white} strokeWidth={2} />
+        </TouchableOpacity>
+
+        {/* the faint ikat border, running edge to edge under the button */}
+        <View style={styles.border} pointerEvents="none">
+          {Array.from({ length: Math.ceil(windowWidth / 44) + 1 }, (_, i) => (
+            <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />
+          ))}
+        </View>
       </ScrollView>
 
-      {/* Sticky Bottom Bar */}
-      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
-        <View style={styles.stickyLeft}>
-          <Text style={styles.stickyLabel}>PAYABLE TOTAL</Text>
-          <View style={styles.stickyPriceRow}>
-            <Text style={styles.stickyPrice}>{formatPaise(totalPaise)}</Text>
-            {totalSavings > 0 && (
-              <Text style={styles.stickySaved}>Saved {formatPaise(totalSavings)}</Text>
-            )}
-          </View>
-        </View>
-        <TouchableOpacity
-          style={styles.checkoutBtn}
-          activeOpacity={0.85}
-          onPress={() => {
-            if (!loggedIn) {
-              navigation.navigate('Account');
-              return;
-            }
-            navigation.navigate('SelectAddress');
-          }}
-        >
-          <Text style={styles.checkoutBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Proceed to Checkout</Text>
-          <ArrowRight size={18} color={colors.white} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }
 
 function CartItemCard({
-  item, updating, onIncrement, onDecrement, onRemove,
+  item, updating, onIncrement, onDecrement, onRemove, onMoveToWishlist,
 }: {
   item: CartItemResponse; updating: boolean;
-  onIncrement: () => void; onDecrement: () => void; onRemove: () => void;
+  onIncrement: () => void; onDecrement: () => void; onRemove: () => void; onMoveToWishlist: () => void;
 }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const { isSaved, toggleVariant } = useWishlist();
-  const [wishlistBusy, setWishlistBusy] = useState(false);
-  const saved = isSaved(item.variant.id);
-  const discount = item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise
-    ? Math.round((1 - item.variant.pricePaise / item.variant.compareAtPaise) * 100) : null;
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const brand = isDark ? '#D9909F' : colors.primary;
+  const [moving, setMoving] = useState(false);
+  const hasCompare = !!item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise;
+  const detail = [item.variant.color ? `Colour: ${item.variant.color}` : null, item.variant.name].filter(Boolean).join(' • ');
 
-  const handleWishlist = async () => {
-    if (wishlistBusy) return;
-    setWishlistBusy(true);
-    try {
-      // The heart on the shop card is per saree, so a save needs to know which saree this colour is from.
-      // Bags saved before the bag carried it look it up by the saree's page address.
-      const productId = item.variant.productId || (await getProductBySlug(item.variant.productSlug)).id;
-      await toggleVariant(item.variant.id, productId);
-    } catch { /* could not look it up: nothing was saved, the heart stays as it was */ }
-    setWishlistBusy(false);
+  const move = async () => {
+    if (moving) return;
+    setMoving(true);
+    await onMoveToWishlist();
+    setMoving(false);
   };
 
   return (
     <View style={styles.itemCard}>
       <View style={styles.itemRow}>
-        {/* Thumbnail */}
         <View style={styles.itemThumb}>
-          <View style={styles.thumbPlaceholder}>
-            <ProductImage uri={item.variant.imageUrl} alt={item.variant.productTitle} />
-          </View>
+          <ProductImage uri={item.variant.imageUrl} alt={item.variant.productTitle} />
         </View>
 
-        {/* Details */}
         <View style={styles.itemDetails}>
           <View style={styles.itemTitleRow}>
-            <Text style={styles.itemTitle} numberOfLines={1}>{item.variant.productTitle}</Text>
-            <TouchableOpacity onPress={onRemove} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Trash2 size={18} color={colors.textTertiary} strokeWidth={1.5} />
+            <Text style={styles.itemTitle} numberOfLines={2}>{item.variant.productTitle}</Text>
+            <TouchableOpacity onPress={onRemove} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={`Remove ${item.variant.productTitle} from cart`}>
+              <Trash2 size={22} color={brand} strokeWidth={1.5} />
             </TouchableOpacity>
           </View>
-          <Text style={styles.itemVariant}>
-            {[item.variant.color ? `Color: ${item.variant.color}` : null, item.variant.name].filter(Boolean).join(' • ')}
-          </Text>
+          {!!detail && <Text style={styles.itemVariant}>{detail}</Text>}
           <View style={styles.itemPriceRow}>
             <Text style={styles.itemPrice}>{formatPaise(item.variant.pricePaise)}</Text>
-            {item.variant.compareAtPaise && item.variant.compareAtPaise > item.variant.pricePaise && (
-              <Text style={styles.itemCompare}>{formatPaise(item.variant.compareAtPaise)}</Text>
-            )}
-            {discount && <Text style={styles.itemDiscount}>{discount}% off</Text>}
+            {hasCompare && <Text style={styles.itemCompare}>{formatPaise(item.variant.compareAtPaise!)}</Text>}
           </View>
           <View style={styles.deliveryRow}>
-            <Package size={14} color={colors.accent} strokeWidth={2} />
-            <Text style={styles.deliveryText}>Delivery by 5–7 days</Text>
+            <CalendarDays size={18} color={colors.textSecondary} strokeWidth={1.5} />
+            <Text style={styles.deliveryText} numberOfLines={2}>
+              Estimated delivery: <Text style={styles.deliveryBold}>{formatDeliveryRange(new Date(), DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max)}</Text>
+            </Text>
           </View>
         </View>
       </View>
 
-      {/* Action Row */}
       <View style={styles.actionRow}>
         <View style={styles.stepper}>
-          <TouchableOpacity
-            style={styles.stepBtn}
-            onPress={onDecrement}
-            disabled={updating}
-          >
-            <Minus size={14} color={colors.textPrimary} strokeWidth={2} />
+          <TouchableOpacity style={styles.stepBtn} onPress={onDecrement} disabled={updating} accessibilityRole="button" accessibilityLabel="Decrease quantity">
+            <Minus size={18} color={colors.textPrimary} strokeWidth={2} />
           </TouchableOpacity>
           <Text style={styles.stepQty}>{updating ? '…' : item.quantity}</Text>
-          <TouchableOpacity style={styles.stepBtn} onPress={onIncrement} disabled={updating}>
-            <Plus size={14} color={colors.textPrimary} strokeWidth={2} />
+          <TouchableOpacity style={styles.stepBtn} onPress={onIncrement} disabled={updating} accessibilityRole="button" accessibilityLabel="Increase quantity">
+            <Plus size={18} color={colors.textPrimary} strokeWidth={2} />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
-          style={[styles.wishlistLink, wishlistBusy && { opacity: 0.5 }]}
-          onPress={handleWishlist}
-          disabled={wishlistBusy}
+          style={[styles.wishlistLink, moving && { opacity: 0.5 }]}
+          onPress={move}
+          disabled={moving}
+          accessibilityRole="button"
+          accessibilityLabel={`Move ${item.variant.productTitle} to wishlist`}
         >
-          <Heart
-            size={16}
-            color={saved ? colors.primary : colors.textTertiary}
-            fill={saved ? colors.primary : 'none'}
-            strokeWidth={1.5}
-          />
-          <Text style={[styles.wishlistText, saved && { color: colors.primary }]}>
-            {saved ? 'Saved' : 'Save to Wishlist'}
-          </Text>
+          <Heart size={20} color={brand} strokeWidth={1.6} />
+          <Text style={styles.wishlistText}>Move to Wishlist</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-function PriceRow({ label, value, valueColor, colors }: { label: string; value: string; valueColor?: string; colors: ColorPalette }) {
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.priceRow}>
-      <Text style={styles.priceLabel}>{label}</Text>
-      <Text style={[styles.priceValue, valueColor ? { color: valueColor, fontFamily: 'DMSans-SemiBold' } : {}]}>{value}</Text>
-    </View>
-  );
-}
-
-const createStyles = (colors: ColorPalette) => StyleSheet.create({
+const createStyles = (colors: ColorPalette, isDark = false) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { paddingHorizontal: spacing.margin, paddingBottom: 140 },
+  scrollContent: { paddingHorizontal: spacing.margin },
   center: {
     flex: 1, justifyContent: 'center', alignItems: 'center',
     backgroundColor: colors.background, paddingHorizontal: spacing.xl, gap: 8,
   },
-  primaryBtn: {
-    marginTop: spacing.md, backgroundColor: colors.primary,
-    borderRadius: 6, paddingVertical: 12, paddingHorizontal: 32,
-  },
-  primaryBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
-  outlineBtn: {
-    marginTop: spacing.md, borderWidth: 1, borderColor: colors.primary,
-    borderRadius: 6, paddingVertical: 12, paddingHorizontal: 32,
-  },
-  outlineBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
 
-  // Header
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingTop: 48, paddingBottom: spacing.sm,
+  // Top bar and title
+  topBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: spacing.sm,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceMuted,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  headerTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
+  topSide: { width: 44 },
+  heartBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  pageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 24, color: colors.textPrimary, marginTop: spacing.sm, marginBottom: spacing.md },
 
-  // Free Shipping Meter
+  // Free shipping meter
   shippingMeter: {
-    backgroundColor: colors.surface, padding: spacing.md, borderRadius: borderRadius.md,
-    marginBottom: spacing.md,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    backgroundColor: isDark ? 'rgba(181,149,107,0.10)' : 'rgba(232,150,110,0.10)',
+    paddingVertical: 16, paddingHorizontal: 16, borderRadius: 16, marginBottom: spacing.md,
   },
-  shippingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  shippingLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
-  shippingText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.accent },
-  shippingGoal: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.accent },
-  progressBar: { width: '100%', height: 6, backgroundColor: colors.surfaceMuted, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: colors.accent, borderRadius: 3 },
+  shippingRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 },
+  shippingText: { flex: 1, fontFamily: 'DMSans-Medium', fontSize: 15, lineHeight: 21, color: colors.textPrimary },
+  shippingBold: { fontFamily: 'DMSans-Bold' },
+  progressBar: { height: 8, backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.07)', borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 4 },
+  progressLabels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 8 },
+  progressLeft: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary },
+  progressRight: { fontFamily: 'DMSans-Medium', fontSize: 13, color: isDark ? '#D9909F' : colors.primary, flexShrink: 1, textAlign: 'right' },
 
-  // Item Card
+  // Item card
   itemCard: {
-    backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md,
-    marginBottom: spacing.gutter,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    backgroundColor: colors.surface, borderRadius: 16, padding: 14, marginBottom: spacing.md,
+    borderWidth: 1, borderColor: colors.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  itemRow: { flexDirection: 'row', gap: 12 },
-  itemThumb: { width: 80, height: 106, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.placeholder },
-  thumbPlaceholder: { flex: 1, backgroundColor: colors.placeholder },
-  itemDetails: { flex: 1 },
-  itemTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 4 },
-  itemTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.textPrimary, flex: 1, letterSpacing: -0.2 },
-  itemVariant: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  itemPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
-  itemPrice: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.3 },
-  itemCompare: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textTertiary, textDecorationLine: 'line-through' },
-  itemDiscount: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.primary, marginLeft: 4 },
-  deliveryRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  deliveryText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
+  itemRow: { flexDirection: 'row', gap: 14 },
+  itemThumb: { width: 96, height: 124, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.placeholder },
+  itemDetails: { flex: 1, minWidth: 0 },
+  itemTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  itemTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 16, lineHeight: 22, color: colors.textPrimary, flex: 1 },
+  itemVariant: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+  itemPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 },
+  itemPrice: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary },
+  itemCompare: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textTertiary, textDecorationLine: 'line-through' },
+  deliveryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 },
+  deliveryText: { flex: 1, fontFamily: 'DMSans-Regular', fontSize: 12.5, lineHeight: 17, color: colors.textPrimary },
+  deliveryBold: { fontFamily: 'DMSans-SemiBold' },
 
-  // Action Row
-  actionRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: 10, paddingTop: 8, paddingHorizontal: 8, paddingVertical: 6,
-    backgroundColor: colors.surfaceAlt, borderRadius: 8,
-  },
+  // Quantity and move to wishlist
+  actionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, gap: 8 },
   stepper: {
-    flexDirection: 'row', alignItems: 'center', height: 32,
-    backgroundColor: colors.surface, borderRadius: 6, paddingHorizontal: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 2, elevation: 1,
+    flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.borderMedium,
+    backgroundColor: colors.surface, overflow: 'hidden',
   },
-  stepBtn: { width: 28, height: 28, justifyContent: 'center', alignItems: 'center' },
-  stepQty: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.textPrimary, width: 32, textAlign: 'center' },
-  wishlistLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  wishlistText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textTertiary, letterSpacing: 0.2 },
+  stepBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  stepQty: {
+    fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, width: 44, height: 44, lineHeight: 44, textAlign: 'center',
+    borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border,
+  },
+  wishlistLink: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, flexShrink: 1 },
+  wishlistText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: isDark ? '#D9909F' : colors.primary },
 
-
-  // Price Card
+  // Price details
   priceCard: {
-    backgroundColor: colors.surface, padding: spacing.md, borderRadius: borderRadius.md,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    backgroundColor: colors.surface, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  priceCardTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, marginBottom: 10, letterSpacing: -0.2 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  priceLabel: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
-  priceValue: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
-  priceDivider: { height: 1, backgroundColor: colors.surfaceMuted, marginVertical: 8 },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingTop: 4 },
-  totalLabel: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.textPrimary },
-  totalTaxNote: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textTertiary, marginTop: 2 },
-  totalValue: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary },
-  freeShipNote: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.surfaceAlt, padding: 10, borderRadius: 8, marginTop: 10,
-  },
-  freeShipText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.accent },
+  priceCardTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary, marginBottom: 12 },
+  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  priceLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  priceLabel: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textSecondary },
+  priceLabelSmall: { fontSize: 12.5 },
+  priceValue: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary },
+  shippingInfo: { fontFamily: 'DMSans-Regular', fontSize: 12.5, lineHeight: 18, color: colors.textSecondary, marginBottom: 12 },
+  priceDivider: { height: 1, backgroundColor: colors.border, marginVertical: 6 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, gap: 8 },
+  totalLabel: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary },
+  totalTaxNote: { fontFamily: 'DMSans-Regular', fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
+  totalValue: { fontFamily: 'DMSans-Bold', fontSize: 22, color: colors.textPrimary },
 
-  // Sticky Bar
-  stickyBar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.stickyBar,
-    paddingHorizontal: spacing.margin, paddingVertical: 12, paddingBottom: 28,
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 5,
+  // Savings
+  savingsNote: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: spacing.md, paddingVertical: 14, paddingHorizontal: 16,
+    borderRadius: 14, backgroundColor: colors.statusDeliveredBg,
   },
-  stickyLeft: { flexShrink: 0 },
-  stickyLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 10, color: colors.textTertiary, letterSpacing: 1.5 },
-  // the saving sits under the price (not beside it): side by side they took most of the bar and squeezed the button
-  stickyPriceRow: { flexDirection: 'column', alignItems: 'flex-start' },
-  stickyPrice: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary },
-  stickySaved: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent },
+  savingsText: { flex: 1, fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.statusDeliveredText },
+
+  // Checkout button and ikat border
+  border: { marginTop: spacing.lg, marginHorizontal: -spacing.margin, flexDirection: 'row', opacity: 0.4, overflow: 'hidden', height: 44 },
   checkoutBtn: {
-    flex: 1, minWidth: 150, height: 48, borderRadius: 6, backgroundColor: colors.primary, paddingHorizontal: 10,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    height: 52, borderRadius: 26, backgroundColor: colors.primary, paddingHorizontal: 16, marginTop: spacing.lg,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
   },
-  checkoutBtnText: { flexShrink: 1, fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
+  checkoutBtnText: { flexShrink: 1, fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white },
 });

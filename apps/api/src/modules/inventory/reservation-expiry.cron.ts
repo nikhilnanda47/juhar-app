@@ -43,6 +43,21 @@ export class ReservationExpiryCron {
             where: { id: reservation.id },
             data: { status: 'expired' },
           });
+
+          // An online-payment order whose 30 minutes ran out unpaid is cancelled: its stock is back on the shelf, so the
+          // order can no longer be honoured. (A payment that still arrives later is marked for refund.)
+          if (reservation.orderId) {
+            await tx.order.updateMany({
+              where: {
+                id: reservation.orderId, status: 'placed', paymentMode: 'upi',
+                paymentStatus: { in: ['pending', 'initiated', 'failed'] },
+              },
+              data: {
+                status: 'cancelled', paymentStatus: 'expired', cancelledAt: new Date(),
+                cancellationReason: 'Payment was not completed in time',
+              },
+            });
+          }
         });
         released++;
       } catch (err) {
