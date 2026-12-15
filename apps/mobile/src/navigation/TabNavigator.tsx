@@ -18,6 +18,7 @@ import ProductDetailScreen from '../screens/ProductDetailScreen';
 import ReviewsScreen from '../screens/ReviewsScreen';
 import WriteReviewScreen from '../screens/WriteReviewScreen';
 import CartScreen from '../screens/CartScreen';
+import CheckoutHeader from '../components/CheckoutHeader';
 import SelectAddressScreen from '../screens/SelectAddressScreen';
 import AddAddressScreen from '../screens/AddAddressScreen';
 import OrderReviewScreen from '../screens/OrderReviewScreen';
@@ -64,9 +65,9 @@ function CartStackScreen() {
       headerBackTitle: '',
     }}>
       <CartStack.Screen name="CartView" component={CartScreen} options={{ headerShown: false }} />
-      <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ headerTitle: 'Delivery Address' }} />
+      <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={({ route }) => ({ headerTitle: route.params?.address ? 'Edit Address' : 'Add Address' })} />
-      <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ headerTitle: 'Order Review' }} />
+      <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={2} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="OrderSuccess" component={OrderSuccessScreen} options={{ headerShown: false }} />
     </CartStack.Navigator>
   );

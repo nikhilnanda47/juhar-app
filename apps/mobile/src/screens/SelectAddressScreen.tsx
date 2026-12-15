@@ -1,21 +1,25 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator,
+  ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { MapPin, Plus, Phone, Pencil, ShieldCheck, ArrowRight, Leaf } from 'lucide-react-native';
+import { Plus, Phone, Pencil, ShieldCheck, ArrowRight, Leaf } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, type Address } from '../services/api';
+import EmptyAddressesArt from '../components/EmptyAddressesArt';
+import IkatMotif from '../components/IkatMotif';
 import type { ScreenNavigation } from '../navigation/types';
 
 interface Props { navigation: ScreenNavigation; }
 
 export default function SelectAddressScreen({ navigation }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { width, height } = useWindowDimensions();
+  const artSize = Math.min(230, Math.round(width * 0.58));
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,23 +44,33 @@ export default function SelectAddressScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Section Header */}
-        <View style={styles.sectionHeader}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitle}>Saved Addresses</Text>
-            <Text style={styles.sectionSub}>Select where your parcel should be delivered</Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Text style={styles.countText}>{addresses.length} PLACES</Text>
-          </View>
+      {/* a faint ikat border along the bottom of the empty screen (left out on a short screen, where it would cross the button) */}
+      {addresses.length === 0 && height >= 720 && (
+        <View style={[styles.border, { bottom: tabOffset + 4 }]} pointerEvents="none">
+          {Array.from({ length: Math.ceil(width / 44) + 1 }, (_, i) => (
+            <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />
+          ))}
         </View>
+      )}
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Title */}
+        <Text style={styles.pageTitle} accessibilityRole="header">Delivery Address</Text>
+        <Text style={styles.pageSub}>Choose where you'd like your order delivered.</Text>
 
         {addresses.length === 0 ? (
           <View style={styles.empty}>
-            <MapPin size={48} color={colors.textTertiary} strokeWidth={1.5} />
-            <Text style={styles.emptyTitle}>No saved addresses</Text>
-            <Text style={styles.emptySubtext}>Add a delivery address to continue</Text>
+            <EmptyAddressesArt
+              size={artSize}
+              primary={colors.primary}
+              accent={colors.accent}
+              backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+              backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+              cloth={isDark ? '#F2E6D4' : colors.white}
+              wall={isDark ? '#2A2421' : '#FFF6EE'}
+              leaf={isDark ? '#7A6448' : '#F0C494'}
+            />
+            <Text style={styles.emptyTitle}>No saved addresses yet</Text>
+            <Text style={styles.emptySubtext}>Add a delivery address to continue with your order.</Text>
           </View>
         ) : (
           addresses.map((addr) => {
@@ -105,7 +119,7 @@ export default function SelectAddressScreen({ navigation }: Props) {
                 <View style={styles.deliveryStrip}>
                   <View style={styles.deliveryStripLeft}>
                     <Leaf size={14} color={colors.accent} strokeWidth={2} />
-                    <Text style={styles.deliveryStripText}>Cotton muslin wrapped dispatch</Text>
+                    <Text style={styles.deliveryStripText} numberOfLines={1}>Cotton muslin wrapped dispatch</Text>
                   </View>
                   <Text style={styles.deliveryEst}>Est. 5-7 Days</Text>
                 </View>
@@ -115,14 +129,15 @@ export default function SelectAddressScreen({ navigation }: Props) {
         )}
 
         <TouchableOpacity
-          style={styles.addBtn}
+          style={addresses.length === 0 ? styles.addBtnPrimary : styles.addBtn}
           onPress={() => navigation.push('AddAddress')}
+          accessibilityRole="button"
         >
-          <Plus size={20} color={colors.primary} strokeWidth={2} />
-          <Text style={styles.addBtnText}>Add New Address</Text>
+          <Plus size={20} color={addresses.length === 0 ? colors.white : colors.primary} strokeWidth={2} />
+          <Text style={addresses.length === 0 ? styles.addBtnPrimaryText : styles.addBtnText}>Add New Address</Text>
         </TouchableOpacity>
 
-        <View style={styles.assuranceNote}>
+        {addresses.length > 0 && <View style={styles.assuranceNote}>
           <ShieldCheck size={20} color={colors.accent} strokeWidth={1.5} />
           <View style={{ flex: 1 }}>
             <Text style={styles.assuranceTitle}>Handcrafted Saree Packaging</Text>
@@ -130,7 +145,7 @@ export default function SelectAddressScreen({ navigation }: Props) {
               Each Sambalpuri weave arrives inside a signature unbleached kora cloth cover with its certified weaver provenance card.
             </Text>
           </View>
-        </View>
+        </View>}
 
         <View style={{ height: 100 + tabOffset }} />
       </ScrollView>
@@ -145,6 +160,7 @@ export default function SelectAddressScreen({ navigation }: Props) {
           <TouchableOpacity
             style={styles.deliverBtn}
             onPress={() => navigation.navigate('OrderReview', { addressId: selected })}
+            accessibilityRole="button"
           >
             <Text style={styles.deliverBtnText}>Deliver Here</Text>
             <ArrowRight size={18} color={colors.white} strokeWidth={2} />
@@ -157,24 +173,16 @@ export default function SelectAddressScreen({ navigation }: Props) {
 
 const createStyles = (colors: ColorPalette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { padding: spacing.margin, paddingBottom: 140 },
+  scrollContent: { paddingHorizontal: spacing.margin, paddingTop: spacing.sm, paddingBottom: 140 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
 
-  empty: { alignItems: 'center', paddingVertical: 60, gap: 8 },
-  emptyTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary, marginTop: spacing.md },
-  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
+  pageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 34, color: colors.textPrimary, textAlign: 'center', marginTop: spacing.sm },
+  pageSub: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: spacing.lg },
+  border: { position: 'absolute', left: 0, right: 0, height: 44, flexDirection: 'row', overflow: 'hidden', opacity: 0.16 },
 
-  sectionHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-    marginBottom: spacing.md,
-  },
-  sectionTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  sectionSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  countBadge: {
-    backgroundColor: colors.accentBg, paddingHorizontal: 8, paddingVertical: 4,
-    borderRadius: borderRadius.full,
-  },
-  countText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 1.5 },
+  empty: { alignItems: 'center', paddingTop: spacing.md, paddingBottom: spacing.lg },
+  emptyTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 29, color: colors.textPrimary, marginTop: spacing.lg, textAlign: 'center' },
+  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8, textAlign: 'center', maxWidth: 340 },
 
   addrCard: {
     backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md,
@@ -211,9 +219,9 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     marginTop: 14, paddingTop: 10, paddingHorizontal: 10, paddingVertical: 6,
     backgroundColor: colors.surfaceAlt, borderRadius: 8,
   },
-  deliveryStripLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  deliveryStripLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   deliveryStripText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textSecondary, letterSpacing: 0.3 },
-  deliveryEst: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.primary },
+  deliveryEst: { flexShrink: 0, marginLeft: 8, fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.primary },
 
   addBtn: {
     width: '100%', height: 48, flexDirection: 'row',
@@ -221,6 +229,11 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     backgroundColor: colors.surfaceAlt, borderRadius: 8,
     marginBottom: spacing.md,
   },
+  addBtnPrimary: {
+    alignSelf: 'stretch', height: 50, borderRadius: 25, backgroundColor: colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: spacing.md,
+  },
+  addBtnPrimaryText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
   addBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.primary, letterSpacing: -0.2 },
 
   assuranceNote: {
@@ -243,7 +256,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   stickyLabel: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
   stickyValue: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.textPrimary },
   deliverBtn: {
-    width: '100%', height: 48, borderRadius: 8,
+    width: '100%', height: 50, borderRadius: 25,
     backgroundColor: colors.primary, flexDirection: 'row',
     justifyContent: 'center', alignItems: 'center', gap: 8,
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,

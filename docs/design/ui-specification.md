@@ -1140,6 +1140,13 @@ Three public pages on the website, outside the shop frame (own plain header and 
 - Address cards: hairline border, 12px radius, white bg
 - No tab bar (checkout flow)
 
+**Redesigned to the mockup (`SelectAddressScreen`, `CheckoutHeader`; the sketch above is the older layout):**
+- **Checkout header (`components/CheckoutHeader.tsx`):** a burgundy back arrow on the left, the centred wordmark, and under it the three-step progress "1 Address, 2 Review, 3 Payment": circles joined by lines, the current step filled in burgundy with its label in burgundy, steps already passed show a tick, steps to come are outlined and grey. It replaces the navigation header on Select Address (step 1) and on Order Review (step 2, `TabNavigator`); Order Review's own content is not redesigned yet, and Payment (cash on delivery, the only option today) is chosen on the Order Review screen, so step 3 is not a separate screen yet. The back arrow goes one screen back.
+- **Title:** a centred serif "Delivery Address" (normal text colour, not burgundy) with "Choose where you'd like your order delivered." under it. This replaces "Saved Addresses / N PLACES".
+- **No saved addresses:** the same drawn house picture as the empty Saved Addresses screen (`EmptyAddressesArt`), the serif heading "No saved addresses yet", "Add a delivery address to continue with your order." and a full-width filled pill "+ Add New Address" (opens Add Address). A faint ikat border runs along the bottom above the tab bar (left out on screens shorter than 720px). The screen scrolls on a short phone.
+- **With addresses:** the cards, the radio, the Default badge and the edit pencil are as before; "Add New Address" stays the quiet secondary button, and the "Handcrafted Saree Packaging" note shows only here. The sticky "Deliver to: Home (768001)" bar's button is now a pill like the other primary buttons.
+- The tab bar still shows on these screens (the "No tab bar" line above is out of date).
+
 ---
 
 ### 13.14 Checkout — Add Address (Screen 14)
