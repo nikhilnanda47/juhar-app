@@ -35,3 +35,14 @@ export function homeBannerUrl(index: number, mediaBase?: string | null): string 
   if (index < 0 || index >= HOME_BANNER_COUNT) return null;
   return siteMediaUrl(`home/banner-${index + 1}.jpg`, mediaBase);
 }
+
+/**
+ * For now, every saree that has no photo of its own (and every photo that cannot be loaded) shows the first Home banner
+ * picture instead of a grey box. Set this to false to go back to the plain placeholder box.
+ */
+export const BANNER_AS_PLACEHOLDER = true;
+
+/** The picture shown in place of a missing saree photo, or null when it is switched off or no media address is set. */
+export function placeholderPhotoUrl(mediaBase?: string | null): string | null {
+  return BANNER_AS_PLACEHOLDER ? homeBannerUrl(0, mediaBase) : null;
+}

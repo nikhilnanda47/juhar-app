@@ -328,6 +328,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         <View style={styles.heroWrap}>
           <View style={styles.heroImage} onLayout={(e) => setHeroWidth(e.nativeEvent.layout.width)}>
             <View style={styles.heroPlaceholder} />
+            {photos.length === 0 && <ProductImage uri={null} alt={product?.title ?? 'Saree'} />}
             {photos.length > 0 && heroWidth > 0 && (
               <ScrollView
                 ref={heroScroll}

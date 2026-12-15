@@ -1,4 +1,4 @@
-import { welcomePhotoUrl } from './siteMedia';
+import { welcomePhotoUrl, placeholderPhotoUrl } from './siteMedia';
 
 describe('welcomePhotoUrl', () => {
   it('points at welcome/slide-N.jpg in the media bucket', () => {
@@ -35,5 +35,14 @@ describe('homeBannerUrl', () => {
     expect(homeBannerUrl(0, undefined)).toBeNull();
     expect(homeBannerUrl(0, 'nope')).toBeNull();
     expect(homeBannerUrl(3, 'https://media.juhar.co.in')).toBeNull();
+  });
+});
+
+describe('placeholderPhotoUrl', () => {
+  it('is the first Home banner picture, shown for a saree with no photo of its own', () => {
+    expect(placeholderPhotoUrl('https://pub-abc.r2.dev')).toBe('https://pub-abc.r2.dev/home/banner-1.jpg');
+  });
+  it('is null when no media address is set', () => {
+    expect(placeholderPhotoUrl(undefined)).toBeNull();
   });
 });
