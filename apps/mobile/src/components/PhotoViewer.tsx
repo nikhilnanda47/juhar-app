@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { photoToShow } from '../services/siteMedia';
 
 interface Props {
   visible: boolean;
@@ -43,7 +44,7 @@ export default function PhotoViewer({ visible, photos, startIndex, title, onClos
           {photos.map((p, i) => (
             <View key={p.id} style={{ width, height, justifyContent: 'center' }}>
               <Image
-                source={{ uri: p.url }}
+                source={{ uri: photoToShow(p.url, process.env.EXPO_PUBLIC_MEDIA_URL) ?? p.url }}
                 style={{ width, height: height * 0.8 }}
                 resizeMode="contain"
                 accessible

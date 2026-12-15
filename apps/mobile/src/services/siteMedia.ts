@@ -37,12 +37,17 @@ export function homeBannerUrl(index: number, mediaBase?: string | null): string 
 }
 
 /**
- * For now, every saree that has no photo of its own (and every photo that cannot be loaded) shows the first Home banner
- * picture instead of a grey box. Set this to false to go back to the plain placeholder box.
+ * For now, the first Home banner picture is shown in place of EVERY saree photo (the sample pictures in the database
+ * are not wanted on screen yet), and in place of a missing one. Set this to false to show each saree's own photos again.
  */
-export const BANNER_AS_PLACEHOLDER = true;
+export const BANNER_FOR_ALL_PHOTOS = true;
 
-/** The picture shown in place of a missing saree photo, or null when it is switched off or no media address is set. */
+/** The stand-in picture (the first Home banner), or null when it is switched off or no media address is set. */
 export function placeholderPhotoUrl(mediaBase?: string | null): string | null {
-  return BANNER_AS_PLACEHOLDER ? homeBannerUrl(0, mediaBase) : null;
+  return BANNER_FOR_ALL_PHOTOS ? homeBannerUrl(0, mediaBase) : null;
+}
+
+/** The address to show for a saree photo whose own address is `url`: the stand-in while it is switched on, else `url`. */
+export function photoToShow(url: string | null | undefined, mediaBase?: string | null): string | null {
+  return placeholderPhotoUrl(mediaBase) ?? url ?? null;
 }

@@ -1,4 +1,4 @@
-import { welcomePhotoUrl, placeholderPhotoUrl } from './siteMedia';
+import { welcomePhotoUrl, placeholderPhotoUrl, photoToShow } from './siteMedia';
 
 describe('welcomePhotoUrl', () => {
   it('points at welcome/slide-N.jpg in the media bucket', () => {
@@ -39,10 +39,21 @@ describe('homeBannerUrl', () => {
 });
 
 describe('placeholderPhotoUrl', () => {
-  it('is the first Home banner picture, shown for a saree with no photo of its own', () => {
+  it('is the first Home banner picture, shown in place of the saree photos', () => {
     expect(placeholderPhotoUrl('https://pub-abc.r2.dev')).toBe('https://pub-abc.r2.dev/home/banner-1.jpg');
   });
   it('is null when no media address is set', () => {
     expect(placeholderPhotoUrl(undefined)).toBeNull();
+  });
+});
+
+describe('photoToShow', () => {
+  it('shows the banner instead of the saree photo while the stand-in is on', () => {
+    expect(photoToShow('https://x/p/1.jpg', 'https://pub-abc.r2.dev')).toBe('https://pub-abc.r2.dev/home/banner-1.jpg');
+    expect(photoToShow(null, 'https://pub-abc.r2.dev')).toBe('https://pub-abc.r2.dev/home/banner-1.jpg');
+  });
+  it('keeps the saree photo when no media address is set (nothing to stand in with)', () => {
+    expect(photoToShow('https://x/p/1.jpg', undefined)).toBe('https://x/p/1.jpg');
+    expect(photoToShow(undefined, undefined)).toBeNull();
   });
 });
