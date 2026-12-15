@@ -20,27 +20,23 @@ const PICTURE_MIN = 200;
 const IKAT_BAND = require('../../assets/welcome/ikat-band.png');
 const IKAT_ASPECT = 1170 / 200;
 
-// The photos are loaded from the media bucket (see services/siteMedia.ts). Each slide's `photo` is the built-in
-// placeholder shown until the bucket's photo is set up, or if it cannot be loaded.
+// The photos are loaded from the media bucket (see services/siteMedia.ts).
 const MEDIA_BASE = process.env.EXPO_PUBLIC_MEDIA_URL;
 
 const SLIDES = [
   {
     headline: 'Rooted in Tradition',
     body: 'Discover the timeless beauty of Sambalpuri sarees, woven with generations of skill and heritage.',
-    photo: require('../../assets/welcome/slide-1.jpg'),
     photoAlt: 'A weaver working at a handloom in Western Odisha',
   },
   {
     headline: 'A World of Sambalpuri',
     body: 'Discover a wide collection of Sambalpuri sarees, from everyday elegance to timeless festive weaves.',
-    photo: require('../../assets/welcome/slide-2.jpg'),
     photoAlt: 'Folded Sambalpuri sarees in red, black, mustard and green',
   },
   {
     headline: 'Tradition at\nYour Doorstep',
     body: 'Shop your favourite Sambalpuri sarees from the comfort of your home, delivered right to your doorstep.',
-    photo: require('../../assets/welcome/slide-3.jpg'),
     photoAlt: 'A woman in a Sambalpuri saree browsing on her phone at home',
   },
 ];
@@ -125,7 +121,7 @@ export default function WelcomeScreen({ onComplete }: Props) {
             key={i}
             style={[styles.slideVisual, { opacity: fadeAnims[i], zIndex: i === current ? 1 : 0 }]}
           >
-            <BucketPhoto remoteUrl={welcomePhotoUrl(i, MEDIA_BASE)} fallback={s.photo} style={styles.slidePhoto} alt={s.photoAlt} />
+            <BucketPhoto remoteUrl={welcomePhotoUrl(i, MEDIA_BASE)} style={styles.slidePhoto} alt={s.photoAlt} />
           </Animated.View>
         ))}
       </View>

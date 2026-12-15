@@ -1,7 +1,7 @@
 // Pictures the app shows that are not saree photos (the Welcome screens, the Home banner) come from the media bucket
 // (Cloudflare R2), like every other picture, so they can be replaced without a new app build. The bucket's public
 // address is the build setting EXPO_PUBLIC_MEDIA_URL (the same value the API has as MEDIA_PUBLIC_URL, no trailing slash).
-// Until it is set, or if a picture cannot be loaded, the placeholder that ships inside the app is shown instead.
+// Until it is set, or if a picture cannot be loaded, a soft placeholder box is shown instead (no photo ships inside the app).
 //
 // Bucket keys:  welcome/slide-1.jpg .. slide-3.jpg   (Welcome screens)
 //               home/banner-1.jpg  .. banner-3.jpg   (Home banner)

@@ -1,28 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { Image, type ImageSourcePropType, type ImageStyle, type StyleProp } from 'react-native';
+import { Image, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import { useTheme } from '../theme';
 
 /**
- * A picture from the media bucket with a built-in placeholder behind it: the bucket's picture when there is an address
- * for it, and the placeholder that ships inside the app when there is none or the picture cannot be loaded, so the
- * space is never empty (see services/siteMedia.ts).
+ * A picture from the media bucket (see services/siteMedia.ts). While there is no address for it, or when it cannot be
+ * loaded, a soft placeholder box takes its place, so the space is never empty and never a broken-image icon.
  */
-export default function BucketPhoto({ remoteUrl, fallback, style, alt }: {
+export default function BucketPhoto({ remoteUrl, style, alt }: {
   remoteUrl: string | null;
-  fallback: ImageSourcePropType;
   style?: StyleProp<ImageStyle>;
   alt: string;
 }) {
+  const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [remoteUrl]); // a new address gets a fresh try
-  const source = remoteUrl && !failed ? { uri: remoteUrl } : fallback;
+
+  if (!remoteUrl || failed) {
+    return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: colors.placeholder }]} />;
+  }
   return (
     <Image
-      source={source}
+      source={{ uri: remoteUrl }}
       style={style}
       resizeMode="cover"
       accessibilityLabel={alt}
       accessible
-      onError={() => { if (remoteUrl) setFailed(true); }}
+      onError={() => setFailed(true)}
     />
   );
 }

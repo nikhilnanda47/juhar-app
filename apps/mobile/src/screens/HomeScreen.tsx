@@ -27,7 +27,7 @@ import Wordmark from '../components/Wordmark';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import type { ScreenNavigation } from '../navigation/types';
 
-// The banner pictures come from the media bucket (see services/siteMedia.ts); `photo` is the placeholder that ships in the app.
+// The banner pictures come from the media bucket (see services/siteMedia.ts).
 const MEDIA_BASE = process.env.EXPO_PUBLIC_MEDIA_URL;
 
 // The banner: a few slides, swiped sideways. (Slides 2 and 3 are first drafts of the wording.)
@@ -36,21 +36,18 @@ const BANNERS = [
     eyebrow: 'ROOTED IN TRADITION',
     title: 'Discover the Beauty of Sambalpuri',
     cta: 'Explore Collection',
-    photo: require('../../assets/home/banner-1.jpg'),
     alt: 'A woman in a red and black Sambalpuri saree',
   },
   {
     eyebrow: 'NEW ARRIVALS',
     title: 'Fresh from the Loom',
     cta: 'See What’s New',
-    photo: require('../../assets/home/banner-2.jpg'),
     alt: 'Folded Sambalpuri sarees in red, black, mustard and green',
   },
   {
     eyebrow: 'HANDWOVEN IN ODISHA',
     title: 'Every Saree Tells a Story',
     cta: 'Shop Sarees',
-    photo: require('../../assets/home/banner-3.jpg'),
     alt: 'A weaver at a handloom',
   },
 ];
@@ -162,7 +159,7 @@ export default function HomeScreen() {
               <ScalePress key={i} onPress={goShop} scale={0.99}>
                 <View style={[styles.hero, { width: bannerWidth }]}>
                   <View style={styles.heroPhotoWrap}>
-                    <BucketPhoto remoteUrl={homeBannerUrl(i, MEDIA_BASE)} fallback={b.photo} style={styles.heroPhoto} alt={b.alt} />
+                    <BucketPhoto remoteUrl={homeBannerUrl(i, MEDIA_BASE)} style={styles.heroPhoto} alt={b.alt} />
                     <View style={styles.heroFade} />
                   </View>
                   <View style={styles.heroText}>
