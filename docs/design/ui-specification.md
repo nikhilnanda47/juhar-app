@@ -350,6 +350,7 @@ LABEL                    ← 12px, text secondary, above input
 - Height: 68px (the same on every phone; the gap below grows with the phone's bottom strip)
 - Label size: 10px, medium weight
 - The bar floats over the screens, so every screen leaves room under its last item, and sticky bars (Add to Bag, Proceed to Checkout, Write a Review) sit directly above it
+- **Tab-switch animation**: the screens slide a little in the direction of the tab you pick; the pill grows in under the new tab and fades out under the old one, and the new icon gives a small bounce (about a quarter of a second). With the phone's "Reduce motion" on, the pill changes instantly
 - **Tapping a tab always opens that tab's first screen** (Shop → the product list, Orders → the orders list, and so on), even when the customer is deep inside it
 
 ### 9.5 Navigation Header

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState, Pressable, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
@@ -110,8 +110,42 @@ function AccountStackScreen() {
 }
 
 // One tab of the floating bar: the icon and label sit on a soft rounded pill that is tinted when the tab is active.
+// Switching tabs animates: the pill grows in under the new tab and fades out under the old one, and the new tab's icon
+// gives a small bounce. With "Reduce motion" on, the change is instant.
 function PillTabButton({ tint, ...props }: BottomTabBarButtonProps & { tint: string }) {
   const selected = !!props['aria-selected'];
+  const progress = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const bounce = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((on) => { if (alive) setReduceMotion(on); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduceMotion);
+    return () => { alive = false; sub?.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reduceMotion) {
+      progress.setValue(selected ? 1 : 0);
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: selected ? 1 : 0,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+    if (selected) {
+      bounce.setValue(0.82);
+      Animated.spring(bounce, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    }
+  }, [selected, reduceMotion, progress, bounce]);
+
   return (
     <Pressable
       onPress={props.onPress}
@@ -122,17 +156,24 @@ function PillTabButton({ tint, ...props }: BottomTabBarButtonProps & { tint: str
       aria-selected={selected}
       style={[
         props.style,
-        {
-          justifyContent: 'center',
-          alignItems: 'center',
-          marginVertical: 6,
-          marginHorizontal: 2,
-          borderRadius: 24,
-          backgroundColor: selected ? tint : 'transparent',
-        },
+        { justifyContent: 'center', alignItems: 'center', marginVertical: 6, marginHorizontal: 2, borderRadius: 24 },
       ]}
     >
-      {props.children}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: 24,
+            backgroundColor: tint,
+            opacity: progress,
+            transform: [{ scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
+          },
+        ]}
+      />
+      <Animated.View style={{ alignItems: 'center', justifyContent: 'center', transform: [{ scale: bounce }] }}>
+        {props.children}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -194,6 +235,8 @@ export default function TabNavigator() {
           if (route.name === 'Account') return <User size={iconSize} color={color} strokeWidth={sw} />;
           return null;
         },
+        // The screens slide a little in the direction of the tab you pick, instead of switching instantly
+        animation: 'shift',
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
         tabBarButton: (props) => <PillTabButton {...props} tint={activeTabTint(colors.primary, isDark)} />,
