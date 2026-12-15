@@ -313,8 +313,10 @@ export default function TabNavigator() {
             // Pop the Orders stack back to its root before switching to it,
             // so a ProductDetail pushed from OrderDetail doesn't persist across tab switches.
             const state = navigation.getState();
-            const ordersRoute = state?.routes?.find((r: { name: string; state?: { key?: string } }) => r.name === 'Orders');
-            if (ordersRoute?.state?.key) {
+            const ordersRoute = state?.routes?.find((r: { name: string; state?: { key?: string; routes?: unknown[] } }) => r.name === 'Orders');
+            // only when there is a screen to go back to: popping a stack that is already at its first screen is not handled
+            // by any navigator and shows a development warning
+            if (ordersRoute?.state?.key && (ordersRoute.state.routes?.length ?? 0) > 1) {
               navigation.dispatch({ ...StackActions.popToTop(), target: ordersRoute.state.key });
             }
             navigation.navigate('Orders');
