@@ -309,10 +309,10 @@ export default function AccountPage() {
         <div>
           <h2 className="font-serif text-[18px] text-text-primary mt-6 mb-2">Preferences</h2>
           <div className="card !p-0">
-            <button onClick={toggleTheme} className="w-full h-14 px-4 flex items-center justify-between" role="switch" aria-checked={isDark} aria-label="Dark Mode">
+            <button onClick={toggleTheme} className="w-full h-14 px-4 flex items-center justify-between rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" role="switch" aria-checked={isDark} aria-label="Dark Mode">
               <span className="font-sans text-body-md text-text-primary">Dark Mode</span>
               <span className={`w-11 h-6 rounded-full relative transition-colors ${isDark ? 'bg-primary' : 'bg-surface-container-high'}`}>
-                <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
+                <span className={`absolute top-1 left-0 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
               </span>
             </button>
           </div>
