@@ -164,6 +164,9 @@ export default function OrderSuccessScreen({ navigation, route }: Props) {
                 navigation.navigate('Orders', {
                   screen: 'OrderDetail',
                   params: { orderId: order.id },
+                  // keep the orders list underneath: if the Orders tab has not been opened yet, the order would otherwise
+                  // be the only screen in it and the back arrow would have nowhere to go
+                  initial: false,
                 });
               }}
             >

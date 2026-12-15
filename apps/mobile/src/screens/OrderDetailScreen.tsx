@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, Linking, RefreshControl, useWindowDimensions,
@@ -69,6 +70,12 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   // always holds the newest one: the order should reload when the ORDER changes, not whenever the function is recreated.)
   const reload = useLatest(load);
   useEffect(() => { reload.current(); }, [orderId, reload]);
+  // and again when the screen comes back into view (for example after paying for the order on the payment screen)
+  const seenOnce = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (seenOnce.current) reload.current();
+    seenOnce.current = true;
+  }, [reload]));
 
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
   if (!order && failure && failure.kind !== 'not_found') return <LoadFailed failure={failure} onRetry={load} />;

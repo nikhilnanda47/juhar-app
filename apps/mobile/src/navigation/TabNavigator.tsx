@@ -86,7 +86,7 @@ function OrdersStackScreen() {
       headerBackTitle: '',
     }}>
       <OrdersStack.Screen name="OrdersList" component={OrdersScreen} options={{ headerShown: false }} />
-      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={navigation.goBack} /> }} />
+      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('OrdersList'))} /> }} />
       <OrdersStack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false, gestureEnabled: false }} />
       <OrdersStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
       <OrdersStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />

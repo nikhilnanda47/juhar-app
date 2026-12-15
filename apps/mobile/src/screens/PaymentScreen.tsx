@@ -35,9 +35,16 @@ export default function PaymentScreen({ navigation, route }: Props) {
   const finished = useRef(false);
 
   const goToOrder = useCallback(() => {
-    if (from === 'orders') navigation.replace('OrderDetail', { orderId: order.id });
+    if (from === 'orders') navigation.goBack(); // back to the order page, which reads the order again
     else navigation.replace('OrderSuccess', { order: { ...order, paymentStatus: 'success' } });
   }, [from, navigation, order]);
+
+  // The order page lives in the Orders tab. From the checkout, leave this stack and open it there with the list beneath it.
+  const viewOrder = () => {
+    if (from === 'orders') { navigation.goBack(); return; }
+    navigation.popToTop();
+    navigation.navigate('Orders', { screen: 'OrderDetail', params: { orderId: order.id }, initial: false });
+  };
 
   const fail = (p: Phase, text: string, reference = '') => {
     setMessage(text); setRef(reference); setPhase(p); setOptions(null);
@@ -115,7 +122,7 @@ export default function PaymentScreen({ navigation, route }: Props) {
               <RotateCw size={18} color={colors.white} strokeWidth={1.8} />
               <Text style={styles.primaryText}>Try Again · {formatPaise(order.totalPaise)}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => navigation.replace('OrderDetail', { orderId: order.id })} activeOpacity={0.85} accessibilityRole="button">
+            <TouchableOpacity style={styles.secondaryBtn} onPress={viewOrder} activeOpacity={0.85} accessibilityRole="button">
               <Text style={styles.secondaryText}>View My Order</Text>
             </TouchableOpacity>
           </>
