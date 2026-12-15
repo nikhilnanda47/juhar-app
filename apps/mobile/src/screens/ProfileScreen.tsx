@@ -4,12 +4,12 @@ import {
   ActivityIndicator, ScrollView, Alert, Platform, RefreshControl, Switch, useWindowDimensions,
 } from 'react-native';
 import {
-  User, MapPin, Heart, Package, HelpCircle, MessageCircle,
-  LogOut, ChevronRight, FileText, Settings, ArrowRight, Sun, Moon,
+  User, MapPin, Heart, Package, HelpCircle, Headphones, Pencil, ShieldCheck, Trash2,
+  LogOut, ChevronRight, FileText, ArrowRight, Moon,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTopPadding } from '../utils/safeArea';
 import {
   loadToken,
   requestOtp,
@@ -32,12 +32,17 @@ import LoginArt from '../components/LoginArt';
 import NamasteArt from '../components/NamasteArt';
 import { describeLoadFailure, isNetworkError, type LoadFailure } from '../services/loadFailure';
 import { FadeInUp } from '../components/AnimatedUI';
-import RefreshButton from '../components/RefreshButton';
+import AccountCardBackdrop from '../components/AccountCardBackdrop';
+import IkatMotif from '../components/IkatMotif';
+import { formatPhone, initialsOf } from '../utils/formatPhone';
 import { syncLocalCartToServer } from '../services/localCart';
 import { resendAvailableAt, secondsLeft, resendLabel } from '../services/resend';
 import { useOnMount } from '../utils/hooks';
 import { legalUrl, type LegalPage } from '../services/legalLinks';
 import type { ScreenNavigation } from '../navigation/types';
+
+// shown at the bottom of the Account screen
+const APP_VERSION: string = require('../../app.json').expo.version;
 
 type Screen = 'loading' | 'loadFailed' | 'login' | 'otp' | 'profile' | 'editName';
 
@@ -46,7 +51,7 @@ export default function ProfileScreen() {
   const { colors, isDark, toggleTheme } = useTheme();
   const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const safeTop = useSafeAreaInsets().top;
+  const topPad = useTopPadding(36);
   const { width: windowWidth } = useWindowDimensions();
   // the legal pages are on the website: open them in the phone's browser
   const openLegal = (page: LegalPage) => { Linking.openURL(legalUrl(page, process.env.EXPO_PUBLIC_WEB_URL)).catch(() => {}); };
@@ -391,196 +396,137 @@ export default function ProfileScreen() {
     );
   }
 
-  // ── Profile (Logged In) — Option C Layout matching mockup ──
-  const initials = profile?.name
-    ? profile.name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
-    : '';
+  // ── Profile (logged in) ──
+  const initials = initialsOf(profile?.name);
+  const motifs: number[] = [];
+  for (let i = 0; i < Math.ceil(windowWidth / 44) + 1; i++) motifs.push(i);
+  const narrow = windowWidth < 360;           // the tiles drop their arrows and use smaller names on very narrow phones
+  const brand = isDark ? '#D9A0AC' : colors.primary;      // burgundy that stays readable on the dark surfaces
+  const refresh = async () => {
+    setRefreshing(true);
+    try { const p = await getProfile(); setProfile(p); } catch {}
+    await fetchCounts();
+    setRefreshing(false);
+  };
+  const editProfile = () => { setEditName(profile?.name || ''); setScreen('editName'); };
+  const openSite = () => { Linking.openURL(legalUrl('privacy', process.env.EXPO_PUBLIC_WEB_URL).replace(/\/privacy$/, '')).catch(() => {}); };
+  const openSupport = () => { Linking.openURL('mailto:hello@juhar.co.in?subject=' + encodeURIComponent('Help with my JUHAR account')).catch(() => {}); };
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  const row = (key: string, Icon: typeof User, label: string, onPress: () => void, opts?: { link?: boolean; last?: boolean }) => (
+    <View key={key}>
+      <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onPress} accessibilityRole={opts?.link ? 'link' : 'button'}>
+        <Icon size={22} color={brand} strokeWidth={1.5} />
+        <Text style={styles.menuLabel}>{label}</Text>
+        <ChevronRight size={18} color={colors.textSecondary} strokeWidth={2} />
+      </TouchableOpacity>
+      {!opts?.last && <View style={styles.menuDivider} />}
+    </View>
+  );
 
   return (
-    <ScrollView
-      style={styles.scrollContainer}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: safeTop, paddingBottom: 100 + tabOffset }]}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={async () => {
-          setRefreshing(true);
-          try { const p = await getProfile(); setProfile(p); } catch {}
-          await fetchCounts();
-          setRefreshing(false);
-        }} tintColor={colors.primary} />
-      }
-    >
-      {/* Profile Card */}
-      <FadeInUp delay={0} duration={500}>
-      <View style={styles.profileCard}>
-        <View style={styles.profileLeft}>
+    <View style={styles.scrollContainer}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingTop: topPad, paddingBottom: 100 + tabOffset }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+      >
+        <Text style={styles.pageTitle} accessibilityRole="header">Account</Text>
+
+        {/* Profile card */}
+        <FadeInUp delay={0} duration={500}>
+        <View style={styles.profileCard}>
+          <AccountCardBackdrop deep={colors.primaryDark} primary={colors.primary} radius={18} />
           <View style={styles.avatar}>
             {initials ? (
               <Text style={styles.avatarText}>{initials}</Text>
             ) : (
-              <User size={28} color={colors.white} strokeWidth={2} />
+              <User size={28} color={colors.primaryDark} strokeWidth={2} />
             )}
           </View>
+          <View style={styles.cardDivider} />
           <View style={styles.profileInfo}>
             <Text style={styles.profileName} numberOfLines={1}>{profile?.name || 'Juhar Customer'}</Text>
-            <Text style={styles.profilePhone}>{profile?.phone}</Text>
+            <Text style={styles.profilePhone}>{formatPhone(profile?.phone)}</Text>
           </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <RefreshButton onRefresh={async () => {
-            setRefreshing(true);
-            try { const p = await getProfile(); setProfile(p); } catch {}
-            await fetchCounts();
-            setRefreshing(false);
-          }} />
-          <TouchableOpacity
-            style={styles.settingsBtn}
-            onPress={() => { setEditName(profile?.name || ''); setScreen('editName'); }}
-          >
-            <Settings size={18} color={colors.textSecondary} strokeWidth={1.5} />
+          <TouchableOpacity style={styles.editBtn} onPress={editProfile} accessibilityRole="button" accessibilityLabel="Edit profile" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Pencil size={20} color={colors.white} strokeWidth={1.75} />
           </TouchableOpacity>
         </View>
-      </View>
-      </FadeInUp>
+        </FadeInUp>
 
-      {/* Quick Action Tiles — 3 column grid */}
-      <FadeInUp delay={120} duration={500}>
-      <View style={styles.tilesRow}>
-        <TouchableOpacity style={styles.tile} onPress={() => navigation.navigate('Orders')} activeOpacity={0.7}>
-          <View style={styles.tileIconWrap}>
-            <Package size={22} color={colors.textPrimary} strokeWidth={1.5} />
-          </View>
-          <Text style={styles.tileLabel}>Orders</Text>
-          <Text style={styles.tileSub}>{orderCount} placed</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tile} activeOpacity={0.7} onPress={() => navigation.navigate('Wishlist')}>
-          <View style={styles.tileIconWrap}>
-            <Heart size={22} color={colors.textPrimary} strokeWidth={1.5} />
-          </View>
-          <Text style={styles.tileLabel}>Wishlist</Text>
-          <Text style={styles.tileSub}>{savedCount === 1 ? '1 item' : `${savedCount} items`}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tile} activeOpacity={0.7} onPress={() => navigation.navigate('Addresses')}>
-          <View style={styles.tileIconWrap}>
-            <MapPin size={22} color={colors.textPrimary} strokeWidth={1.5} />
-          </View>
-          <Text style={styles.tileLabel}>Addresses</Text>
-          <Text style={styles.tileSub}>{addressCount} saved</Text>
-        </TouchableOpacity>
-      </View>
-      </FadeInUp>
-
-      {/* Menu List Card */}
-      <FadeInUp delay={240} duration={500}>
-      <View style={styles.menuCard}>
-        {/* Edit Profile */}
-        <TouchableOpacity
-          style={styles.menuItem}
-          onPress={() => { setEditName(profile?.name || ''); setScreen('editName'); }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.menuLeft}>
-            <User size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Edit Profile</Text>
-          </View>
-          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
-        </TouchableOpacity>
-
-        <View style={styles.menuDivider} />
-
-        {/* Dark Mode Toggle */}
-        <View style={styles.menuItem}>
-          <View style={styles.menuLeft}>
-            {isDark ? (
-              <Moon size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            ) : (
-              <Sun size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            )}
-            <Text style={styles.menuLabel}>{isDark ? 'Dark Mode' : 'Light Mode'}</Text>
-          </View>
-          <Switch
-            style={{ alignSelf: 'center' }}
-            value={isDark}
-            onValueChange={toggleTheme}
-            trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
-            thumbColor={colors.white}
-          />
+        {/* Orders, Wishlist, Addresses */}
+        <FadeInUp delay={120} duration={500}>
+        <View style={styles.tilesRow}>
+          {[
+            { key: 'orders', Icon: Package, label: 'My Orders', sub: plural(orderCount, 'order', 'orders'), go: () => navigation.navigate('Orders') },
+            { key: 'wishlist', Icon: Heart, label: 'My Wishlist', sub: plural(savedCount, 'item', 'items'), go: () => navigation.navigate('Wishlist') },
+            { key: 'addresses', Icon: MapPin, label: 'Addresses', sub: `${addressCount} saved`, go: () => navigation.navigate('Addresses') },
+          ].map(({ key, Icon, label, sub, go }) => (
+            <TouchableOpacity key={key} style={[styles.tile, narrow && { paddingHorizontal: 9 }]} onPress={go} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${label}, ${sub}`}>
+              <Icon size={26} color={brand} strokeWidth={1.5} />
+              <Text style={[styles.tileLabel, narrow && { fontSize: 12 }]} numberOfLines={2}>{label}</Text>
+              <View style={styles.tileSubRow}>
+                <Text style={styles.tileSub} numberOfLines={1}>{sub}</Text>
+                {!narrow && <ChevronRight size={16} color={colors.textSecondary} strokeWidth={2} />}
+              </View>
+            </TouchableOpacity>
+          ))}
         </View>
+        </FadeInUp>
 
-        <View style={styles.menuDivider} />
-
-        {/* FAQs */}
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7}>
-          <View style={styles.menuLeft}>
-            <HelpCircle size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>FAQs</Text>
+        {/* Preferences */}
+        <FadeInUp delay={200} duration={500}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Preferences</Text>
+        <View style={styles.menuCard}>
+          <View style={styles.menuItem}>
+            <Moon size={22} color={brand} strokeWidth={1.5} />
+            <Text style={styles.menuLabel}>Dark Mode</Text>
+            <Switch
+              value={isDark}
+              onValueChange={toggleTheme}
+              accessibilityLabel="Dark mode"
+              trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+              thumbColor={colors.white}
+              {...({ activeThumbColor: colors.white } as object)}
+            />
           </View>
-          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
+        </View>
+        </FadeInUp>
+
+        {/* Help & Information */}
+        <FadeInUp delay={280} duration={500}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Help & Information</Text>
+        <View style={styles.menuCard}>
+          {row('faq', HelpCircle, 'FAQs', openSite, { link: true })}
+          {row('help', Headphones, 'Help & Support', openSupport, { link: true })}
+          {row('about', FileText, 'About JUHAR', openSite, { link: true })}
+          {row('terms', FileText, 'Terms & Conditions', () => openLegal('terms'), { link: true })}
+          {row('privacy', ShieldCheck, 'Privacy Policy', () => openLegal('privacy'), { link: true })}
+          {row('delete', Trash2, 'Delete my account & data', () => openLegal('data-deletion'), { link: true, last: true })}
+        </View>
+        </FadeInUp>
+
+        {/* Log out */}
+        <FadeInUp delay={340} duration={500}>
+        <TouchableOpacity style={[styles.logoutBtn, { borderColor: brand }]} onPress={handleLogout} activeOpacity={0.7} accessibilityRole="button">
+          <LogOut size={22} color={brand} strokeWidth={1.75} />
+          <Text style={[styles.logoutText, { color: brand }]}>Log Out</Text>
         </TouchableOpacity>
+        </FadeInUp>
 
-        <View style={styles.menuDivider} />
+        <FadeInUp delay={400} duration={400}>
+        <View style={styles.versionWrap}>
+          <Text style={styles.versionText}>JUHAR · Version {APP_VERSION}</Text>
+        </View>
+        </FadeInUp>
 
-        {/* Help & Support */}
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7}>
-          <View style={styles.menuLeft}>
-            <MessageCircle size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Help & Support</Text>
-          </View>
-          <View style={styles.menuRight}>
-            <View style={styles.whatsappBadge}>
-              <Text style={styles.whatsappText}>WhatsApp 24/7</Text>
-            </View>
-            <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
-          </View>
-        </TouchableOpacity>
-
-        <View style={styles.menuDivider} />
-
-        {/* Terms, Privacy and deleting the account: open the pages on the website */}
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('terms')} accessibilityRole="link">
-          <View style={styles.menuLeft}>
-            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Terms of Service</Text>
-          </View>
-          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
-        </TouchableOpacity>
-
-        <View style={styles.menuDivider} />
-
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('privacy')} accessibilityRole="link">
-          <View style={styles.menuLeft}>
-            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Privacy Policy</Text>
-          </View>
-          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
-        </TouchableOpacity>
-
-        <View style={styles.menuDivider} />
-
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('data-deletion')} accessibilityRole="link">
-          <View style={styles.menuLeft}>
-            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Delete my account & data</Text>
-          </View>
-          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
-      </FadeInUp>
-
-      {/* Log Out Button */}
-      <FadeInUp delay={360} duration={500}>
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
-        <LogOut size={20} color={colors.error} strokeWidth={1.5} />
-        <Text style={styles.logoutText}>Log Out</Text>
-      </TouchableOpacity>
-      </FadeInUp>
-
-      {/* App Version */}
-      <FadeInUp delay={420} duration={400}>
-      <View style={styles.versionWrap}>
-        <Text style={styles.versionText}>Juhar v2.0.4</Text>
-      </View>
-      </FadeInUp>
-    </ScrollView>
+        {/* the faint ikat border, running edge to edge under the last line */}
+        <View style={styles.border} pointerEvents="none">
+          {motifs.map((i) => <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />)}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -627,79 +573,57 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   errorText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.error, marginBottom: spacing.sm },
   noteText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm },
 
-  // ── Profile (logged in) ──
+  // ── Account (logged in) ──
   scrollContainer: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { paddingHorizontal: spacing.margin, paddingBottom: 100 },
+  scrollContent: { paddingHorizontal: spacing.margin },
+  border: { marginTop: spacing.lg, marginHorizontal: -spacing.margin, flexDirection: 'row', opacity: 0.4, overflow: 'hidden', height: 44 },
+  pageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 34, color: colors.textPrimary },
+  sectionTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, lineHeight: 24, color: colors.textPrimary, marginTop: spacing.lg, marginBottom: 10 },
 
-  // Profile Card
+  // Profile card
   profileCard: {
-    marginTop: spacing.md, padding: spacing.md, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+    marginTop: spacing.md, minHeight: 92, paddingVertical: 14, paddingLeft: 14, paddingRight: 10, borderRadius: 18,
+    flexDirection: 'row', alignItems: 'center',
+    shadowColor: colors.primaryDark, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 3,
   },
-  profileLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
   avatar: {
-    width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary,
+    width: 60, height: 60, borderRadius: 30, backgroundColor: '#FBE3CC',
     justifyContent: 'center', alignItems: 'center',
   },
-  avatarText: { fontFamily: 'DMSans-Medium', fontSize: 18, color: colors.white, letterSpacing: 0.5 },
+  avatarText: { fontFamily: 'NotoSerif-Medium', fontSize: 22, color: colors.primaryDark, letterSpacing: 0.5 },
+  cardDivider: { width: 1, alignSelf: 'stretch', marginVertical: 4, marginHorizontal: 14, backgroundColor: 'rgba(255,255,255,0.28)' },
   profileInfo: { flex: 1, minWidth: 0 },
-  profileName: { fontFamily: 'DMSans-Medium', fontSize: 18, color: colors.textPrimary, lineHeight: 22 },
-  profilePhone: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textBrandLight, lineHeight: 22, marginTop: 1 },
-  settingsBtn: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt,
-    justifyContent: 'center', alignItems: 'center',
-  },
+  profileName: { fontFamily: 'NotoSerif-Medium', fontSize: 20, lineHeight: 26, color: colors.white },
+  profilePhone: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.88)', marginTop: 2 },
+  editBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
 
-  // Quick Action Tiles
-  tilesRow: { flexDirection: 'row', marginTop: spacing.lg, gap: spacing.gutter },
+  // Orders, Wishlist, Addresses
+  tilesRow: { flexDirection: 'row', marginTop: spacing.md, gap: 10 },
   tile: {
-    flex: 1, padding: spacing.md, borderRadius: 12,
+    flex: 1, minWidth: 0, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 16,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  tileIconWrap: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceAlt,
-    justifyContent: 'center', alignItems: 'center', marginBottom: 4,
-  },
-  tileLabel: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary, letterSpacing: 0.26 },
-  tileSub: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textBrandLight, letterSpacing: 0.66, marginTop: 2 },
+  tileLabel: { fontFamily: 'NotoSerif-Medium', fontSize: 14, lineHeight: 20, color: colors.textPrimary, marginTop: 10 },
+  tileSubRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, gap: 2 },
+  tileSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, flexShrink: 1 },
 
-  // Menu Card
+  // Lists
   menuCard: {
-    marginTop: spacing.lg, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    overflow: 'hidden',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+    borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  menuItem: {
-    height: 52, paddingHorizontal: spacing.md,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minWidth: 0 },
-  menuLabel: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, lineHeight: 22 },
-  menuRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  menuDivider: { height: 1, backgroundColor: colors.surfaceMuted, marginHorizontal: spacing.md },
+  menuItem: { minHeight: 50, paddingVertical: 4, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  menuLabel: { flex: 1, minWidth: 0, fontFamily: 'DMSans-Medium', fontSize: 15, lineHeight: 22, color: colors.textPrimary },
+  menuDivider: { height: 1, backgroundColor: colors.border, marginHorizontal: 16 },
 
-  // WhatsApp badge
-  whatsappBadge: {
-    paddingHorizontal: 8, paddingVertical: 2, borderRadius: borderRadius.full,
-    backgroundColor: colors.statusDeliveredBg,
-  },
-  whatsappText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.statusDeliveredText, letterSpacing: -0.1 },
-
-  // Log Out
+  // Log out
   logoutBtn: {
-    marginTop: spacing.lg, height: 52, borderRadius: 12,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+    marginTop: spacing.lg, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: colors.primary,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
   },
-  logoutText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.error, letterSpacing: -0.16 },
+  logoutText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.primary },
 
-  // Version
-  versionWrap: { marginTop: spacing.xl, alignItems: 'center' },
-  versionText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textTertiary },
+  versionWrap: { marginTop: spacing.lg, alignItems: 'center' },
+  versionText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary },
 });

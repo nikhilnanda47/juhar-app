@@ -149,7 +149,7 @@ Source of truth: mobile `apps/mobile/src/theme/colors.ts` (`lightColors`, `darkC
 
 | Surface | Placement |
 |---------|-----------|
-| Mobile, logged in | Profile screen menu card: "Dark Mode" / "Light Mode" row with a switch |
+| Mobile, logged in | Account screen, Preferences card: a "Dark Mode" row with a switch |
 | Mobile, logged out | Sun/moon icon button at the right of the Account header, so guests can switch too |
 | Web, any width | Sun/moon icon button in the Header (on a phone it is the only button there, so logged-out visitors can switch) |
 | Admin panel | Sun/moon icon button in the top bar, right of the page actions; the login page follows the saved choice but has no button |
@@ -1388,6 +1388,8 @@ When an API call fails, the error message in the web and mobile apps (sign-in, s
 ---
 
 ### 13.19 Profile / Account (Screen 19)
+
+> **Redesigned to the mockup (mobile).** Serif title "Account"; a burgundy gradient card (deep burgundy on the left to the brand burgundy on the right, a faint ikat pattern fading in on the right; `AccountCardBackdrop`) with a peach circle holding the initials in serif burgundy, a thin divider, the name in serif white, the phone as "+91 98765 00010", and a white pencil on the right that opens the name screen. Three tiles with burgundy line icons: **My Orders** ("N orders"), **My Wishlist** ("N items"), **Addresses** ("N saved"); on phones narrower than 360px the tiles use smaller names and drop their arrows. Section titles "Preferences" (card with a "Dark Mode" switch) and "Help & Information" (FAQs, Help & Support, About JUHAR, Terms & Conditions, Privacy Policy, Delete my account & data). An outlined burgundy "Log Out" button, "JUHAR · Version x.y.z" (read from the app's own version), and a faint ikat border under the last line. Pull down to refresh the counts. Help & Support opens an email to the shop; Terms, Privacy and Delete open the website's legal pages; FAQs and About open the website home page until those pages exist. The sketch below is the older layout.
 
 **Purpose:** User profile and account menu. Option C layout.
 
