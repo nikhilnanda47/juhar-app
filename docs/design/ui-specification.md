@@ -1309,6 +1309,14 @@ Three public pages on the website, outside the shop frame (own plain header and 
 - Hardware back (Android) → Home
 - Order number tap → "Copied!" toast
 
+**Redesigned to the mockup (`OrderSuccessScreen`, `OrderPlacedArt`; the sketch above is the older layout):**
+- The centred wordmark at the top (no back arrow, no steps), then a big green filled circle with a white tick and three short sparkle lines on each side (drawn in code, bounces in), with faint woven diamonds either side. A serif "Order placed!" (normal text colour) and "Thank you for choosing JUHAR and celebrating the beauty of Sambalpuri."
+- **Order ID card:** a tinted bag tile, "Order ID" and the number in large bold burgundy (e.g. JUH-20261215-0001); tapping the card copies it and the copy icon turns into a tick with "Copied".
+- **Order Summary:** a card with every item: its photo (looked up from the order, since the reply to placing it has none), the name, "Colour · Qty: n" and the line price in bold.
+- **Payment and price card:** "Payment Method" with a wallet tile and "Cash on Delivery (COD)" (or "UPI"), a divider, then a receipt tile with "Price Details": Subtotal (n items), Shipping Charges (amount or FREE in green), a Discount line only when there is one, and a tinted "Total Payable" row with the amount in bold. All figures come from the order itself.
+- **Green strip:** a truck and "Estimated delivery" with the date range in bold green. It is 5 to 7 business days counted from the day the order was placed (the API's own estimate is only the text "5–7 business days"). The old screen showed a fixed "22–26 Nov 2026" for every order; that is fixed.
+- **Buttons:** a full-width burgundy pill "View Order" (opens that order) and an outlined pill "Continue Shopping" (Home), then the faint ikat border. The "MASTERPIECE RESERVED" label, the "Track this order anytime" line and the "Sacred Care & Authenticity" card are gone (the mockup has none of them). Below 360px the Order ID is set smaller and the side diamonds are smaller so nothing is cut off.
+
 ---
 
 ### Saved items (wishlist)
