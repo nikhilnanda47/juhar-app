@@ -237,6 +237,8 @@ export default function TabNavigator() {
         },
         // The screens slide a little in the direction of the tab you pick, instead of switching instantly
         animation: 'shift',
+        // the floating bar steps out of the way while a keyboard is open (it would otherwise sit under or on top of it)
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
         tabBarButton: (props) => <PillTabButton {...props} tint={activeTabTint(colors.primary, isDark)} />,

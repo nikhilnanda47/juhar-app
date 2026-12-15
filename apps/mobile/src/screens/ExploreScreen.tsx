@@ -20,6 +20,7 @@ import {
 import { FadeInUp } from '../components/AnimatedUI';
 import Wordmark from '../components/Wordmark';
 import ShopFilterSheet from '../components/ShopFilterSheet';
+import KeyboardDoneBar, { DONE_BAR_ID } from '../components/KeyboardDoneBar';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
@@ -89,9 +90,9 @@ export default function ExploreScreen({ navigation }: Props) {
   // Search suggestions
   const [suggestions, setSuggestions] = useState<Product[]>([]);
   const [suggLoading, setSuggLoading] = useState(false);
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false); // the box is being typed in
+  const [suggOpen, setSuggOpen] = useState(false); // the suggestions list is in use (it stays when the keyboard is put away)
   const suggReqId = useRef(0);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Wait for a pause in typing before asking the API
   useEffect(() => {
@@ -112,21 +113,18 @@ export default function ExploreScreen({ navigation }: Props) {
       .finally(() => { if (mine === suggReqId.current) setSuggLoading(false); });
   }, [debouncedSearch]);
 
-  const showSugg = searchFocused && debouncedSearch.trim().length >= 2;
+  const showSugg = suggOpen && debouncedSearch.trim().length >= 2;
 
   const handleSearchFocus = () => {
-    if (blurTimer.current) clearTimeout(blurTimer.current);
     setSearchFocused(true);
+    setSuggOpen(true);
   };
 
-  const handleSearchBlur = () => {
-    blurTimer.current = setTimeout(() => setSearchFocused(false), 200);
-  };
+  // Putting the keyboard away (Done, dragging the list, tapping outside) leaves the suggestions as they are; they close
+  // with "View all results", Search on the keyboard, the ✕, or by opening a saree
+  const handleSearchBlur = () => setSearchFocused(false);
 
-  const closeSugg = () => {
-    if (blurTimer.current) clearTimeout(blurTimer.current);
-    setSearchFocused(false);
-  };
+  const closeSugg = () => setSuggOpen(false);
 
   // The first page of the list for the current category, sort, search and filters
   const loadFirstPage = useCallback(async () => {
@@ -228,6 +226,9 @@ export default function ExploreScreen({ navigation }: Props) {
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: 100 + tabOffset }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      // the keyboard goes away when the list is dragged or a tap lands outside a button; buttons still work with it up
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
     >
       {/* Brand header: the wordmark, and the wishlist. There is no visible "Shop" title (the tab bar says it), but screen readers still hear it. */}
       <View style={[styles.brandRow, { paddingTop: topPad }]}>
@@ -254,7 +255,7 @@ export default function ExploreScreen({ navigation }: Props) {
           placeholder="Search sarees, colours, weaves..."
           placeholderTextColor={colors.textTertiary}
           value={search}
-          onChangeText={setSearch}
+          onChangeText={(text) => { setSearch(text); setSuggOpen(true); }}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
@@ -262,6 +263,7 @@ export default function ExploreScreen({ navigation }: Props) {
           onFocus={handleSearchFocus}
           onBlur={handleSearchBlur}
           onSubmitEditing={closeSugg}
+          inputAccessoryViewID={DONE_BAR_ID}
         />
         {search.length > 0 && (
           <TouchableOpacity onPress={() => { setSearch(''); setSuggestions([]); closeSugg(); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Clear search">
@@ -464,6 +466,8 @@ export default function ExploreScreen({ navigation }: Props) {
       </>}
 
       <View style={{ height: spacing.lg }} />
+
+      <KeyboardDoneBar />
 
       {/* Filter sheet */}
       <ShopFilterSheet
