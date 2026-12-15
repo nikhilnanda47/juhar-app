@@ -29,6 +29,7 @@ import LoadFailed from '../components/LoadFailed';
 import { DONE_BAR_ID } from '../components/KeyboardDoneBar';
 import AuthScreen from '../components/AuthScreen';
 import LoginArt from '../components/LoginArt';
+import NamasteArt from '../components/NamasteArt';
 import { describeLoadFailure, isNetworkError, type LoadFailure } from '../services/loadFailure';
 import { FadeInUp } from '../components/AnimatedUI';
 import RefreshButton from '../components/RefreshButton';
@@ -335,23 +336,38 @@ export default function ProfileScreen() {
 
   // ── Name Capture ──
   if (screen === 'editName') {
+    const artSize = Math.min(240, Math.round(windowWidth * 0.58));
     return (
       <AuthScreen onBack={() => setScreen('profile')} backLabel="Skip for now">
-        <Text style={styles.loginHeading} accessibilityRole="header">Welcome to Juhar</Text>
-        <Text style={styles.loginSub}>What should we call you?</Text>
+        <NamasteArt
+          size={artSize}
+          primary={colors.primary}
+          deep={colors.primaryDark}
+          accent={colors.accent}
+          backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+          backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+          cloth={isDark ? '#F2E6D4' : colors.white}
+          skin={isDark ? '#EBD3C0' : '#FBEBDD'}
+        />
+        <Text style={styles.loginHeading} accessibilityRole="header">What should we call you?</Text>
+        <Text style={styles.loginSub}>Let's personalise your JUHAR experience.</Text>
 
         <View style={styles.loginField}>
           <Text style={styles.loginLabel}>Your Name</Text>
-          <TextInput
-            style={[styles.loginOtpInput, { textAlign: 'left', letterSpacing: 0, fontSize: 15, fontFamily: 'DMSans-Regular', paddingHorizontal: 16 }]}
-            value={editName}
-            onChangeText={setEditName}
-            onSubmitEditing={() => { if (!busy && editName.trim().length >= 2) handleSaveName(); }}
-            placeholder="e.g. Priya"
-            placeholderTextColor={colors.textTertiary}
-            accessibilityLabel="Your name"
-            autoFocus
-          />
+          <View style={styles.loginPhoneRow}>
+            <User size={20} color={colors.textSecondary} strokeWidth={1.5} />
+            <TextInput
+              style={[styles.loginPhoneInput, { marginLeft: 12 }]}
+              value={editName}
+              onChangeText={setEditName}
+              onSubmitEditing={() => { if (!busy && editName.trim().length >= 2) handleSaveName(); }}
+              placeholder="Enter your name"
+              placeholderTextColor={colors.textTertiary}
+              accessibilityLabel="Your name"
+              autoCapitalize="words"
+              autoFocus
+            />
+          </View>
         </View>
 
         {error ? <Text style={styles.loginError}>{error}</Text> : null}
@@ -368,8 +384,8 @@ export default function ProfileScreen() {
           {!busy && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => setScreen('profile')}>
-          <Text style={styles.ghostLink}>Skip</Text>
+        <TouchableOpacity onPress={() => setScreen('profile')} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}>
+          <Text style={[styles.ghostLink, styles.skipLink]}>Skip for now</Text>
         </TouchableOpacity>
       </AuthScreen>
     );
@@ -595,6 +611,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   },
   loginBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.white },
   loginTerms: { fontFamily: 'DMSans-Regular', fontSize: 12, lineHeight: 19, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.lg },
+  skipLink: { textDecorationLine: 'underline', fontFamily: 'DMSans-Medium', marginTop: spacing.lg },
   loginTermsLink: { textDecorationLine: 'underline', color: colors.textSecondary },
 
   // Buttons
