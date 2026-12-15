@@ -5,13 +5,13 @@ import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTopPadding } from '../utils/safeArea';
 import Wordmark from './Wordmark';
 
-const STEPS = ['Address', 'Review', 'Payment'];
+const STEPS = ['Address', 'Review & Payment'];
 
-// The top of the checkout screens: a back arrow, the wordmark in the middle and the three steps (Address, Review, Payment)
+// The top of the checkout screens: a back arrow, the wordmark in the middle and the two steps (Address, Review & Payment)
 // with the current one filled in burgundy. Steps already passed show a tick. Used as the navigation header of those screens.
 // Without a `step` only the back arrow and the wordmark show (the address form, when it is opened from My Addresses).
 export default function CheckoutHeader({ step, onBack }: {
-  step?: 1 | 2 | 3;     // the step the customer is on; left out where the screen is not part of the checkout (no step row)
+  step?: 1 | 2;         // the step the customer is on; left out where the screen is not part of the checkout (no step row)
   onBack: () => void;
 }) {
   const { colors, isDark } = useTheme();
@@ -29,10 +29,10 @@ export default function CheckoutHeader({ step, onBack }: {
         <View style={styles.back} />
       </View>
 
-      {step !== undefined && <View style={styles.steps} accessible accessibilityLabel={`Step ${step} of 3: ${STEPS[step - 1]}`}>
+      {step !== undefined && <View style={styles.steps} accessible accessibilityLabel={`Step ${step} of 2: ${STEPS[step - 1]}`}>
         {/* the lines between the circles, drawn from the middle of one column to the middle of the next */}
         <View style={styles.lines} pointerEvents="none">
-          {[0, 1].map((i) => (
+          {[0].map((i) => (
             <View key={i} style={[styles.line, { backgroundColor: i < step ? colors.primary : colors.borderMedium }]} />
           ))}
         </View>
@@ -63,7 +63,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   steps: { flexDirection: 'row', marginTop: spacing.sm },
   step: { flex: 1, alignItems: 'center' },
   // the lines sit behind the circles, level with their middle, from the centre of the first column to the centre of the last
-  lines: { position: 'absolute', top: 15, left: '16.66%', right: '16.66%', height: 2, flexDirection: 'row' },
+  lines: { position: 'absolute', top: 15, left: '25%', right: '25%', height: 2, flexDirection: 'row' },
   line: { flex: 1, height: 2 },
   circle: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   circleOn: { backgroundColor: colors.primary },

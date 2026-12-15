@@ -1,14 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator,
+  ActivityIndicator, useWindowDimensions,
 } from 'react-native';
-import { Truck, Phone, ArrowRight, Package, Handshake } from 'lucide-react-native';
-import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
+import { MapPin, Truck, Tag, Banknote, Smartphone } from 'lucide-react-native';
+import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getAddresses, getCart, placeOrder, formatPaise, referenceOf, messageOf, type Address, type CartResponse } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
 import ProductImage from '../components/ProductImage';
+import IkatMotif from '../components/IkatMotif';
+import { formatPhone } from '../utils/formatPhone';
+import { formatDeliveryRange, DEFAULT_DELIVERY_DAYS } from '../services/deliveryDates';
 import { shippingFor, useShippingRule } from '../services/shipping';
 import { useOnMount } from '../utils/hooks';
 import type { ScreenNavigation } from '../navigation/types';
@@ -19,9 +22,12 @@ interface Props {
 }
 
 export default function OrderReviewScreen({ navigation, route }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
+  const brand = isDark ? '#D9909F' : colors.primary; // burgundy that stays readable on the dark surfaces
+  const { width } = useWindowDimensions();
+  const narrow = width < 360;
   const { addressId } = route.params;
   const [address, setAddress] = useState<Address | null>(null);
   const [cart, setCart] = useState<CartResponse | null>(null);
@@ -47,6 +53,11 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
   // null = the shipping rule could not be loaded; the order total is always worked out by the API when you place it
   const shippingPaise = rule ? shippingFor(cart?.subtotalPaise ?? 0, rule) : null;
   const totalPaise = (cart?.subtotalPaise ?? 0) + (shippingPaise ?? 0);
+  // what the customer saves against the printed prices, plus the delivery charge when it is waived
+  const totalSavings = (cart?.items ?? []).reduce((sum, item) => {
+    const compare = item.variant.compareAtPaise || item.variant.pricePaise;
+    return sum + (compare - item.variant.pricePaise) * item.quantity;
+  }, 0) + (rule && shippingPaise === 0 ? rule.flatPaise : 0);
 
   const handlePlaceOrder = async () => {
     setPlacing(true);
@@ -71,44 +82,41 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
     return <View style={styles.center}><Text style={styles.emptyText}>Your cart is empty</Text></View>;
   }
 
+  const itemsLabel = `${cart.itemCount} ${cart.itemCount === 1 ? 'item' : 'items'}`;
+  const delivery = formatDeliveryRange(new Date(), DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max);
+
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 + tabOffset }]}>
+        <Text style={styles.pageTitle} accessibilityRole="header">Order Review</Text>
+        <Text style={styles.pageSub}>Review your order details before placing it.</Text>
 
-        {/* Delivering To */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Delivering to</Text>
-          <View style={styles.verifiedBadge}>
-            <Truck size={14} color={colors.accent} strokeWidth={2} />
-            <Text style={styles.verifiedText}>VERIFIED ADDRESS</Text>
-          </View>
-        </View>
+        {/* Delivery address */}
         {address && (
           <View style={styles.card}>
             <View style={styles.addrRow}>
+              <View style={styles.iconTile}>
+                <MapPin size={22} color={brand} strokeWidth={1.6} />
+              </View>
               <View style={{ flex: 1 }}>
+                <View style={styles.addrHead}>
+                  <Text style={styles.cardTitle}>Delivery Address</Text>
+                  <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }} accessibilityRole="button" accessibilityLabel="Change delivery address">
+                    <Text style={styles.changeText}>Change</Text>
+                  </TouchableOpacity>
+                </View>
                 <Text style={styles.addrName}>{address.recipientName}</Text>
                 <Text style={styles.addrLine}>
-                  {[address.line1, address.line2, address.landmark, `${address.city}, ${address.pinCode}`].filter(Boolean).join(', ')}
+                  {[[address.line1, address.line2, address.landmark, address.city, address.state].filter(Boolean).join(', '), address.pinCode].filter(Boolean).join(' – ')}
                 </Text>
-                <View style={styles.phoneRow}>
-                  <Phone size={14} color={colors.textTertiary} strokeWidth={1.5} />
-                  <Text style={styles.phoneText}>{address.recipientPhone}</Text>
-                </View>
+                <Text style={styles.addrPhone}>{formatPhone(address.recipientPhone)}</Text>
               </View>
-              <TouchableOpacity style={styles.changeBtn} onPress={() => navigation.goBack()}>
-                <Text style={styles.changeBtnText}>Change</Text>
-                <ArrowRight size={14} color={colors.primary} strokeWidth={2} />
-              </TouchableOpacity>
             </View>
           </View>
         )}
 
         {/* Items */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Items ({cart.itemCount})</Text>
-          <Text style={styles.sectionMeta}>Western Odisha Looms</Text>
-        </View>
+        <Text style={styles.sectionTitle}>Order Items ({cart.itemCount})</Text>
         <View style={styles.card}>
           {cart.items.map((item, idx) => (
             <View key={item.id}>
@@ -117,17 +125,11 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
                   <ProductImage uri={item.variant.imageUrl} alt={item.variant.productTitle} />
                 </View>
                 <View style={styles.itemDetails}>
-                  <View style={styles.itemNameRow}>
-                    <Text style={styles.itemName} numberOfLines={1}>{item.variant.productTitle}</Text>
-                    <Text style={styles.itemPrice}>{formatPaise(item.lineTotalPaise)}</Text>
-                  </View>
+                  <Text style={styles.itemName} numberOfLines={2}>{item.variant.productTitle}</Text>
                   <Text style={styles.itemMeta}>
                     {[item.variant.color, `Qty: ${item.quantity}`].filter(Boolean).join(' · ')}
                   </Text>
-                  <View style={styles.clusterRow}>
-                    <View style={styles.clusterDot} />
-                    <Text style={styles.clusterText}>Sambalpuri Cluster</Text>
-                  </View>
+                  <Text style={styles.itemPrice}>{formatPaise(item.lineTotalPaise)}</Text>
                 </View>
               </View>
               {idx < cart.items.length - 1 && <View style={styles.itemDivider} />}
@@ -136,202 +138,174 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
         </View>
 
         {/* Payment */}
-        <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Payment</Text>
-        <View style={styles.card}>
-          {/* COD Selected */}
-          <View style={styles.paymentRow}>
-            <View style={styles.paymentLeft}>
-              <View style={styles.radioOuter}>
-                <View style={styles.radioInner} />
-              </View>
-              <View>
-                <Text style={styles.paymentLabel}>Cash on Delivery</Text>
-                <Text style={styles.paymentSub}>Pay when you receive</Text>
-              </View>
-            </View>
+        <Text style={styles.sectionTitle}>Payment Method</Text>
+        <View style={[styles.payCard, styles.payCardOn]} accessibilityRole="radio" accessibilityState={{ selected: true }}>
+          <Banknote size={34} color={brand} strokeWidth={1.4} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.payLabel}>Cash on Delivery (COD)</Text>
+            <Text style={styles.paySub}>Pay when your order is delivered.</Text>
           </View>
-          <View style={styles.paymentDivider} />
-          {/* UPI Disabled */}
-          <View style={[styles.paymentRow, { opacity: 0.4 }]}>
-            <View style={styles.paymentLeft}>
-              <View style={styles.radioOuterEmpty} />
-              <View>
-                <Text style={styles.paymentLabel}>UPI</Text>
-                <Text style={styles.paymentSub}>Coming soon</Text>
-              </View>
-            </View>
+          <View style={[styles.radio, styles.radioActive]}><View style={styles.radioDot} /></View>
+        </View>
+        <View style={[styles.payCard, { opacity: 0.5 }]} accessibilityRole="radio" accessibilityState={{ disabled: true }}>
+          <Smartphone size={34} color={colors.textSecondary} strokeWidth={1.4} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.payLabel}>Pay via UPI</Text>
+            <Text style={styles.paySub}>Coming soon</Text>
           </View>
+          <View style={styles.radio} />
         </View>
 
-        {/* Price Details */}
-        <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Price Details</Text>
+        {/* Price details */}
+        <Text style={styles.sectionTitle}>Price Details</Text>
         <View style={styles.card}>
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Subtotal ({cart.itemCount} items)</Text>
+            <Text style={styles.priceLabel}>Subtotal ({itemsLabel})</Text>
             <Text style={styles.priceValue}>{formatPaise(cart.subtotalPaise)}</Text>
           </View>
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Shipping</Text>
-            <Text style={shippingPaise === 0 ? styles.priceAccent : styles.priceValue}>
+            <Text style={styles.priceLabel}>Shipping Charges</Text>
+            <Text style={[styles.priceValue, shippingPaise === 0 && { color: colors.success, fontFamily: 'DMSans-SemiBold' }, shippingPaise === null && styles.priceNote]}>
               {shippingPaise === null ? 'Added when you place the order' : shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}
             </Text>
           </View>
           <View style={styles.priceDivider} />
           <View style={styles.priceRow}>
-            <Text style={styles.totalLabel}>{shippingPaise === null ? 'Subtotal' : 'Total'}</Text>
+            <Text style={styles.totalLabel}>{shippingPaise === null ? 'Subtotal' : 'Total Payable'}</Text>
             <Text style={styles.totalValue}>{formatPaise(totalPaise)}</Text>
           </View>
         </View>
 
-        {/* Delivery Estimate */}
-        <View style={styles.deliveryNotice}>
-          <Package size={16} color={colors.textSecondary} strokeWidth={1.5} />
-          <Text style={styles.deliveryNoticeText}>
-            Estimated delivery <Text style={styles.deliveryNoticeDate}>22–26 Nov 2026</Text>
-          </Text>
+        {/* Delivery date and saving */}
+        <View style={[styles.infoStrip, narrow && { flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
+          <View style={[styles.infoHalf, narrow && { flexBasis: 'auto', flexGrow: 0 }]}>
+            <Truck size={26} color={colors.success} strokeWidth={1.4} />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.infoLabel}>Estimated delivery</Text>
+              <Text style={styles.infoDate}>{delivery}</Text>
+            </View>
+          </View>
+          {totalSavings > 0 && (
+            <>
+              <View style={[styles.infoDivider, narrow && { width: undefined, height: 1, alignSelf: 'stretch' }]} />
+              <View style={[styles.infoHalf, narrow && { flexBasis: 'auto', flexGrow: 0 }]}>
+                <Tag size={24} color={colors.success} strokeWidth={1.4} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.infoSave}>You save {formatPaise(totalSavings)}</Text>
+                  <Text style={styles.infoLabel}>on this order</Text>
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
-        {/* Trust Footer */}
-        <View style={styles.trustFooter}>
-          <Handshake size={14} color={colors.accent} strokeWidth={1.5} />
-          <Text style={styles.trustText}>Direct fair-trade remuneration guaranteed to weavers</Text>
-        </View>
+        {error ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorBannerText}>{`Order failed: ${error}`}</Text>
+            <ErrorReference id={errorRef} />
+          </View>
+        ) : null}
 
-        <View style={{ height: 100 + tabOffset }} />
-      </ScrollView>
-
-      {error ? (
-        <View style={[styles.errorBanner, { bottom: 96 + tabOffset }]}>
-          <Text style={styles.errorBannerText}>{`Order failed: ${error}`}</Text>
-          <ErrorReference id={errorRef} />
-        </View>
-      ) : null}
-
-      {/* Sticky Bottom */}
-      <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
-        <View>
-          <Text style={styles.stickyLabel}>{shippingPaise === null ? 'Subtotal' : 'To Pay'}</Text>
-          <Text style={styles.stickyPrice}>{formatPaise(totalPaise)}</Text>
-        </View>
         <TouchableOpacity
           style={[styles.placeBtn, placing && { opacity: 0.5 }]}
           onPress={handlePlaceOrder}
           disabled={placing}
           activeOpacity={0.85}
+          accessibilityRole="button"
         >
-          <Text style={styles.placeBtnText}>
-            {placing ? 'Securing Order...' : 'Place Order'}
+          <Text style={styles.placeBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {placing ? 'Securing Order...' : shippingPaise !== null ? `Place Order · ${formatPaise(totalPaise)}` : 'Place Order'}
           </Text>
-          {shippingPaise !== null && <Text style={styles.placeBtnPrice}>({formatPaise(totalPaise)})</Text>}
         </TouchableOpacity>
-      </View>
+
+        {/* the faint ikat border, running edge to edge under the button */}
+        <View style={styles.border} pointerEvents="none">
+          {Array.from({ length: Math.ceil(width / 44) + 1 }, (_, i) => (
+            <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
-const createStyles = (colors: ColorPalette) => StyleSheet.create({
+const createStyles = (colors: ColorPalette, isDark = false) => {
+  const tint = isDark ? 'rgba(217,144,159,0.14)' : 'rgba(139,58,74,0.09)';
+  const brand = isDark ? '#D9909F' : colors.primary;
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { padding: spacing.margin, paddingBottom: 120 },
+  scrollContent: { paddingHorizontal: spacing.margin, paddingTop: spacing.sm },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
   emptyText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
 
-  // Section
-  sectionHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 8, marginTop: spacing.lg,
-  },
-  sectionTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  sectionMeta: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textSecondary, letterSpacing: 0.5 },
-  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 1.5 },
+  pageTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 34, color: colors.textPrimary },
+  pageSub: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
+  sectionTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 19, lineHeight: 26, color: colors.textPrimary, marginTop: spacing.md, marginBottom: 10 },
 
-  // Card
-  card: {
-    backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
-  },
+  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border },
+  cardTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 17, color: colors.textPrimary },
 
   // Address
-  addrRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  addrName: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  addrLine: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary, marginTop: 4, lineHeight: 22 },
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
-  phoneText: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
-  changeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
-  changeBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.primary, letterSpacing: -0.2 },
+  addrRow: { flexDirection: 'row', gap: 12 },
+  iconTile: { width: 44, height: 44, borderRadius: 10, backgroundColor: tint, justifyContent: 'center', alignItems: 'center' },
+  addrHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  changeText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: brand, textDecorationLine: 'underline' },
+  addrName: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.textPrimary },
+  addrLine: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textPrimary, marginTop: 2 },
+  addrPhone: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, marginTop: 2 },
 
   // Items
-  itemRow: { flexDirection: 'row', gap: 12, paddingVertical: 8 },
-  itemThumb: { width: 60, height: 80, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.placeholder },
-  itemDetails: { flex: 1 },
-  itemNameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 },
-  itemName: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, flex: 1, letterSpacing: -0.2 },
-  itemPrice: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.accent, letterSpacing: -0.3 },
-  itemMeta: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 4 },
-  clusterRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  clusterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
-  clusterText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 0.3 },
-  itemDivider: { height: 1, backgroundColor: colors.surfaceMuted, marginVertical: 4 },
+  itemRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  itemThumb: { width: 96, height: 72, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.placeholder },
+  itemDetails: { flex: 1, minWidth: 0 },
+  itemName: { fontFamily: 'DMSans-SemiBold', fontSize: 15, lineHeight: 21, color: colors.textPrimary },
+  itemMeta: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 3 },
+  itemPrice: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary, marginTop: 4 },
+  itemDivider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
 
   // Payment
-  paymentRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
-  paymentLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  radioOuter: {
-    width: 18, height: 18, borderRadius: 9, backgroundColor: colors.borderMedium,
-    justifyContent: 'center', alignItems: 'center', padding: 3,
+  payCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 14, padding: 14,
+    borderWidth: 1, borderColor: colors.border, marginBottom: 10,
   },
-  radioInner: { width: '100%', height: '100%', borderRadius: 6, backgroundColor: colors.primary },
-  radioOuterEmpty: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.borderMedium },
-  paymentLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  paymentSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
-  paymentDivider: { height: 1, backgroundColor: colors.surfaceMuted },
+  payCardOn: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: tint },
+  payLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
+  paySub: { fontFamily: 'DMSans-Regular', fontSize: 13, lineHeight: 18, color: colors.textSecondary, marginTop: 2 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.borderMedium, justifyContent: 'center', alignItems: 'center' },
+  radioActive: { borderColor: colors.primary },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
 
   // Price
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  priceLabel: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
-  priceValue: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary },
-  priceAccent: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.accent },
-  priceDivider: { height: 1, backgroundColor: colors.surfaceMuted, marginVertical: 8 },
-  totalLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
-  totalValue: { fontFamily: 'DMSans-SemiBold', fontSize: 20, color: colors.textPrimary, letterSpacing: -0.4 },
+  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 12 },
+  priceLabel: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textPrimary },
+  priceValue: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary },
+  priceNote: { flexShrink: 1, textAlign: 'right', fontSize: 13, color: colors.textSecondary },
+  priceDivider: { height: 1, backgroundColor: colors.border, marginBottom: 12 },
+  totalLabel: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary },
+  totalValue: { fontFamily: 'DMSans-Bold', fontSize: 20, color: colors.textPrimary },
 
-  // Delivery Notice
-  deliveryNotice: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: colors.surfaceAlt, borderRadius: borderRadius.md, padding: spacing.md,
-    marginTop: spacing.lg,
+  // Delivery date and saving
+  infoStrip: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.statusDeliveredBg, borderRadius: 14,
+    paddingVertical: 14, paddingHorizontal: 12, marginTop: spacing.md, gap: 8,
   },
-  deliveryNoticeText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
-  deliveryNoticeDate: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
+  infoHalf: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  infoDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.borderMedium },
+  infoLabel: { fontFamily: 'DMSans-Regular', fontSize: 12.5, color: colors.textSecondary },
+  infoDate: { fontFamily: 'DMSans-Bold', fontSize: 17, color: colors.success, marginTop: 1 },
+  infoSave: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.success },
 
-  // Trust Footer
-  trustFooter: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4,
-    marginTop: spacing.md, paddingBottom: spacing.sm,
-  },
-  trustText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textSecondary, letterSpacing: 0.3 },
-
-  // Sticky
-  stickyBar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.stickyBar,
-    paddingHorizontal: spacing.margin, paddingVertical: 10, paddingBottom: 28,
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.03, shadowRadius: 16, elevation: 5,
-  },
   errorBanner: {
-    position: 'absolute', bottom: 96, left: 0, right: 0,
-    backgroundColor: colors.statusCancelledBg, paddingHorizontal: spacing.margin, paddingVertical: 8,
+    marginTop: spacing.md, backgroundColor: isDark ? 'rgba(220,100,100,0.14)' : 'rgba(196,74,74,0.10)',
+    borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14,
   },
-  errorBannerText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.statusCancelledText },
-  stickyLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textTertiary, letterSpacing: 1 },
-  stickyPrice: { fontFamily: 'DMSans-Bold', fontSize: 20, color: colors.textPrimary, letterSpacing: -0.4 },
+  errorBannerText: { fontFamily: 'DMSans-Medium', fontSize: 13, lineHeight: 19, color: colors.error },
+
   placeBtn: {
-    flex: 1, height: 48, borderRadius: borderRadius.md,
-    backgroundColor: colors.primary, flexDirection: 'row',
-    justifyContent: 'center', alignItems: 'center', gap: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+    alignSelf: 'stretch', height: 54, borderRadius: 27, backgroundColor: colors.primary, marginTop: spacing.md,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16,
   },
-  placeBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
-  placeBtnPrice: { fontFamily: 'DMSans-Regular', fontSize: 16, color: colors.white, opacity: 0.9 },
-});
+  placeBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 17, color: colors.white },
+  border: { marginTop: spacing.lg, marginHorizontal: -spacing.margin, flexDirection: 'row', opacity: 0.4, overflow: 'hidden', height: 44 },
+  });
+};
