@@ -306,21 +306,21 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         <View style={[styles.topBar, { paddingTop: topPad }]}>
           <View style={styles.topBarSide}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
-              <ChevronLeft size={28} color={colors.primary} strokeWidth={1.75} />
+              <ChevronLeft size={26} color={colors.primary} strokeWidth={1.75} />
             </TouchableOpacity>
           </View>
           <Wordmark height={32} />
           <View style={styles.topBarRight}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} accessibilityLabel="Save this colour">
               <Heart
-                size={26}
+                size={24}
                 color={colors.primary}
                 fill={selectedVariant && isSaved(selectedVariant.id) ? colors.primary : 'none'}
                 strokeWidth={1.75}
               />
             </TouchableOpacity>
             <TouchableOpacity style={styles.iconBtn} onPress={onShare} accessibilityLabel="Share this saree">
-              <ShareIcon size={26} color={colors.primary} strokeWidth={1.75} />
+              <ShareIcon size={24} color={colors.primary} strokeWidth={1.75} />
             </TouchableOpacity>
           </View>
         </View>
@@ -429,10 +429,10 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         {/* What makes it special: four small promises in one bordered strip */}
         <View style={styles.trustStrip}>
           {[
-            { key: 'handloom', label: 'Handloom', icon: <IkatMotif variant={1} size={26} primary={colors.primary} accent={colors.accent} /> },
-            { key: 'fabric', label: product.fabric || 'Natural fibre', icon: <Leaf size={26} color={colors.primary} strokeWidth={1.5} /> },
-            { key: 'authentic', label: 'Authentic Sambalpuri', icon: <BadgeCheck size={26} color={colors.primary} strokeWidth={1.5} /> },
-            { key: 'returns', label: 'Easy Returns', icon: <Truck size={26} color={colors.primary} strokeWidth={1.5} /> },
+            { key: 'handloom', label: 'Handloom', icon: <IkatMotif variant={1} size={24} primary={colors.primary} accent={colors.accent} /> },
+            { key: 'fabric', label: product.fabric || 'Natural fibre', icon: <Leaf size={24} color={colors.primary} strokeWidth={1.5} /> },
+            { key: 'authentic', label: 'Authentic Sambalpuri', icon: <BadgeCheck size={24} color={colors.primary} strokeWidth={1.5} /> },
+            { key: 'returns', label: 'Easy Returns', icon: <Truck size={24} color={colors.primary} strokeWidth={1.5} /> },
           ].map((item, i) => (
             <View key={item.key} style={[styles.trustItem, i > 0 && styles.trustItemDivider]}>
               <View style={styles.trustIcon}>{item.icon}</View>
@@ -474,7 +474,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         {/* Check delivery */}
         <View style={styles.pinCard}>
           <View style={styles.pinTitleRow}>
-            <MapPin size={22} color={colors.primary} strokeWidth={1.75} />
+            <MapPin size={20} color={colors.primary} strokeWidth={1.75} />
             <Text style={styles.pinTitle}>Check Delivery</Text>
           </View>
           <View style={styles.pinRow}>
@@ -569,7 +569,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                 <Text style={styles.reviewsRowCount}>No reviews yet — be the first!</Text>
               )}
             </View>
-            <ChevronRight size={22} color={colors.primary} strokeWidth={1.75} />
+            <ChevronRight size={20} color={colors.primary} strokeWidth={1.75} />
           </TouchableOpacity>
         </View>
 
@@ -691,7 +691,7 @@ function Panel({ title, open, onToggle, children, styles, colors }: {
         accessibilityLabel={title}
       >
         <Text style={styles.panelTitle}>{title}</Text>
-        {open ? <ChevronUp size={22} color={colors.primary} strokeWidth={1.75} /> : <ChevronDown size={22} color={colors.primary} strokeWidth={1.75} />}
+        {open ? <ChevronUp size={20} color={colors.primary} strokeWidth={1.75} /> : <ChevronDown size={20} color={colors.primary} strokeWidth={1.75} />}
       </TouchableOpacity>
       {open && <View style={styles.panelBody}>{children}</View>}
     </View>
@@ -774,14 +774,14 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
 
   // Name and price
   infoSection: { paddingHorizontal: spacing.margin, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  productTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 33, color: colors.textPrimary },
-  subtitle: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textSecondary, marginTop: 6 },
+  productTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 21, lineHeight: 27, color: colors.textPrimary },
+  subtitle: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 6 },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  mainPrice: { fontFamily: 'DMSans-Bold', fontSize: 28, color: colors.textPrimary, letterSpacing: -0.5 },
-  comparePrice: { fontFamily: 'DMSans-Regular', fontSize: 16, color: colors.textTertiary, textDecorationLine: 'line-through' },
+  mainPrice: { fontFamily: 'DMSans-Bold', fontSize: 22, color: colors.textPrimary, letterSpacing: -0.5 },
+  comparePrice: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textTertiary, textDecorationLine: 'line-through' },
   discountPill: { backgroundColor: colors.warningBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: borderRadius.full },
-  discountText: { fontFamily: 'DMSans-SemiBold', fontSize: 12, color: colors.accentDark, letterSpacing: 0.5 },
-  taxNote: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 6 },
+  discountText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accentDark, letterSpacing: 0.5 },
+  taxNote: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 6 },
   scarcityBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 10,
     backgroundColor: colors.errorBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: borderRadius.full,
@@ -796,11 +796,11 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   trustItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4, gap: 8 },
   trustItemDivider: { borderLeftWidth: 1, borderLeftColor: colors.borderMedium },
   trustIcon: { height: 28, justifyContent: 'center', alignItems: 'center' },
-  trustLabel: { fontFamily: 'DMSans-Medium', fontSize: 11, lineHeight: 14, color: colors.textPrimary, textAlign: 'center' },
+  trustLabel: { fontFamily: 'DMSans-Medium', fontSize: 10, lineHeight: 13, color: colors.textPrimary, textAlign: 'center' },
 
   // Colour
   colourSection: { paddingHorizontal: spacing.margin, paddingTop: spacing.lg },
-  colourHeading: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
+  colourHeading: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.textPrimary },
   colourLabel: { fontFamily: 'DMSans-Regular', color: colors.textSecondary },
   swatchRow: { gap: 12, paddingTop: 12, paddingBottom: 2 },
   swatch: { width: 64, height: 64, borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', padding: 2 },
@@ -813,18 +813,18 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     borderWidth: 1, borderColor: colors.borderMedium, borderRadius: borderRadius.md,
   },
   pinTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  pinTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary },
+  pinTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 16, color: colors.textPrimary },
   pinRow: { flexDirection: 'row', gap: 10 },
   pinInput: {
     flex: 1, minWidth: 0, height: 48, paddingHorizontal: 14,
     borderRadius: 10, borderWidth: 1, borderColor: colors.borderMedium, backgroundColor: colors.surface,
-    fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary,
+    fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textPrimary,
   },
   pinCheckBtn: {
     height: 48, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center',
     borderRadius: 10, backgroundColor: colors.primary,
   },
-  pinCheckText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
+  pinCheckText: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.white },
   pinResults: { marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: colors.surfaceAlt, gap: 6 },
   pinResultRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pinResultText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.success },
@@ -834,11 +834,11 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   panels: { marginHorizontal: spacing.margin, marginTop: spacing.md },
   panelHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.borderMedium, minHeight: 56,
+    paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.borderMedium, minHeight: 52,
   },
-  panelTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary },
+  panelTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 16, color: colors.textPrimary },
   panelBody: { paddingTop: 14, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: colors.borderMedium },
-  panelText: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 22, color: colors.textSecondary },
+  panelText: { fontFamily: 'DMSans-Regular', fontSize: 13, lineHeight: 20, color: colors.textSecondary },
   reviewsRowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   reviewsStars: { color: '#F59E0B', fontSize: 14, letterSpacing: 1 },
   reviewsRowCount: { fontSize: 13, color: colors.textSecondary, fontFamily: 'DMSans-Regular', marginTop: 2 },
@@ -848,8 +848,8 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 10,
   },
   detailRowEven: { backgroundColor: colors.surfaceAlt },
-  detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary },
-  detailValue: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
+  detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
+  detailValue: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
 
   deliveryItems: { gap: 12 },
   deliveryItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -857,8 +857,8 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surfaceAlt,
     justifyContent: 'center', alignItems: 'center',
   },
-  deliveryTitle: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
-  deliverySub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
+  deliveryTitle: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary },
+  deliverySub: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textSecondary },
 
   // You may also like
   relatedSection: { paddingTop: spacing.lg },
@@ -866,18 +866,18 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: spacing.margin, marginBottom: 14,
   },
-  relatedTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 20, color: colors.textPrimary, flexShrink: 1 },
+  relatedTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 17, color: colors.textPrimary, flexShrink: 1 },
   viewAll: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, justifyContent: 'center' },
-  viewAllText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
+  viewAllText: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.primary },
   relatedScroll: { paddingHorizontal: spacing.margin, gap: 12 },
   relatedImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: borderRadius.md, overflow: 'hidden', backgroundColor: colors.placeholder },
   relatedHeart: {
     position: 'absolute', top: 8, right: 8, width: 34, height: 34, borderRadius: 17,
     backgroundColor: colors.surfaceOverlay, justifyContent: 'center', alignItems: 'center',
   },
-  relatedName: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.textPrimary, marginTop: 10 },
-  relatedSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  relatedPrice: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.textPrimary, marginTop: 4 },
+  relatedName: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.textPrimary, marginTop: 10 },
+  relatedSub: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  relatedPrice: { fontFamily: 'DMSans-Bold', fontSize: 14, color: colors.textPrimary, marginTop: 4 },
 
   // Toast
   toast: {
@@ -899,15 +899,15 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 5,
   },
   addToCartBtn: {
-    flex: 1, height: 52, borderRadius: 10, borderWidth: 1.5, borderColor: colors.primary,
+    flex: 1, height: 48, borderRadius: 10, borderWidth: 1.5, borderColor: colors.primary,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
   },
   addToCartSuccess: { backgroundColor: colors.success, borderColor: colors.success },
   addToCartDisabled: { opacity: 0.4 },
-  addToCartText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.primary },
+  addToCartText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
   buyNowBtn: {
-    flex: 1, height: 52, borderRadius: 10, backgroundColor: colors.primary,
+    flex: 1, height: 48, borderRadius: 10, backgroundColor: colors.primary,
     justifyContent: 'center', alignItems: 'center',
   },
-  buyNowText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.white },
+  buyNowText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
 });
