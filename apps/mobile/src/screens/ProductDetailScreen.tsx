@@ -304,9 +304,11 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       >
         {/* Top bar: back, the wordmark in the middle, wishlist and share */}
         <View style={[styles.topBar, { paddingTop: topPad }]}>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
-            <ChevronLeft size={28} color={colors.primary} strokeWidth={1.75} />
-          </TouchableOpacity>
+          <View style={styles.topBarSide}>
+            <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
+              <ChevronLeft size={28} color={colors.primary} strokeWidth={1.75} />
+            </TouchableOpacity>
+          </View>
           <Wordmark height={32} />
           <View style={styles.topBarRight}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} accessibilityLabel="Save this colour">
@@ -746,7 +748,9 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: spacing.margin - 6, paddingBottom: spacing.sm,
   },
-  topBarRight: { flexDirection: 'row', alignItems: 'center' },
+  // both sides are the same width, so the wordmark sits exactly in the middle
+  topBarSide: { width: 88, flexDirection: 'row', alignItems: 'center' },
+  topBarRight: { width: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
   // Photos
