@@ -4,12 +4,13 @@ import {
   ActivityIndicator, Linking, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import {
-  Check, Truck, MapPin, Package, Copy, Wallet, ReceiptText, Headset,
+  Check, Truck, MapPin, Package, Copy, Wallet, ReceiptText, Headset, ExternalLink,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getOrder, cancelOrder, formatPaise, messageOf, type Order } from '../services/api';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
+import { trackingLink } from '../services/trackingLink';
 import CancelOrderSheet from '../components/CancelOrderSheet';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
@@ -23,14 +24,14 @@ import type { ScreenNavigation } from '../navigation/types';
 
 const TIMELINE_STEPS = ['placed', 'confirmed', 'dispatched', 'shipped', 'delivered'];
 const STEP_LABELS: Record<string, string> = {
-  placed: 'Order Placed', confirmed: 'Order Confirmed', dispatched: 'Packed & Dispatched', shipped: 'Out for Delivery', delivered: 'Delivered',
+  placed: 'Order Placed', confirmed: 'Confirmed', dispatched: 'Dispatched', shipped: 'Shipped', delivered: 'Delivered',
 };
 // what a step says until it has happened
 const STEP_HINTS: Record<string, string> = {
   placed: 'Your order has been placed.',
   confirmed: 'We will notify you once your order is confirmed.',
   dispatched: 'Your order will be packed and dispatched soon.',
-  shipped: 'Your order is on the way to your address.',
+  shipped: 'Your order is on its way to your delivery address.',
   delivered: 'Your order will be marked as delivered here.',
 };
 
@@ -164,6 +165,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
                   </View>
                   <View style={styles.timelineContent}>
                     <Text style={[styles.stepLabel, isDone && styles.stepLabelDone]}>{STEP_LABELS[step]}</Text>
+                    {isDone && step === 'shipped' && <Text style={styles.stepNote}>{STEP_HINTS.shipped}</Text>}
                     <Text style={styles.stepNote}>{isDone && when ? when : STEP_HINTS[step]}</Text>
                   </View>
                 </View>
@@ -186,29 +188,50 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
         <>
           <Text style={styles.sectionTitle}>Tracking Information</Text>
           <View style={styles.card}>
-            {order.shipments?.map((s) => (
-              <View key={s.id}>
-                <View style={styles.trackingHeader}>
-                  <View style={styles.iconTileSmall}><Truck size={22} color={brand} strokeWidth={1.5} /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.mutedLabel}>Courier Partner</Text>
-                    <Text style={styles.trackingCarrier}>{s.carrier}</Text>
+            {order.shipments?.map((s, idx) => {
+              const link = trackingLink(s.carrier, s.trackingUrl);
+              return (
+                <View key={s.id} style={[styles.trackRow, idx > 0 && styles.trackRowNext]}>
+                  <View style={styles.trackInfo}>
+                    <View style={styles.courierTile}><Truck size={narrow ? 22 : 28} color={brand} strokeWidth={1.4} /></View>
+                    <View style={styles.trackDivider} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.mutedLabel}>Courier Partner</Text>
+                      <Text style={styles.trackingCarrier} numberOfLines={1}>{s.carrier}</Text>
+                      <Text style={[styles.mutedLabel, { marginTop: 8 }]}>Tracking Number</Text>
+                      <TouchableOpacity
+                        style={styles.trackingIdRow}
+                        onPress={() => copy(s.id, s.trackingId ?? '')}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Tracking number ${s.trackingId}. Tap to copy`}
+                      >
+                        <Text style={styles.trackingId} numberOfLines={1}>{s.trackingId}</Text>
+                        {copiedKey === s.id
+                          ? <><Check size={18} color={brand} strokeWidth={2.5} /><Text style={styles.copiedText}>Copied</Text></>
+                          : <Copy size={18} color={brand} strokeWidth={1.6} />}
+                      </TouchableOpacity>
+                    </View>
                   </View>
+                  {link && (
+                    <TouchableOpacity
+                      style={styles.trackBtn}
+                      onPress={() => {
+                        // the courier's general page cannot be filled in for the customer: copy the number so it can be pasted
+                        if (!s.trackingUrl && s.trackingId) copy(s.id, s.trackingId);
+                        Linking.openURL(link).catch(() => {});
+                      }}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Track shipment"
+                    >
+                      <ExternalLink size={18} color={colors.white} strokeWidth={1.8} />
+                      <Text style={styles.trackBtnText}>Track Shipment</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
-                <View style={styles.trackingIdBox}>
-                  <View style={{ flexShrink: 1 }}>
-                    <Text style={styles.trackingIdLabel}>Tracking consignment no.</Text>
-                    <Text style={styles.trackingId}>{s.trackingId}</Text>
-                  </View>
-                  <TouchableOpacity style={styles.copyBtn} onPress={() => copy(s.id, s.trackingId ?? '')} accessibilityRole="button">
-                    <Text style={styles.copyBtnText}>{copiedKey === s.id ? 'Copied' : 'Copy'}</Text>
-                    {copiedKey === s.id
-                      ? <Check size={14} color={brand} strokeWidth={2.5} />
-                      : <Copy size={14} color={brand} strokeWidth={2} />}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </>
       )}
@@ -266,7 +289,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
           <Text style={styles.payModeLabel}>Payment Method</Text>
           <View style={styles.payModeValue}>
             <Text style={styles.payModeText}>{order.paymentMode === 'cod' ? 'Cash on Delivery (COD)' : 'UPI'}</Text>
-            {order.paymentMode === 'cod' && <Text style={styles.payModeSub}>Pay when your order is delivered.</Text>}
+            {order.paymentMode === 'cod' && <Text style={styles.payModeSub}>Pay cash when your order is delivered.</Text>}
           </View>
         </View>
         <View style={styles.hairline} />
@@ -340,7 +363,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
         )}
         <TouchableOpacity style={styles.filledBtn} onPress={supportMail} activeOpacity={0.85} accessibilityRole="button">
           <Headset size={20} color={colors.white} strokeWidth={1.75} />
-          <Text style={styles.filledBtnText}>{narrow ? "Support" : "Contact Support"}</Text>
+          <Text style={styles.filledBtnText}>{narrow && canCancel ? "Support" : "Contact Support"}</Text>
         </TouchableOpacity>
       </View>
 
@@ -407,19 +430,19 @@ const createStyles = (colors: ColorPalette, isDark = false) => {
   postDeliveryText: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary },
 
   // Tracking
-  trackingHeader: { flexDirection: 'row', gap: 12, marginBottom: 12, alignItems: 'center' },
-  trackingCarrier: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
-  trackingIdBox: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8,
-    backgroundColor: tint, borderRadius: 12, padding: 12,
+  trackRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  trackRowNext: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  trackInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 },
+  courierTile: { width: 64, height: 64, borderRadius: 14, backgroundColor: tint, justifyContent: 'center', alignItems: 'center' },
+  trackDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
+  trackingCarrier: { fontFamily: 'DMSans-Bold', fontSize: 17, color: colors.textPrimary },
+  trackingIdRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
+  trackingId: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.textPrimary, flexShrink: 1 },
+  trackBtn: {
+    flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    height: 46, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.primary,
   },
-  trackingIdLabel: { fontFamily: 'DMSans-Regular', fontSize: 12.5, color: colors.textSecondary },
-  trackingId: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: 0.5, marginTop: 2 },
-  copyBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 10, borderWidth: 1, borderColor: colors.border,
-  },
-  copyBtnText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: brand },
+  trackBtnText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.white },
 
   // Items
   itemRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },

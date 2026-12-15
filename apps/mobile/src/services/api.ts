@@ -555,6 +555,8 @@ export interface OrderShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  /** the courier's own page for this parcel, when the shop saved one */
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;

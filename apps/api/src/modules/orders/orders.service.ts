@@ -50,6 +50,7 @@ interface DetailShipment {
   id: string;
   carrier: string | null;
   trackingId: string | null;
+  trackingUrl?: string | null;
   status: string;
   dispatchedAt: Date | null;
   deliveredAt: Date | null;
@@ -329,6 +330,7 @@ export class OrdersService {
         id: s.id,
         carrier: s.carrier,
         trackingId: s.trackingId,
+        trackingUrl: s.trackingUrl,
         status: s.status,
         dispatchedAt: s.dispatchedAt,
         deliveredAt: s.deliveredAt,
@@ -562,6 +564,7 @@ export class OrdersService {
         id: s.id,
         carrier: s.carrier,
         trackingId: s.trackingId,
+        trackingUrl: s.trackingUrl,
         status: s.status,
         dispatchedAt: s.dispatchedAt,
         deliveredAt: s.deliveredAt,
