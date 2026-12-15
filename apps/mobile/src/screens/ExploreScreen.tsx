@@ -15,10 +15,10 @@ import { useWishlist } from '../contexts/WishlistContext';
 import { appendUnique } from '../services/paging';
 import {
   NO_FILTERS, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, priceRangeError,
-  removeFilter, shopQuery, sortLabel, type ShopFilters, type ShopSort,
+  removeFilter, shopQuery, sortButtonLabel, type ShopFilters, type ShopSort,
 } from '../services/shopList';
 import { FadeInUp } from '../components/AnimatedUI';
-import RefreshButton from '../components/RefreshButton';
+import Wordmark from '../components/Wordmark';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
@@ -233,15 +233,20 @@ export default function ExploreScreen({ navigation }: Props) {
       contentContainerStyle={[styles.content, { paddingBottom: 100 + tabOffset }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
-      {/* Title Row */}
-      <View style={[styles.titleRow, { paddingTop: topPad }]}>
-        <Text style={styles.pageTitle}>Shop</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={styles.originLabel}>HANDCRAFTED IN ODISHA</Text>
-          <RefreshButton onRefresh={onRefresh} />
-        </View>
+      {/* Brand header: the wordmark, and the wishlist; then the page title */}
+      <View style={[styles.brandRow, { paddingTop: topPad }]}>
+        <Wordmark height={36} />
+        <TouchableOpacity
+          style={styles.heartBtn}
+          onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
+          accessibilityRole="button"
+          accessibilityLabel="My wishlist"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Heart size={28} color={colors.primary} strokeWidth={1.75} />
+        </TouchableOpacity>
       </View>
-      <Text style={styles.subtitle}>Quiet luxury woven on authentic family pit-looms.</Text>
+      <Text style={styles.pageTitle} accessibilityRole="header">Shop</Text>
 
       {/* Search Bar */}
       <View style={styles.searchBar}>
@@ -249,7 +254,7 @@ export default function ExploreScreen({ navigation }: Props) {
         <TextInput
           ref={searchRef}
           style={styles.searchInput}
-          placeholder="Search handwoven sarees, weaves..."
+          placeholder="Search sarees, colours, weaves..."
           placeholderTextColor={colors.textTertiary}
           value={search}
           onChangeText={setSearch}
@@ -266,12 +271,6 @@ export default function ExploreScreen({ navigation }: Props) {
             <X size={18} color={colors.textTertiary} strokeWidth={1.5} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={openSheet} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Filters">
-          <SlidersHorizontal size={18} color={chips.length > 0 ? colors.primary : colors.textTertiary} strokeWidth={1.5} />
-          {chips.length > 0 && (
-            <View style={styles.filterBadge}><Text style={styles.filterBadgeText}>{activeFilterCount(filters)}</Text></View>
-          )}
-        </TouchableOpacity>
       </View>
 
       {/* Search suggestions panel */}
@@ -364,16 +363,28 @@ export default function ExploreScreen({ navigation }: Props) {
         </ScrollView>
       )}
 
-      {/* Count & Sort Bar */}
+      {/* Count, Filter and Sort */}
       <View style={styles.countSortRow}>
-        <View style={styles.countRow}>
-          <View style={styles.countDot} />
-          <Text style={styles.countText}>{total} {total === 1 ? 'saree' : 'sarees'}</Text>
+        <Text style={styles.countText} numberOfLines={1}>{total} {total === 1 ? 'Saree' : 'Sarees'}</Text>
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.pillBtn, chips.length > 0 && styles.pillBtnOn]}
+            onPress={openSheet}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={chips.length > 0 ? `Filters, ${activeFilterCount(filters)} on` : 'Filters'}
+          >
+            <SlidersHorizontal size={16} color={colors.primary} strokeWidth={1.75} />
+            <Text style={styles.pillBtnText}>Filter</Text>
+            {chips.length > 0 && (
+              <View style={styles.filterBadge}><Text style={styles.filterBadgeText}>{activeFilterCount(filters)}</Text></View>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.pillBtn} onPress={() => setSortOpen((open) => !open)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Sort">
+            <Text style={styles.pillBtnText}>{sortButtonLabel(sort)}</Text>
+            <ChevronDown size={16} color={colors.primary} strokeWidth={2} />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.sortBtn} onPress={() => setSortOpen((open) => !open)} activeOpacity={0.8}>
-          <Text style={styles.sortBtnText}>{sortLabel(sort)}</Text>
-          <ChevronDown size={14} color={colors.textTertiary} strokeWidth={2} />
-        </TouchableOpacity>
       </View>
 
       {sortOpen && (
@@ -547,19 +558,12 @@ function ProductCard({ product, onPress }: { product: Product; onPress: () => vo
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Heart
-            size={16}
-            color={wishlisted ? colors.primary : colors.textTertiary}
+            size={18}
+            color={colors.primary}
             fill={wishlisted ? colors.primary : 'none'}
             strokeWidth={2}
           />
         </TouchableOpacity>
-
-        {/* Origin Badge */}
-        {product.origin && (
-          <View style={styles.originBadge}>
-            <Text style={styles.originBadgeText}>{product.origin.split(',')[0]}</Text>
-          </View>
-        )}
       </View>
 
       {/* Info */}
@@ -568,23 +572,18 @@ function ProductCard({ product, onPress }: { product: Product; onPress: () => vo
         <Text style={styles.cardSubtitle} numberOfLines={1}>
           {product.fabric || product.weaveMethod || 'Handloom'}
         </Text>
-
-        <View style={styles.cardPriceSection}>
-          <View style={styles.cardPriceRow}>
-            <Text style={styles.cardPrice}>{formatPaise(price)}</Text>
-            {compare && compare > price && (
-              <Text style={styles.cardCompare}>{formatPaise(compare)}</Text>
-            )}
-          </View>
-          {lowStock ? (
-            <View style={styles.stockRow}>
-              <View style={styles.stockDot} />
-              <Text style={styles.stockTextError}>Only {product.totalStock} left</Text>
-            </View>
-          ) : (
-            <Text style={styles.stockTextSecondary}>Ready to ship</Text>
+        <View style={styles.cardPriceRow}>
+          <Text style={styles.cardPrice}>{formatPaise(price)}</Text>
+          {compare && compare > price && (
+            <Text style={styles.cardCompare}>{formatPaise(compare)}</Text>
           )}
         </View>
+        {lowStock && (
+          <View style={styles.stockRow}>
+            <View style={styles.stockDot} />
+            <Text style={styles.stockTextError}>{product.totalStock === 1 ? '1 piece left' : `Only ${product.totalStock} left`}</Text>
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -595,30 +594,20 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   content: { paddingBottom: 100 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
 
-  // Title
-  titleRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
-    paddingHorizontal: spacing.margin, paddingTop: 56,
+  // Brand header and title
+  brandRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: spacing.margin, paddingBottom: spacing.xs,
   },
+  heartBtn: { padding: 4 },
   pageTitle: {
-    fontFamily: 'NotoSerif-Regular',
-    fontSize: 22,
-    lineHeight: 28,
+    fontFamily: 'NotoSerif-Medium',
+    fontSize: 30,
+    lineHeight: 38,
     color: colors.textPrimary,
-    letterSpacing: -0.2,
-  },
-  originLabel: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 11,
-    color: colors.accent,
-    letterSpacing: 2,
-  },
-  subtitle: {
-    fontFamily: 'DMSans-Regular',
-    fontSize: 12,
-    color: colors.textSecondary,
+    letterSpacing: -0.3,
     paddingHorizontal: spacing.margin,
-    marginTop: 2,
+    marginBottom: spacing.sm,
   },
 
   // Suggestions panel
@@ -654,97 +643,81 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: spacing.margin,
-    marginTop: spacing.sm,
     height: 48,
     backgroundColor: colors.surface,
-    borderRadius: 8,
-    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.borderMedium,
+    paddingHorizontal: 16,
     gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
   },
   searchInput: {
     flex: 1,
     fontFamily: 'DMSans-Regular',
-    fontSize: 14,
+    fontSize: 15,
     color: colors.textPrimary,
     height: '100%',
   },
 
   // Chips
-  chipScroll: { marginTop: 10 },
+  chipScroll: { marginTop: 14 },
   chipContent: { paddingHorizontal: spacing.margin, gap: 8 },
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderMedium,
   },
   chipActive: {
     backgroundColor: colors.primary,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    borderColor: colors.primary,
   },
   chipText: {
     fontFamily: 'DMSans-Medium',
-    fontSize: 13,
-    letterSpacing: 0.3,
+    fontSize: 14,
     color: colors.textBrand,
   },
   chipTextActive: {
     color: colors.white,
   },
 
-  // Count & Sort
+  // Count, Filter and Sort
   countSortRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.margin,
-    marginTop: 10,
-    marginBottom: 12,
+    marginTop: 16,
+    marginBottom: 14,
+    rowGap: 10,
+    columnGap: 8,
+    flexWrap: 'wrap', // on a very narrow screen the buttons drop under the count instead of squeezing it
   },
-  countRow: {
+  countText: {
+    flexShrink: 0,
+    fontFamily: 'DMSans-Medium',
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
+  pillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.borderMedium,
+    backgroundColor: colors.surface,
   },
-  countDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.accent,
-  },
-  countText: {
+  pillBtnOn: { borderColor: colors.primary },
+  pillBtnText: {
     fontFamily: 'DMSans-Medium',
     fontSize: 14,
-    color: colors.textSecondary,
-  },
-  sortBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: borderRadius.full,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  sortBtnText: {
-    fontFamily: 'DMSans-Medium',
-    fontSize: 13,
-    color: colors.textPrimary,
-    letterSpacing: 0.3,
+    color: colors.primary,
   },
   sortMenu: {
     marginHorizontal: spacing.margin,
@@ -767,10 +740,10 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
 
   // Filters
   filterBadge: {
-    position: 'absolute', top: -8, right: -10, minWidth: 16, height: 16, borderRadius: 8,
-    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
+    minWidth: 18, height: 18, borderRadius: 9,
+    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
   },
-  filterBadgeText: { fontFamily: 'DMSans-Bold', fontSize: 10, color: colors.white },
+  filterBadgeText: { fontFamily: 'DMSans-Bold', fontSize: 11, color: colors.white },
   activeFilterChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 12, paddingVertical: 7, borderRadius: borderRadius.full,
@@ -845,22 +818,17 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
   },
   cardImageWrap: {
     width: '100%',
-    aspectRatio: 3 / 4,
-    borderRadius: 10,
+    aspectRatio: 4 / 3,
     overflow: 'hidden',
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.placeholder,
     position: 'relative',
-    marginBottom: 10,
   },
   cardImage: {
     ...StyleSheet.absoluteFill,
@@ -881,57 +849,33 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     alignItems: 'center',
   },
 
-  // Origin Badge
-  originBadge: {
-    position: 'absolute',
-    bottom: 8,
-    left: 8,
-    backgroundColor: colors.surfaceOverlay,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  originBadgeText: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 10,
-    color: colors.accent,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-
   // Card Meta
   cardMeta: {
-    flex: 1,
-    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   cardTitle: {
-    fontFamily: 'DMSans-SemiBold',
+    fontFamily: 'DMSans-Regular',
     fontSize: 15,
     lineHeight: 20,
     color: colors.textPrimary,
-    letterSpacing: -0.2,
   },
   cardSubtitle: {
     fontFamily: 'DMSans-Regular',
-    fontSize: 12,
+    fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
-  },
-
-  // Price Section
-  cardPriceSection: {
-    marginTop: 10,
-    paddingTop: 8,
-    gap: 4,
   },
   cardPriceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
+    marginTop: 6,
   },
   cardPrice: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 16,
+    fontFamily: 'DMSans-Bold',
+    fontSize: 18,
     color: colors.textPrimary,
     letterSpacing: -0.3,
   },
@@ -958,12 +902,6 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     fontFamily: 'DMSans-SemiBold',
     fontSize: 11,
     color: colors.error,
-    letterSpacing: 0.3,
-  },
-  stockTextSecondary: {
-    fontFamily: 'DMSans-SemiBold',
-    fontSize: 11,
-    color: colors.accent,
     letterSpacing: 0.3,
   },
 

@@ -909,29 +909,26 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ```
 ┌─────────────────────────────┐
-│    Shop                     │  ← Noto Serif, 24px
-│                             │
-│  ┌─────────────────────────┐│
-│  │ 🔍 Search sarees...     ││  ← Tappable → Search screen
-│  └─────────────────────────┘│
-│                             │
-│  ┌────┐ ┌──────┐ ┌──────┐  │  ← Horizontal chips
-│  │All │ │Silk  │ │Cotton│  │     Active: #8B3A4A bg, white
-│  └────┘ └──────┘ └──────┘  │     Inactive: #EEEEEE bg
-│                             │
-│  24 sarees         Sort ↓  │  ← Count + sort ghost button
-│                             │
+│  JUHAR~~                  ♡ │  ← wordmark + wishlist heart (same as Home)
+│  Shop                       │  ← Noto Serif Medium, 30px
+│  ╭─────────────────────────╮│
+│  │ 🔍 Search sarees, ...   ││  ← pill search box (types in place)
+│  ╰─────────────────────────╯│
+│  (All) (Everyday) (Signat.. │  ← outlined pill chips, sliding sideways
+│                             │     Active: primary fill, white text
+│  236 Sarees  (⚟ Filter)(Sort: Newest ⌄)│
 │  ┌──────────┐ ┌──────────┐ │  ← 2-column, 12px gap
-│  │  img 3:4 │ │  img 3:4 │ │     Standard product card
-│  ├──────────┤ ├──────────┤ │     Cursor pagination
-│  │Name      │ │Name      │ │     Shimmer at bottom while loading
-│  │₹3,500    │ │₹2,800    │ │
+│  │ img 4:3 ♡│ │ img 4:3 ♡│ │     Bordered card, photo to the edges
+│  ├──────────┤ ├──────────┤ │     Name, fabric, price (bold)
+│  │Name      │ │Name      │ │     Cursor pagination
+│  │Pure Silk │ │Pure Cotton│ │
+│  │₹2,200    │ │₹2,800    │ │
 │  └──────────┘ └──────────┘ │
-│         ···                 │
-├─────────────────────────────┤
-│ Home  Shop  Cart Orders Acc │
 └─────────────────────────────┘
 ```
+
+- The "Filter" and "Sort" buttons are outlined pills on the right of the count (the Filter pill shows a count badge when filters are on). On a very narrow screen they drop under the count. The Sort pill reads "Sort: Newest", or the price order ("Price: low to high") when that is chosen.
+- A card shows only the photo, the heart, the name, the fabric, the price (with the struck-through old price when there is one) and, when 3 or fewer are left, a low-stock line. The "Ready to ship" line and the origin badge are no longer shown.
 
 **Sort bottom sheet:**
 
@@ -947,7 +944,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 > **Implementation status:** the sort control is a small pill under the category chips (mobile: tap it for a three-row menu with a check on the active row; web: a select). It offers the three sorts the API supports (Newest, Price: low to high, Price: high to low); "Popular" is not built. The sort covers the whole catalog and works together with the category chip. The count is the real total ("58 sarees"), not the number loaded. Instead of shimmer or infinite scroll, 20 sarees load first and an outlined "Load more sarees" button adds the next 20; below it a line says "Showing 20 of 58 sarees" (then "All 58 sarees shown"). Changing the sort, category or search starts again from the first page. The web search waits for a short pause in typing before asking the API.
 >
-> **Search and filters (step 47):** the search box on both apps searches the shop in place (not a separate Search screen): it waits 300 ms after typing, needs 2 letters, and has a ✕ that clears it. When nothing matches it says `No results for "…"` with a "Browse all" button that clears the search, the filters and the category. The filter icon next to the search box shows a badge with the number of filters on. Mobile: it opens a bottom sheet with chips for Fabric, Weave and Colour (one choice each, tap again to switch off), two price boxes in rupees and the buttons "Clear all" and "Show sarees". Web: it opens a panel under the search box with three dropdowns and two price boxes that apply after a short pause. The lists are read from the catalog (`GET /products/filters`), and the filters that are on show as removable chips under the category chips. A price range whose lowest is above its highest shows a message and is not applied.
+> **Search and filters (step 47):** the search box on both apps searches the shop in place (not a separate Search screen): it waits 300 ms after typing, needs 2 letters, and has a ✕ that clears it. When nothing matches it says `No results for "…"` with a "Browse all" button that clears the search, the filters and the category. The Filter pill next to the count shows a badge with the number of filters on. Mobile: it opens a bottom sheet with chips for Fabric, Weave and Colour (one choice each, tap again to switch off), two price boxes in rupees and the buttons "Clear all" and "Show sarees". Web: it opens a panel under the search box with three dropdowns and two price boxes that apply after a short pause. The lists are read from the catalog (`GET /products/filters`), and the filters that are on show as removable chips under the category chips. A price range whose lowest is above its highest shows a message and is not applied.
 
 **Empty state:** Lucide `search` 48px + "No sarees found" + "Try a different category"
 

@@ -14,6 +14,11 @@ export function sortLabel(sort: ShopSort): string {
   return SORT_OPTIONS.find((o) => o.value === sort)?.label ?? SORT_OPTIONS[0].label;
 }
 
+/** The text on the Sort button: "Sort: Newest", or the price order on its own (it already says what it is). */
+export function sortButtonLabel(sort: ShopSort): string {
+  return sort === 'newest' ? `Sort: ${sortLabel(sort)}` : sortLabel(sort);
+}
+
 // ── Search ──
 
 /** A search shorter than this is not sent (one letter would match almost everything). */

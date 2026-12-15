@@ -1,6 +1,6 @@
 import {
   NO_FILTERS, MIN_SEARCH_LENGTH, SORT_OPTIONS, activeFilterCount, effectiveSearch, filterChips, parseRupees,
-  priceRangeError, removeFilter, shopQuery, sortLabel, type ShopFilters,
+  priceRangeError, removeFilter, shopQuery, sortButtonLabel, sortLabel, type ShopFilters,
 } from './shopList';
 import { appendUnique } from './paging';
 
@@ -136,5 +136,13 @@ describe('loading more sarees', () => {
   it('adds the next page after the ones shown and never shows a saree twice', () => {
     const shown = [{ id: 'a' }, { id: 'b' }];
     expect(appendUnique(shown, [{ id: 'b' }, { id: 'c' }]).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('sortButtonLabel', () => {
+  it('says "Sort: Newest" for the default order and shows a price order on its own', () => {
+    expect(sortButtonLabel('newest')).toBe('Sort: Newest');
+    expect(sortButtonLabel('price_asc')).toBe('Price: low to high');
+    expect(sortButtonLabel('price_desc')).toBe('Price: high to low');
   });
 });
