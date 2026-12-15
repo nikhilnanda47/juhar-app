@@ -10,6 +10,7 @@ import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { getOrder, cancelOrder, formatPaise, messageOf, type Order } from '../services/api';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
+import CancelOrderSheet from '../components/CancelOrderSheet';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import IkatMotif from '../components/IkatMotif';
@@ -101,11 +102,11 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
     Linking.openURL(`mailto:hello@juhar.co.in?subject=${encodeURIComponent(`Help with order ${order.publicNumber}`)}`).catch(() => {});
   };
 
-  const handleCancel = async () => {
+  const handleCancel = async (reason: string) => {
     setCancelling(true);
     setCancelError('');
     try {
-      setOrder(await cancelOrder(orderId, 'Cancelled by customer'));
+      setOrder(await cancelOrder(orderId, reason || 'Cancelled by customer'));
       setConfirmCancel(false);
     } catch (err) {
       setCancelError(messageOf(err, 'Could not cancel. Please try again.'));
@@ -323,31 +324,18 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
         )}
       </View>
 
-      {/* Cancel confirmation */}
-      {confirmCancel && (
-        <View style={styles.cancelConfirmCard}>
-          <Text style={styles.cancelConfirmTitle}>Cancel this order?</Text>
-          <Text style={styles.cancelConfirmBody}>This cannot be undone. The artisan will be notified.</Text>
-          {cancelError ? <Text style={styles.cancelConfirmError}>{cancelError}</Text> : null}
-          <View style={styles.cancelConfirmActions}>
-            <TouchableOpacity
-              style={styles.cancelConfirmNo}
-              onPress={() => { setConfirmCancel(false); setCancelError(''); }}
-              disabled={cancelling}
-              accessibilityRole="button"
-            >
-              <Text style={styles.cancelConfirmNoText}>Keep my order</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelConfirmYes} onPress={handleCancel} disabled={cancelling} accessibilityRole="button">
-              <Text style={styles.cancelConfirmYesText}>{cancelling ? 'Cancelling…' : 'Yes, cancel'}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <CancelOrderSheet
+        visible={confirmCancel}
+        prepaid={order.paymentMode !== 'cod'}
+        cancelling={cancelling}
+        error={cancelError}
+        onKeep={() => { setConfirmCancel(false); setCancelError(''); }}
+        onConfirm={handleCancel}
+      />
 
       {/* Actions */}
       <View style={styles.actions}>
-        {canCancel && !confirmCancel && (
+        {canCancel && (
           <TouchableOpacity
             style={styles.outlineBtn}
             onPress={() => { setConfirmCancel(true); setCancelError(''); }}
@@ -473,19 +461,6 @@ const createStyles = (colors: ColorPalette, isDark = false) => {
   payTotalValue: { fontFamily: 'DMSans-Bold', fontSize: 20, color: colors.textPrimary },
   refundRow: { backgroundColor: colors.warningBg },
   refundedRow: { backgroundColor: colors.successBg },
-
-  // Cancel confirmation
-  cancelConfirmCard: {
-    backgroundColor: colors.errorBg, borderRadius: 14, padding: 14, marginTop: spacing.md, borderWidth: 1, borderColor: colors.error,
-  },
-  cancelConfirmTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, marginBottom: 4 },
-  cancelConfirmBody: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary, marginBottom: 8 },
-  cancelConfirmError: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error, marginBottom: 8 },
-  cancelConfirmActions: { flexDirection: 'row', gap: 10 },
-  cancelConfirmNo: { flex: 1, paddingVertical: 12, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
-  cancelConfirmNoText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
-  cancelConfirmYes: { flex: 1, paddingVertical: 12, borderRadius: 24, backgroundColor: colors.error, alignItems: 'center' },
-  cancelConfirmYesText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: '#fff' },
 
   // Buttons
   actions: { flexDirection: 'row', gap: 10, marginTop: spacing.lg },
