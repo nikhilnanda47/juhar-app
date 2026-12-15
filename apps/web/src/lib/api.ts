@@ -538,8 +538,8 @@ export interface ShippingRule {
   freeAbovePaise: number;
 }
 
-export async function getShippingRule(): Promise<ShippingRule> {
-  return request<ShippingRule>('/api/v1/config/shipping');
+export async function getShippingRule(options: RequestInit = {}): Promise<ShippingRule> {
+  return request<ShippingRule>('/api/v1/config/shipping', options);
 }
 
 // ── Wishlist types ──

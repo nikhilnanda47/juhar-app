@@ -21,6 +21,8 @@ export const LEGAL = {
 } as const;
 
 export const LEGAL_PAGES = [
+  { href: '/faq', label: 'FAQs' },
+  { href: '/about', label: 'About' },
   { href: '/privacy', label: 'Privacy Policy' },
   { href: '/terms', label: 'Terms of Service' },
   { href: '/data-deletion', label: 'Delete my data' },

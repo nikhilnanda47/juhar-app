@@ -53,10 +53,10 @@ export function ContactBlock({ heading = 'Contact us' }: { heading?: string }) {
   );
 }
 
-/** The three legal pages, linked to each other at the foot of every one */
+/** The FAQ, About and the three legal pages, linked to each other at the foot of every one */
 export function LegalLinks() {
   return (
-    <nav aria-label="Legal pages" className="flex flex-wrap gap-x-6 gap-y-2 font-sans text-sm">
+    <nav aria-label="Information and legal pages" className="flex flex-wrap gap-x-6 gap-y-2 font-sans text-sm">
       {LEGAL_PAGES.map((p) => (
         <Link key={p.href} href={p.href} className="text-primary underline underline-offset-2">{p.label}</Link>
       ))}

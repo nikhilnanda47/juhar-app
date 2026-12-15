@@ -409,7 +409,6 @@ export default function ProfileScreen() {
     setRefreshing(false);
   };
   const editProfile = () => { setEditName(profile?.name || ''); setScreen('editName'); };
-  const openSite = () => { Linking.openURL(legalUrl('privacy', process.env.EXPO_PUBLIC_WEB_URL).replace(/\/privacy$/, '')).catch(() => {}); };
   const openSupport = () => { Linking.openURL('mailto:hello@juhar.co.in?subject=' + encodeURIComponent('Help with my JUHAR account')).catch(() => {}); };
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -498,9 +497,9 @@ export default function ProfileScreen() {
         <FadeInUp delay={280} duration={500}>
         <Text style={styles.sectionTitle} accessibilityRole="header">Help & Information</Text>
         <View style={styles.menuCard}>
-          {row('faq', HelpCircle, 'FAQs', openSite, { link: true })}
+          {row('faq', HelpCircle, 'FAQs', () => openLegal('faq'), { link: true })}
           {row('help', Headphones, 'Help & Support', openSupport, { link: true })}
-          {row('about', FileText, 'About JUHAR', openSite, { link: true })}
+          {row('about', FileText, 'About JUHAR', () => openLegal('about'), { link: true })}
           {row('terms', FileText, 'Terms & Conditions', () => openLegal('terms'), { link: true })}
           {row('privacy', ShieldCheck, 'Privacy Policy', () => openLegal('privacy'), { link: true })}
           {row('delete', Trash2, 'Delete my account & data', () => openLegal('data-deletion'), { link: true, last: true })}

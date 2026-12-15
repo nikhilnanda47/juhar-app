@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { LegalLinks } from '@/components/legal/Legal';
 import { LEGAL } from '@/lib/legal';
 
-// The frame of the legal pages (Privacy Policy, Terms of Service, Data Deletion): just the name and a way home, no cart or
-// shop bar. They are public documents that must open for anyone, so the "coming soon" gate lets them through (middleware.ts).
+// The frame of the public information pages (Privacy Policy, Terms of Service, Data Deletion, FAQs, About): just the name and
+// a way home, no cart or shop bar. They must open for anyone (the mobile app and Meta link to them), so the "coming soon"
+// gate lets them through (middleware.ts).
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
