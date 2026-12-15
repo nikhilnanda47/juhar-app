@@ -6,11 +6,11 @@ import { Search, ArrowRight } from 'lucide-react';
 import { getProducts, getCategories, type Product, type Category } from '@/lib/api';
 import ProductImage from '@/components/ProductImage';
 import ProductCard from '@/components/ProductCard';
+import { homeBannerUrl } from '@/lib/site-media';
 
 // The banner pictures come from the media bucket (home/banner-1.jpg ... banner-3.jpg), like in the app. Set
 // NEXT_PUBLIC_MEDIA_URL to the bucket's public address; until then the newest saree photo is shown instead.
-const MEDIA_BASE = (process.env.NEXT_PUBLIC_MEDIA_URL ?? '').replace(/\/+$/, '');
-const bannerUrl = (i: number) => (/^https?:\/\//.test(MEDIA_BASE) && !/replace/i.test(MEDIA_BASE) ? `${MEDIA_BASE}/home/banner-${i + 1}.jpg` : null);
+const bannerUrl = (i: number) => homeBannerUrl(i, process.env.NEXT_PUBLIC_MEDIA_URL);
 
 // The banner: a few slides, swiped sideways. (Slides 2 and 3 are first drafts of the wording.)
 const BANNERS = [
@@ -62,7 +62,7 @@ export default function HomePage() {
             <Link key={b.title} href="/shop" className="relative shrink-0 w-full snap-start h-[190px] sm:h-[260px] lg:h-[340px] overflow-hidden bg-primary-dark" aria-label={`${b.eyebrow}: ${b.title}`}>
               {/* the picture fills the right of the banner; the burgundy panel fades into it */}
               <div className="absolute inset-y-0 right-0 w-[70%] lg:w-[62%] bg-primary/40">
-                <ProductImage src={bannerUrl(i) ?? fallbackPhoto} alt={b.alt} eager={i === 0} />
+                <ProductImage src={bannerUrl(i) ?? fallbackPhoto} alt={b.alt} eager={i === 0} keepOwn />
               </div>
               <div className="absolute inset-0 bg-gradient-to-r from-primary-dark from-35% via-primary-dark/80 to-transparent" />
               <div className="relative h-full flex flex-col justify-center gap-2 lg:gap-4 pl-5 sm:pl-10 lg:pl-16 max-w-[68%] lg:max-w-[52%]">
