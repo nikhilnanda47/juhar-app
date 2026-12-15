@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { ShieldCheck, RotateCw, XCircle, Clock } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTopPadding } from '../utils/safeArea';
 import { useOnMount } from '../utils/hooks';
 import Wordmark from '../components/Wordmark';
@@ -25,6 +26,7 @@ export default function PaymentScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const brand = isDark ? '#D9909F' : colors.primary;
   const topPad = useTopPadding(48);
+  const insets = useSafeAreaInsets();
   const { order, from } = route.params;
   const [phase, setPhase] = useState<Phase>('starting');
   const [message, setMessage] = useState('');
@@ -79,8 +81,9 @@ export default function PaymentScreen({ navigation, route }: Props) {
 
   // On a phone the checkout fills the screen under the header; in a browser it opens as a window over the page
   if (phase === 'paying' && options && Platform.OS !== 'web') {
+    // the tab bar is hidden on this screen; keep the checkout clear of the notch and the home indicator
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <RazorpayCheckout options={options} onResult={onResult} />
       </View>
     );

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StackActions } from '@react-navigation/native';
+import { StackActions, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Home, Search, ShoppingCart, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -249,7 +249,8 @@ export default function TabNavigator() {
         // A floating glass bar, drawn over the screens so what they scroll shows through it. Each screen leaves room for
         // it under its last item (see useTabBarOffset).
         tabBarBackground: () => <GlassTabBarBackground />,
-        tabBarStyle: {
+        // While Razorpay's checkout is open the bar is hidden: it would sit on top of the checkout's Pay button
+        tabBarStyle: getFocusedRouteNameFromRoute(route) === 'Payment' ? { display: 'none' } : {
           position: 'absolute',
           // start/end, not left/right: the library's own bar style sets start/end: 0, which on a phone wins over left/right
           // and would stretch the bar edge to edge.
