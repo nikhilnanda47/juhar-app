@@ -1,12 +1,12 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useWishlist } from '../contexts/WishlistContext';
 import {
-  ShoppingBag, Trash2, Heart, Minus, Plus, Package,
+  Trash2, Heart, Minus, Plus, Package,
   ChevronLeft, Truck, ArrowRight, Leaf,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
@@ -15,6 +15,9 @@ import { useTopPadding } from '../utils/safeArea';
 import RefreshButton from '../components/RefreshButton';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
+import Wordmark from '../components/Wordmark';
+import IkatMotif from '../components/IkatMotif';
+import EmptyCartArt from '../components/EmptyCartArt';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import {
   loadToken,
@@ -36,10 +39,11 @@ import type { ScreenNavigation } from '../navigation/types';
 
 export default function CartScreen() {
   const navigation = useNavigation<ScreenNavigation>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topPad = useTopPadding(48);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [cart, setCart] = useState<CartResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the bag could not be loaded
@@ -118,14 +122,46 @@ export default function CartScreen() {
   }
 
   if (!cart || cart.items.length === 0) {
+    const artSize = Math.min(260, Math.round(windowWidth * 0.62));
+    const motifs: number[] = [];
+    for (let i = 0; i < Math.ceil(windowWidth / 44) + 1; i++) motifs.push(i);
     return (
-      <View style={styles.center}>
-        <ShoppingBag size={48} color={colors.textTertiary} strokeWidth={1.5} />
-        <Text style={styles.emptyTitle}>Your bag is empty</Text>
-        <Text style={styles.emptySubtext}>Browse our collection and add something you love.</Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('Shop')}>
-          <Text style={styles.primaryBtnText}>Start Shopping</Text>
-        </TouchableOpacity>
+      <View style={styles.container}>
+        {/* a faint ikat border along the bottom, behind everything (left out on a short screen, where it would cross the button) */}
+        {windowHeight >= 720 && (
+          <View style={[styles.emptyBorder, { bottom: tabOffset + 4 }]} pointerEvents="none">
+            {motifs.map((i) => <IkatMotif key={i} variant={i % 4} size={44} primary={colors.primary} accent={colors.accent} />)}
+          </View>
+        )}
+        <View style={[styles.emptyTopBar, { paddingTop: topPad }]}>
+          <View style={styles.emptyTopSide} />
+          <Wordmark height={32} />
+          <View style={[styles.emptyTopSide, { alignItems: 'flex-end' }]}>
+            <TouchableOpacity
+              style={styles.emptyHeart}
+              onPress={() => navigation.navigate('Account', { screen: 'Wishlist' })}
+              accessibilityRole="button"
+              accessibilityLabel="My wishlist"
+            >
+              <Heart size={26} color={colors.primary} strokeWidth={1.75} />
+            </TouchableOpacity>
+          </View>
+        </View>
+        <Text style={styles.emptyScreenTitle} accessibilityRole="header">Cart</Text>
+        <View style={[styles.emptyBody, { paddingBottom: tabOffset + 24 }]}>
+          <EmptyCartArt size={artSize} primary={colors.primary} accent={colors.accent} backdrop={isDark ? 'rgba(181,149,107,0.14)' : 'rgba(232,150,110,0.14)'} cloth={colors.white} />
+          <Text style={styles.emptyTitle}>Your cart is empty</Text>
+          <Text style={styles.emptySubtext}>Explore our collections and find a saree you'll love.</Text>
+          <TouchableOpacity
+            style={styles.emptyBtn}
+            onPress={() => navigation.navigate('Shop', { screen: 'ExploreList' })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryBtnText}>Start Shopping</Text>
+            <ArrowRight size={20} color={colors.white} strokeWidth={2} />
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -360,8 +396,23 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     flex: 1, justifyContent: 'center', alignItems: 'center',
     backgroundColor: colors.background, paddingHorizontal: spacing.xl, gap: 8,
   },
-  emptyTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 20, color: colors.textPrimary, marginTop: spacing.md },
-  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
+  emptyBorder: {
+    position: 'absolute', left: 0, right: 0, height: 44, flexDirection: 'row', overflow: 'hidden', opacity: 0.16,
+  },
+  emptyTopBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.margin, paddingBottom: spacing.sm,
+  },
+  emptyTopSide: { width: 44 },
+  emptyHeart: { width: 44, height: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  emptyScreenTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 24, color: colors.textPrimary, paddingHorizontal: spacing.margin, marginTop: spacing.sm },
+  emptyBody: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.margin },
+  emptyTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 22, color: colors.textPrimary, marginTop: spacing.lg, textAlign: 'center' },
+  emptySubtext: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8, textAlign: 'center', maxWidth: 280 },
+  emptyBtn: {
+    alignSelf: 'stretch', marginTop: spacing.lg, height: 50, borderRadius: 25, backgroundColor: colors.primary,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+  },
   primaryBtn: {
     marginTop: spacing.md, backgroundColor: colors.primary,
     borderRadius: 6, paddingVertical: 12, paddingHorizontal: 32,

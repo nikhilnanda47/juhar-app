@@ -1071,7 +1071,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 └─────────────────────────────┘
 ```
 
-**Empty state:** Lucide `shopping-bag` 48px + "Your bag is empty" + "Browse our collection and add something you love." + Secondary button "Start Shopping" → Explore
+**Empty state (redesigned to the mockup):** the wordmark centred at the top with a wishlist heart on the right, a left-aligned serif "Cart" title, then centred: a drawn picture (a shopping cart with a folded ikat saree over its edge and three sparkle marks, on a soft round peach backdrop; `EmptyCartArt`, drawn in code so it follows light and dark), the serif heading "Your cart is empty", "Explore our collections and find a saree you'll love.", and a full-width filled pill button "Start Shopping →" that opens Shop. A faint row of woven-diamond motifs runs along the bottom above the tab bar (left out on screens shorter than 720px, where it would cross the button). Titles use the normal text colour, not burgundy. The tab bar's Cart icon is now a shopping cart (it was a bag). A bag that has items still reads "My Bag" until its own redesign.
 
 **Item actions:**
 - ♡ Wishlist: Lucide `heart` + text, 13px, `#999999` — moves item to wishlist

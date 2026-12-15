@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, u
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
-import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
+import { Home, Search, ShoppingCart, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tabBarMetrics, tabBarSideInset, activeTabTint } from '../utils/tabBar';
@@ -230,7 +230,7 @@ export default function TabNavigator() {
           const sw = focused ? 2.5 : 1.5;
           if (route.name === 'Home') return <Home size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Shop') return <Search size={iconSize} color={color} strokeWidth={sw} />;
-          if (route.name === 'Cart') return <ShoppingBag size={iconSize} color={color} strokeWidth={sw} />;
+          if (route.name === 'Cart') return <ShoppingCart size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Orders') return <Package size={iconSize} color={color} strokeWidth={sw} />;
           if (route.name === 'Account') return <User size={iconSize} color={color} strokeWidth={sw} />;
           return null;
