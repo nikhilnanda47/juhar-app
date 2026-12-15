@@ -93,7 +93,8 @@ export class OrdersService {
     const limit = query.limit ?? PAGINATION.DEFAULT_LIMIT;
 
     const where: Prisma.OrderWhereInput = { userId };
-    if (query.status) where.status = query.status;
+    if (Array.isArray(query.status)) where.status = { in: query.status };
+    else if (query.status) where.status = query.status;
 
     const findArgs = {
       where,

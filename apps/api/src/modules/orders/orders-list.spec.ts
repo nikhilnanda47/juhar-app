@@ -1,4 +1,5 @@
 import { OrdersService } from './orders.service';
+import { OrderQueryDto } from './dto';
 import { testMedia } from '../media/test-media';
 
 // The customer's own order list: pages, plus the total number of orders (for "N orders").
@@ -23,6 +24,23 @@ describe('OrdersService.findMyOrders', () => {
     const { service, count } = setup([], 3);
     await service.findMyOrders('u1', { limit: 5, status: 'delivered', cursor: 'x' } as any);
     expect((count.mock.calls[0] as any[])[0]).toEqual({ where: { userId: 'u1', status: 'delivered' } });
+  });
+
+  it('filters on several statuses at once, in the list and in the count', async () => {
+    const { service, findMany, count } = setup([], 3);
+    await service.findMyOrders('u1', { limit: 5, status: ['placed', 'confirmed'] } as any);
+    const where = { userId: 'u1', status: { in: ['placed', 'confirmed'] } };
+    expect((findMany.mock.calls[0] as any[])[0].where).toEqual(where);
+    expect((count.mock.calls[0] as any[])[0]).toEqual({ where });
+  });
+
+  it('reads a comma-separated status in the query, and refuses an unknown one', async () => {
+    const { ValidationPipe } = await import('@nestjs/common');
+    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+    const run = (status: string) => pipe.transform({ status }, { type: 'query', metatype: OrderQueryDto }) as Promise<OrderQueryDto>;
+    expect((await run('placed,shipped')).status).toEqual(['placed', 'shipped']);
+    expect((await run('delivered')).status).toBe('delivered');
+    await expect(run('placed,nonsense')).rejects.toThrow();
   });
 
   it('returns how many orders the customer has in each status, ignoring the status filter', async () => {

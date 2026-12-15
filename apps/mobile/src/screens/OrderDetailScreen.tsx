@@ -14,6 +14,7 @@ import CancelOrderSheet from '../components/CancelOrderSheet';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
 import IkatMotif from '../components/IkatMotif';
+import { formatDateTime } from '../utils/formatDateTime';
 import { formatPhone } from '../utils/formatPhone';
 import { formatDeliveryRange, DEFAULT_DELIVERY_DAYS } from '../services/deliveryDates';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
@@ -33,15 +34,6 @@ const STEP_HINTS: Record<string, string> = {
   delivered: 'Your order will be marked as delivered here.',
 };
 
-/** "14 Dec 2026, 9:41 PM" */
-function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
-  return `${date}, ${time}`;
-}
 const POST_DELIVERY_LABELS: Record<string, string> = {
   return_requested: 'Return Requested', return_approved: 'Return Approved', return_rejected: 'Return Rejected',
   returned: 'Returned', refund_pending: 'Refund in Progress', refunded: 'Refunded',
