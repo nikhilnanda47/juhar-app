@@ -328,10 +328,12 @@ describe('ProductsService.findAll search', () => {
 
   it('combines search with fabric filter', async () => {
     const { service, findMany } = setupSearch([]);
-    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'cotton', fabric: 'Cotton' } as any);
+    await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'cotton', fabric: ['Cotton', 'Tussar Silk'] } as any);
     const where = (findMany.mock.calls[0] as any[])[0].where;
-    expect(where.fabric).toEqual({ equals: 'Cotton', mode: 'insensitive' });
-    expect(where.OR).toBeDefined();
+    expect(where.AND).toEqual([
+      { OR: [{ fabric: { equals: 'Cotton', mode: 'insensitive' } }, { fabric: { equals: 'Tussar Silk', mode: 'insensitive' } }] },
+    ]);
+    expect(where.OR).toBeDefined(); // the search's own OR is untouched
   });
 
   it('the description clause is case-insensitive', async () => {

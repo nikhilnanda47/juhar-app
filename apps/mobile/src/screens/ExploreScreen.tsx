@@ -348,9 +348,9 @@ export default function ExploreScreen({ navigation }: Props) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipContent}>
           {chips.map((chip) => (
             <TouchableOpacity
-              key={chip.key}
+              key={`${chip.key}:${chip.value ?? ''}`}
               style={styles.activeFilterChip}
-              onPress={() => setFilters(removeFilter(filters, chip.key))}
+              onPress={() => setFilters(removeFilter(filters, chip.key, chip.value))}
               accessibilityLabel={`Remove filter ${chip.label}`}
             >
               <Text style={styles.activeFilterText}>{chip.label}</Text>

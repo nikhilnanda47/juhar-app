@@ -57,15 +57,16 @@ export default function ShopFilterSheet({ visible, onClose, filters, options, on
   const colourWidth = Math.floor((windowWidth - SHEET_PADDING * 2) / COLOUR_COLUMNS);
   const nothingMatches = count === 0;
 
+  // tick or untick one value: any number of values of a group can be on at once
   const pick = (key: 'fabric' | 'weaveMethod' | 'color', value: string) =>
-    setDraft((d) => ({ ...d, [key]: d[key] === value ? null : value }));
+    setDraft((d) => ({ ...d, [key]: d[key].includes(value) ? d[key].filter((v) => v !== value) : [...d[key], value] }));
 
   const checkList = (key: 'fabric' | 'weaveMethod', label: string, values: string[]) => values.length > 0 && (
     <View style={styles.section}>
       <Text style={styles.sectionTitle} accessibilityRole="header">{label}</Text>
       <View style={styles.checkWrap}>
         {values.map((v) => {
-          const on = draft[key] === v;
+          const on = draft[key].includes(v);
           return (
             <TouchableOpacity
               key={v}
@@ -115,7 +116,7 @@ export default function ShopFilterSheet({ visible, onClose, filters, options, on
                 <View style={styles.colourGrid}>
                   {options!.colors.map((name) => {
                     const hex = swatchColor(name);
-                    const on = draft.color === name;
+                    const on = draft.color.includes(name);
                     return (
                       <TouchableOpacity
                         key={name}
@@ -156,6 +157,22 @@ export default function ShopFilterSheet({ visible, onClose, filters, options, on
                 </View>
               </View>
             )}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">Availability</Text>
+              <TouchableOpacity
+                style={styles.checkItem}
+                onPress={() => setDraft((d) => ({ ...d, inStock: !d.inStock }))}
+                activeOpacity={0.7}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: draft.inStock }}
+                accessibilityLabel="In stock only"
+              >
+                <View style={[styles.checkBox, draft.inStock && styles.checkBoxOn]}>
+                  {draft.inStock && <Check size={16} color={colors.white} strokeWidth={3} />}
+                </View>
+                <Text style={styles.checkLabel}>In stock only</Text>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
 
           <View style={styles.actions}>

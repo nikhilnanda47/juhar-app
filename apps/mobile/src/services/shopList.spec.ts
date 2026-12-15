@@ -18,8 +18,8 @@ describe('shopQuery', () => {
   });
 
   it('sends the cursor for the next page, with the same sort and filters', () => {
-    expect(shopQuery({ sort: 'price_desc', categoryId: 'cat-1', filters: filters({ fabric: 'Pure Silk' }), cursor: 'abc' })).toEqual({
-      limit: '20', sortBy: 'price_desc', categoryId: 'cat-1', fabric: 'Pure Silk', cursor: 'abc',
+    expect(shopQuery({ sort: 'price_desc', categoryId: 'cat-1', filters: filters({ fabric: ['Pure Silk'] }), cursor: 'abc' })).toEqual({
+      limit: '20', sortBy: 'price_desc', categoryId: 'cat-1', fabric: ['Pure Silk'], cursor: 'abc',
     });
   });
 
@@ -35,9 +35,9 @@ describe('shopQuery', () => {
   });
 
   it('sends every filter, with the price limits turned into paise', () => {
-    const q = shopQuery({ filters: filters({ fabric: 'Pure Silk', weaveMethod: 'Bomkai', color: 'Maroon', minRupees: '2,000', maxRupees: '5000' }) });
+    const q = shopQuery({ filters: filters({ fabric: ['Pure Silk'], weaveMethod: ['Bomkai'], color: ['Maroon'], minRupees: '2,000', maxRupees: '5000' }) });
     expect(q).toEqual({
-      limit: '20', sortBy: 'newest', fabric: 'Pure Silk', weaveMethod: 'Bomkai', color: 'Maroon', minPrice: '200000', maxPrice: '500000',
+      limit: '20', sortBy: 'newest', fabric: ['Pure Silk'], weaveMethod: ['Bomkai'], color: ['Maroon'], minPrice: '200000', maxPrice: '500000',
     });
   });
 
@@ -49,10 +49,10 @@ describe('shopQuery', () => {
   });
 
   it('does not send price limits that make no sense (lowest above highest, not a number)', () => {
-    const backwards = shopQuery({ filters: filters({ minRupees: '5000', maxRupees: '2000', fabric: 'Pure Silk' }) });
+    const backwards = shopQuery({ filters: filters({ minRupees: '5000', maxRupees: '2000', fabric: ['Pure Silk'] }) });
     expect(backwards.minPrice).toBeUndefined();
     expect(backwards.maxPrice).toBeUndefined();
-    expect(backwards.fabric).toBe('Pure Silk'); // the other filters still apply
+    expect(backwards.fabric).toEqual(['Pure Silk']); // the other filters still apply
     expect(shopQuery({ filters: filters({ minRupees: 'abc' }) }).minPrice).toBeUndefined();
   });
 
@@ -107,7 +107,7 @@ describe('price limits', () => {
 
 describe('filter chips', () => {
   it('shows one chip per filter that is on, with a readable price', () => {
-    expect(filterChips(filters({ fabric: 'Pure Silk', color: 'Maroon', minRupees: '2000', maxRupees: '5000' })).map((c) => c.label))
+    expect(filterChips(filters({ fabric: ['Pure Silk'], color: ['Maroon'], minRupees: '2000', maxRupees: '5000' })).map((c) => c.label))
       .toEqual(['Pure Silk', 'Maroon', '₹2,000 to ₹5,000']);
     expect(filterChips(filters({ minRupees: '2000' })).map((c) => c.label)).toEqual(['From ₹2,000']);
     expect(filterChips(filters({ maxRupees: '12000' })).map((c) => c.label)).toEqual(['Up to ₹12,000']);
@@ -116,7 +116,7 @@ describe('filter chips', () => {
 
   it('counts the filters that are on (a price range is one filter)', () => {
     expect(activeFilterCount(NO_FILTERS)).toBe(0);
-    expect(activeFilterCount(filters({ fabric: 'Pure Silk', minRupees: '1', maxRupees: '9' }))).toBe(2);
+    expect(activeFilterCount(filters({ fabric: ['Pure Silk'], minRupees: '1', maxRupees: '9' }))).toBe(2);
   });
 
   it('does not count or show a price range that cannot be used', () => {
@@ -124,11 +124,11 @@ describe('filter chips', () => {
   });
 
   it('removing a chip switches only that filter off', () => {
-    const f = filters({ fabric: 'Pure Silk', color: 'Maroon', minRupees: '2000', maxRupees: '5000' });
-    expect(removeFilter(f, 'fabric')).toEqual({ ...f, fabric: null });
-    expect(removeFilter(f, 'color')).toEqual({ ...f, color: null });
+    const f = filters({ fabric: ['Pure Silk'], color: ['Maroon'], minRupees: '2000', maxRupees: '5000' });
+    expect(removeFilter(f, 'fabric', 'Pure Silk')).toEqual({ ...f, fabric: [] });
+    expect(removeFilter(f, 'color', 'Maroon')).toEqual({ ...f, color: [] });
     expect(removeFilter(f, 'price')).toEqual({ ...f, minRupees: '', maxRupees: '' });
-    expect(f.fabric).toBe('Pure Silk'); // the original is untouched
+    expect(f.fabric).toEqual(['Pure Silk']); // the original is untouched
   });
 });
 
@@ -144,5 +144,34 @@ describe('sortButtonLabel', () => {
     expect(sortButtonLabel('newest')).toBe('Sort: Newest');
     expect(sortButtonLabel('price_asc')).toBe('Price: low to high');
     expect(sortButtonLabel('price_desc')).toBe('Price: high to low');
+  });
+});
+
+describe('several values and in stock', () => {
+  it('sends a list for each filter with several values, and inStock when it is on', () => {
+    const q = shopQuery({ filters: filters({ fabric: ['Cotton', 'Pure Silk'], color: ['Red'], inStock: true }) });
+    expect(q).toEqual({ limit: '20', sortBy: 'newest', fabric: ['Cotton', 'Pure Silk'], color: ['Red'], inStock: 'true' });
+  });
+
+  it('leaves empty lists and a switched-off inStock out', () => {
+    const q = shopQuery({ filters: NO_FILTERS });
+    expect(q).toEqual({ limit: '20', sortBy: 'newest' });
+  });
+
+  it('makes one chip for each chosen value, and one for in stock', () => {
+    const chips = filterChips(filters({ fabric: ['Cotton', 'Pure Silk'], weaveMethod: ['Bomkai'], color: ['Red', 'Gold'], inStock: true }));
+    expect(chips.map((c) => c.label)).toEqual(['Cotton', 'Pure Silk', 'Bomkai', 'Red', 'Gold', 'In stock']);
+    expect(chips[1]).toEqual({ key: 'fabric', value: 'Pure Silk', label: 'Pure Silk' });
+  });
+
+  it('switches off one value of a list, or the in-stock chip, and leaves the rest', () => {
+    const f = filters({ fabric: ['Cotton', 'Pure Silk'], inStock: true });
+    expect(removeFilter(f, 'fabric', 'Cotton').fabric).toEqual(['Pure Silk']);
+    expect(removeFilter(f, 'inStock').inStock).toBe(false);
+    expect(removeFilter(f, 'inStock').fabric).toEqual(['Cotton', 'Pure Silk']);
+  });
+
+  it('counts each chosen value as a filter', () => {
+    expect(activeFilterCount(filters({ fabric: ['Cotton', 'Pure Silk'], inStock: true }))).toBe(3);
   });
 });

@@ -80,20 +80,28 @@ export class ProductsService {
       ];
     }
 
-    if (query.fabric) {
-      where.fabric = { equals: query.fabric, mode: 'insensitive' };
+    // Several values of one filter mean "any of them"; a value matches whatever its letter case. (AND, because the
+    // search above already uses OR.)
+    const all: Prisma.ProductWhereInput[] = [];
+    if (query.fabric?.length) {
+      all.push({ OR: query.fabric.map((fabric) => ({ fabric: { equals: fabric, mode: 'insensitive' as const } })) });
     }
-
-    if (query.weaveMethod) {
-      where.weaveMethod = { equals: query.weaveMethod, mode: 'insensitive' };
+    if (query.weaveMethod?.length) {
+      all.push({ OR: query.weaveMethod.map((weaveMethod) => ({ weaveMethod: { equals: weaveMethod, mode: 'insensitive' as const } })) });
     }
+    if (all.length > 0) where.AND = all;
 
-    // Price and color filters applied via variant relation
-    if (query.minPrice || query.maxPrice || query.color) {
+    if (query.inStock) {
+      // Stock is on hand minus reserved minus unavailable (two columns compared, which the query builder cannot say), and a
+      // colour or price the customer chose has to belong to a variant that is in stock itself, so one query decides it all.
+      const ids = await this.findIdsInStock(query);
+      where.id = { in: ids };
+    } else if (query.minPrice || query.maxPrice || query.color?.length) {
+      // Price and colour filters apply to the same variant
       const variantFilter: Prisma.ProductVariantWhereInput = { active: true };
       if (query.minPrice) variantFilter.pricePaise = { ...variantFilter.pricePaise as object, gte: query.minPrice };
       if (query.maxPrice) variantFilter.pricePaise = { ...variantFilter.pricePaise as object, lte: query.maxPrice };
-      if (query.color) variantFilter.color = { equals: query.color, mode: 'insensitive' };
+      if (query.color?.length) variantFilter.OR = query.color.map((color) => ({ color: { equals: color, mode: 'insensitive' as const } }));
       where.variants = { some: variantFilter };
     }
 
@@ -155,6 +163,26 @@ export class ProductsService {
     });
 
     return { items: cards, cursor: nextCursor, hasMore, total };
+  }
+
+  /**
+   * The products that have an active variant in stock (on hand - reserved - unavailable > 0) which also fits the colour and
+   * price the customer chose. Only used for the "in stock" filter.
+   */
+  private async findIdsInStock(query: ProductQueryDto): Promise<string[]> {
+    const colors = (query.color ?? []).map((c) => c.toLowerCase());
+    const colorSql = colors.length > 0 ? Prisma.sql`AND LOWER(v.color) = ANY(${colors}::text[])` : Prisma.empty;
+    const minSql = query.minPrice ? Prisma.sql`AND v.price_paise >= ${query.minPrice}` : Prisma.empty;
+    const maxSql = query.maxPrice ? Prisma.sql`AND v.price_paise <= ${query.maxPrice}` : Prisma.empty;
+    const rows = await this.prisma.$queryRaw<{ product_id: string }[]>`
+      SELECT DISTINCT v.product_id
+      FROM product_variants v
+      JOIN inventory i ON i.variant_id = v.id
+      WHERE v.active = true
+        AND i.on_hand - i.reserved - i.unavailable > 0
+        ${colorSql} ${minSql} ${maxSql}
+    `;
+    return rows.map((row) => row.product_id);
   }
 
   /**

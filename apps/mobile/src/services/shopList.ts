@@ -33,15 +33,20 @@ export function effectiveSearch(text: string | undefined): string {
 // ── Filters ──
 
 export interface ShopFilters {
-  fabric: string | null;
-  weaveMethod: string | null;
-  color: string | null;
+  /** a saree matching any of the chosen fabrics / weaves / colours is shown (none chosen = no limit) */
+  fabric: string[];
+  weaveMethod: string[];
+  color: string[];
   /** price limits as typed, in rupees ('' = no limit) */
   minRupees: string;
   maxRupees: string;
+  /** only sarees that are in stock */
+  inStock: boolean;
 }
 
-export const NO_FILTERS: ShopFilters = { fabric: null, weaveMethod: null, color: null, minRupees: '', maxRupees: '' };
+export const NO_FILTERS: ShopFilters = { fabric: [], weaveMethod: [], color: [], minRupees: '', maxRupees: '', inStock: false };
+
+export type FilterKey = 'fabric' | 'weaveMethod' | 'color' | 'price' | 'inStock';
 
 /** Whole rupees typed by a customer ("2,000", " 5000 "), or null when empty or not a number. */
 export function parseRupees(text: string): number | null {
@@ -65,12 +70,12 @@ export function priceRangeError(f: ShopFilters): string | null {
 
 const rupees = (n: number) => '₹' + n.toLocaleString('en-IN');
 
-/** The filters that are switched on, as removable chips (a fabric, a colour, a price range). */
-export function filterChips(f: ShopFilters): { key: keyof ShopFilters | 'price'; label: string }[] {
-  const chips: { key: keyof ShopFilters | 'price'; label: string }[] = [];
-  if (f.fabric) chips.push({ key: 'fabric', label: f.fabric });
-  if (f.weaveMethod) chips.push({ key: 'weaveMethod', label: f.weaveMethod });
-  if (f.color) chips.push({ key: 'color', label: f.color });
+/** The filters that are switched on, as removable chips (each fabric, weave and colour, a price range, in stock). */
+export function filterChips(f: ShopFilters): { key: FilterKey; value?: string; label: string }[] {
+  const chips: { key: FilterKey; value?: string; label: string }[] = [];
+  for (const key of ['fabric', 'weaveMethod', 'color'] as const) {
+    for (const value of f[key]) chips.push({ key, value, label: value });
+  }
   if (!priceRangeError(f)) {
     const min = parseRupees(f.minRupees);
     const max = parseRupees(f.maxRupees);
@@ -78,6 +83,7 @@ export function filterChips(f: ShopFilters): { key: keyof ShopFilters | 'price';
     else if (min !== null) chips.push({ key: 'price', label: `From ${rupees(min)}` });
     else if (max !== null) chips.push({ key: 'price', label: `Up to ${rupees(max)}` });
   }
+  if (f.inStock) chips.push({ key: 'inStock', label: 'In stock' });
   return chips;
 }
 
@@ -85,10 +91,11 @@ export function activeFilterCount(f: ShopFilters): number {
   return filterChips(f).length;
 }
 
-/** The filters with one chip switched off. */
-export function removeFilter(f: ShopFilters, key: keyof ShopFilters | 'price'): ShopFilters {
+/** The filters with one chip switched off (for a fabric, weave or colour, the one value the chip shows). */
+export function removeFilter(f: ShopFilters, key: FilterKey, value?: string): ShopFilters {
   if (key === 'price') return { ...f, minRupees: '', maxRupees: '' };
-  return { ...f, [key]: key === 'minRupees' || key === 'maxRupees' ? '' : null };
+  if (key === 'inStock') return { ...f, inStock: false };
+  return { ...f, [key]: f[key].filter((v) => v !== value) };
 }
 
 /** The query parameters for one page of the Shop list. Empty filters are left out. */
@@ -99,8 +106,8 @@ export function shopQuery(options: {
   filters?: ShopFilters;
   cursor?: string | null;
   limit?: number;
-}): Record<string, string> {
-  const params: Record<string, string> = {
+}): Record<string, string | string[]> {
+  const params: Record<string, string | string[]> = {
     limit: String(options.limit ?? SHOP_PAGE_SIZE),
     sortBy: options.sort ?? 'newest',
   };
@@ -110,9 +117,11 @@ export function shopQuery(options: {
 
   const f = options.filters;
   if (f) {
-    if (f.fabric) params.fabric = f.fabric;
-    if (f.weaveMethod) params.weaveMethod = f.weaveMethod;
-    if (f.color) params.color = f.color;
+    // several values go as a repeated parameter (fabric=A&fabric=B): a saree matching any of them is shown
+    if (f.fabric.length > 0) params.fabric = f.fabric;
+    if (f.weaveMethod.length > 0) params.weaveMethod = f.weaveMethod;
+    if (f.color.length > 0) params.color = f.color;
+    if (f.inStock) params.inStock = 'true';
     // the API wants paise; limits that make no sense (not a number, lowest above highest) are not sent
     if (!priceRangeError(f)) {
       const min = parseRupees(f.minRupees);

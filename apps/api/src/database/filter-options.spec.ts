@@ -93,20 +93,20 @@ describeDb('shop filter options (real Postgres)', () => {
       (await service.findAll({ categoryId, limit: 50, ...query } as any)).items.map((p: any) => p.title);
 
     it('fabric (ignoring capitals): both spellings of Alpha Silk are found', async () => {
-      const titles = await titlesFor({ fabric: F('Alpha Silk') });
+      const titles = await titlesFor({ fabric: [F('Alpha Silk')] });
       expect(titles.sort()).toEqual([`Filter shouty ${tag}`, `Filter visible ${tag}`]);
     });
 
     it('weave method', async () => {
-      expect(await titlesFor({ weaveMethod: F('Alpha Weave') })).toEqual([`Filter visible ${tag}`]);
+      expect(await titlesFor({ weaveMethod: [F('Alpha Weave')] })).toEqual([`Filter visible ${tag}`]);
     });
 
     it('colour of an active variant', async () => {
-      expect((await titlesFor({ color: F('Crimson') })).sort()).toEqual([`Filter shouty ${tag}`, `Filter visible ${tag}`]);
+      expect((await titlesFor({ color: [F('Crimson')] })).sort()).toEqual([`Filter shouty ${tag}`, `Filter visible ${tag}`]);
     });
 
     it('a colour that only an inactive variant has finds nothing', async () => {
-      expect(await titlesFor({ color: F('Retired Blue') })).toEqual([]);
+      expect(await titlesFor({ color: [F('Retired Blue')] })).toEqual([]);
     });
 
     it('price range (a product matches when one of its active variants is in the range)', async () => {
@@ -115,11 +115,11 @@ describeDb('shop filter options (real Postgres)', () => {
     });
 
     it('filters combine with each other', async () => {
-      expect(await titlesFor({ fabric: F('Alpha Silk'), color: F('Crimson'), minPrice: 1_000_000_000 })).toEqual([`Filter shouty ${tag}`]);
+      expect(await titlesFor({ fabric: [F('Alpha Silk')], color: [F('Crimson')], minPrice: 1_000_000_000 })).toEqual([`Filter shouty ${tag}`]);
     });
 
     it('filters combine with the sort and keep the total right', async () => {
-      const page = await service.findAll({ categoryId, fabric: F('Alpha Silk'), sortBy: 'price_desc', limit: 1 } as any);
+      const page = await service.findAll({ categoryId, fabric: [F('Alpha Silk')], sortBy: 'price_desc', limit: 1 } as any);
       expect(page.items.map((p: any) => p.title)).toEqual([`Filter shouty ${tag}`]);
       expect(page.total).toBe(2);
       expect(page.hasMore).toBe(true);
