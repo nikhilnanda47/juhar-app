@@ -40,6 +40,11 @@ describe('coming soon gate: switch on', () => {
     },
   );
 
+  it.each(['/privacy', '/terms', '/data-deletion', '/privacy/'])('keeps the public legal page %s open', (path) => {
+    expect(passesThrough(middleware(req(path)))).toBe(true);
+    expect(middleware(req(path)).headers.get('x-robots-tag')).toBeNull();
+  });
+
   it('asks search engines to skip every address except the home address', () => {
     expect(middleware(req('/shop')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(middleware(req('/')).headers.get('x-robots-tag')).toBeNull();

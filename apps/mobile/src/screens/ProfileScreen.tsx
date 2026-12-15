@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, Linking,
   ActivityIndicator, ScrollView, Alert, Platform, RefreshControl, Switch, useWindowDimensions,
 } from 'react-native';
 import {
@@ -35,6 +35,7 @@ import RefreshButton from '../components/RefreshButton';
 import { syncLocalCartToServer } from '../services/localCart';
 import { resendAvailableAt, secondsLeft, resendLabel } from '../services/resend';
 import { useOnMount } from '../utils/hooks';
+import { legalUrl, type LegalPage } from '../services/legalLinks';
 import type { ScreenNavigation } from '../navigation/types';
 
 type Screen = 'loading' | 'loadFailed' | 'login' | 'otp' | 'profile' | 'editName';
@@ -46,6 +47,8 @@ export default function ProfileScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const safeTop = useSafeAreaInsets().top;
   const { width: windowWidth } = useWindowDimensions();
+  // the legal pages are on the website: open them in the phone's browser
+  const openLegal = (page: LegalPage) => { Linking.openURL(legalUrl(page, process.env.EXPO_PUBLIC_WEB_URL)).catch(() => {}); };
 
   const [screen, setScreen] = useState<Screen>('loading');
   const [phone, setPhone] = useState('');
@@ -262,7 +265,7 @@ export default function ProfileScreen() {
 
         <Text style={styles.loginTerms}>
           By continuing, you agree to our{'\n'}
-          <Text style={styles.loginTermsLink}>Terms & Conditions</Text> and <Text style={styles.loginTermsLink}>Privacy Policy.</Text>
+          <Text style={styles.loginTermsLink} accessibilityRole="link" onPress={() => openLegal('terms')}>Terms & Conditions</Text> and <Text style={styles.loginTermsLink} accessibilityRole="link" onPress={() => openLegal('privacy')}>Privacy Policy.</Text>
         </Text>
       </AuthScreen>
     );
@@ -516,11 +519,31 @@ export default function ProfileScreen() {
 
         <View style={styles.menuDivider} />
 
-        {/* Terms & Privacy */}
-        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7}>
+        {/* Terms, Privacy and deleting the account: open the pages on the website */}
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('terms')} accessibilityRole="link">
           <View style={styles.menuLeft}>
             <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
-            <Text style={styles.menuLabel}>Terms & Privacy</Text>
+            <Text style={styles.menuLabel}>Terms of Service</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
+        </TouchableOpacity>
+
+        <View style={styles.menuDivider} />
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('privacy')} accessibilityRole="link">
+          <View style={styles.menuLeft}>
+            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
+            <Text style={styles.menuLabel}>Privacy Policy</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
+        </TouchableOpacity>
+
+        <View style={styles.menuDivider} />
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => openLegal('data-deletion')} accessibilityRole="link">
+          <View style={styles.menuLeft}>
+            <FileText size={20} color={colors.textBrandLight} strokeWidth={1.5} />
+            <Text style={styles.menuLabel}>Delete my account & data</Text>
           </View>
           <ChevronRight size={18} color={colors.textBrandLight} strokeWidth={2} />
         </TouchableOpacity>
