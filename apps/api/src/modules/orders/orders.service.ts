@@ -38,6 +38,7 @@ type OrderForSummary = Pick<Order, 'id' | 'publicNumber' | 'status' | 'paymentMo
 };
 interface DetailItem {
   id: string;
+  variantId?: string | null;
   productTitle: string;
   variantName: string | null;
   sku: string;
@@ -152,7 +153,26 @@ export class OrdersService {
     const detail = this.toOrderDetail({ ...order, items: itemsWithSlug });
     // a small photo next to each saree (the colour's own photo when there is one)
     const photos = await this.media.thumbnailsForVariants(order.items.map((i) => i.variantId));
-    return { ...detail, items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })) };
+    return {
+      ...detail,
+      items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })),
+      cancelledBy: order.status === OrderStatus.CANCELLED ? await this.whoCancelled(orderId) : null,
+    };
+  }
+
+  /**
+   * Who cancelled an order: the shop writes an audit entry when it cancels (the customer's own cancellation writes none),
+   * so an entry means the shop and no entry means the customer.
+   */
+  private async whoCancelled(orderId: string): Promise<'customer' | 'shop'> {
+    const byShop = await this.prisma.auditEvent.findFirst({
+      where: {
+        entityType: 'order', entityId: orderId, action: 'order.status_changed', actorType: 'admin',
+        afterState: { path: ['status'], equals: OrderStatus.CANCELLED },
+      },
+      select: { id: true },
+    });
+    return byShop ? 'shop' : 'customer';
   }
 
   /**
@@ -194,7 +214,7 @@ export class OrdersService {
         include: { items: true },
       });
 
-      return this.toOrderDetail(updated);
+      return { ...this.toOrderDetail(updated), cancelledBy: 'customer' as const };
     });
     this.logger.log(`order ${order.publicNumber ?? orderId} ${order.status} -> cancelled by the customer user=${userId}`);
     return result;
@@ -559,6 +579,7 @@ export class OrdersService {
         unitPricePaise: i.unitPricePaise,
         totalPaise: i.totalPaise,
         productSlug: i.productSlug ?? null,
+        variantId: i.variantId ?? null,
       })) || [],
       shipments: order.shipments?.map((s) => ({
         id: s.id,

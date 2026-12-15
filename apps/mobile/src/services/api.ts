@@ -549,6 +549,8 @@ export interface OrderItem {
   productSlug?: string | null;
   /** the small photo of the saree; the reply to placing an order has none, the order page does */
   imageUrl?: string | null;
+  /** the colour that was bought, so "Buy Again" can put it back in the bag */
+  variantId?: string | null;
 }
 
 export interface OrderShipment {
@@ -585,6 +587,8 @@ export interface Order {
   deliveredAt?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  /** who cancelled a cancelled order: the customer, or the shop */
+  cancelledBy?: 'customer' | 'shop' | null;
   createdAt: string;
 }
 

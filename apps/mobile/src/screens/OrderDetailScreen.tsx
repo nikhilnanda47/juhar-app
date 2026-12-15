@@ -4,11 +4,11 @@ import {
   ActivityIndicator, Linking, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import {
-  Check, Truck, MapPin, Package, Copy, Wallet, ReceiptText, Headset, ExternalLink,
+  Check, Truck, MapPin, Package, Copy, Wallet, ReceiptText, Headset, ExternalLink, PackageX, CalendarDays, User, MessageSquare, RotateCcw, ShoppingCart,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
-import { getOrder, cancelOrder, formatPaise, messageOf, type Order } from '../services/api';
+import { getOrder, cancelOrder, addToCart, formatPaise, messageOf, type Order } from '../services/api';
 import { useCopyToClipboard } from '../utils/useCopyToClipboard';
 import { trackingLink } from '../services/trackingLink';
 import CancelOrderSheet from '../components/CancelOrderSheet';
@@ -58,6 +58,8 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [buyingId, setBuyingId] = useState<string | null>(null); // the item whose Buy Again is on its way
+  const [buyError, setBuyError] = useState('');
 
   const load = async () => {
     try { setOrder(await getOrder(orderId)); setFailure(null); } catch (err) { setFailure(describeLoadFailure(err, 'Could not load this order.')); }
@@ -82,6 +84,13 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   };
   const currentIdx = TIMELINE_STEPS.indexOf(order.status);
   const isCancelled = order.status === 'cancelled';
+  const cod = order.paymentMode === 'cod';
+  // an order paid online and then cancelled is refunded: not yet, or done
+  const refundShown = isCancelled && !cod && (order.paymentStatus === 'refund_pending' || order.paymentStatus === 'refunded');
+  const refundDone = order.paymentStatus === 'refunded';
+  const cancelledBy = order.cancelledBy === 'shop' ? 'JUHAR (Shop)' : order.cancelledBy === 'customer' ? 'You (Customer)' : '';
+  // "Cancelled by customer" is only what the app writes when no reason was chosen: not worth a row
+  const reason = order.cancellationReason && order.cancellationReason !== 'Cancelled by customer' ? order.cancellationReason : '';
   const postDeliveryLabel = POST_DELIVERY_LABELS[order.status];
   const canCancel = order.status === 'placed' || order.status === 'confirmed';
   const addr = order.addressSnapshot;
@@ -93,6 +102,19 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   const delivery = showDelivery ? formatDeliveryRange(placedAt, DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max) : '';
   const supportMail = () => {
     Linking.openURL(`mailto:hello@juhar.co.in?subject=${encodeURIComponent(`Help with order ${order.publicNumber}`)}`).catch(() => {});
+  };
+
+  // Buy Again: the same colour goes back into the bag and the bag opens
+  const buyAgain = async (itemId: string, variantId: string, qty: number) => {
+    setBuyingId(itemId);
+    setBuyError('');
+    try {
+      await addToCart(variantId, qty);
+      navigation.navigate('Cart', { screen: 'CartView' });
+    } catch (err) {
+      setBuyError(messageOf(err, 'Could not add this saree to your bag. It may be sold out.'));
+    }
+    setBuyingId(null);
   };
 
   const handleCancel = async (reason: string) => {
@@ -129,7 +151,59 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
       </TouchableOpacity>
       <Text style={styles.placedText}>Placed on {formatDateTime(order.createdAt)}</Text>
 
+      {/* 1b. Order Cancelled */}
+      {isCancelled && (
+        <View style={[styles.cancelCard, { marginTop: spacing.md }]}>
+          <View style={styles.cancelTop}>
+            <View style={styles.cancelTile}><PackageX size={narrow ? 34 : 42} color={brand} strokeWidth={1.3} /></View>
+            <View style={styles.cancelDivider} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.cancelTitle}>Order Cancelled</Text>
+              <Text style={styles.cancelSub}>Your order has been cancelled.</Text>
+            </View>
+          </View>
+          <View style={styles.cancelRows}>
+            {!!order.cancelledAt && (
+              <View style={styles.cancelRow}>
+                <View style={styles.cancelRowIcon}><CalendarDays size={20} color={brand} strokeWidth={1.6} /></View>
+                <Text style={styles.cancelRowLabel}>Cancelled on</Text>
+                <Text style={styles.cancelRowValue}>{formatDateTime(order.cancelledAt)}</Text>
+              </View>
+            )}
+            {!!cancelledBy && (
+              <View style={styles.cancelRow}>
+                <View style={styles.cancelRowIcon}><User size={20} color={brand} strokeWidth={1.6} /></View>
+                <Text style={styles.cancelRowLabel}>Cancelled by</Text>
+                <Text style={styles.cancelRowValue}>{cancelledBy}</Text>
+              </View>
+            )}
+            {!!reason && (
+              <View style={styles.cancelRow}>
+                <View style={styles.cancelRowIcon}><MessageSquare size={20} color={brand} strokeWidth={1.6} /></View>
+                <Text style={[styles.cancelRowLabel, narrow && { flex: 0 }]}>{narrow ? 'Reason' : 'Cancellation Reason'}</Text>
+                <Text style={styles.cancelRowValue}>{reason}</Text>
+              </View>
+            )}
+          </View>
+          {refundShown && (
+            <View style={styles.refundStrip}>
+              <RotateCcw size={28} color={colors.success} strokeWidth={1.6} />
+              <View style={styles.refundStripDivider} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.refundStripTitle}>{refundDone ? 'Refund Completed' : 'Refund Initiated'}</Text>
+                <Text style={styles.refundStripBody}>
+                  {refundDone
+                    ? `${formatPaise(order.totalPaise)} has been refunded to your original payment method.`
+                    : `${formatPaise(order.totalPaise)} will be credited to your original payment method within 5–7 business days.`}
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+      )}
+
       {/* 1. Order Status */}
+      {!isCancelled && (
       <View style={[styles.card, { marginTop: spacing.md }]}>
         <View style={styles.statusHead}>
           <Text style={styles.cardTitle}>Order Status</Text>
@@ -144,13 +218,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
           )}
         </View>
 
-        {isCancelled ? (
-          <View style={styles.cancelledBanner}>
-            <Text style={styles.cancelledText}>Order Cancelled</Text>
-            {order.cancellationReason && <Text style={styles.cancelReason}>{order.cancellationReason}</Text>}
-          </View>
-        ) : (
-          <View style={{ marginTop: 14 }}>
+        <View style={{ marginTop: 14 }}>
             {TIMELINE_STEPS.map((step, idx) => {
               const isDone = idx <= currentIdx;
               const isLast = idx === TIMELINE_STEPS.length - 1;
@@ -171,9 +239,9 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
                 </View>
               );
             })}
-          </View>
-        )}
+        </View>
       </View>
+      )}
 
       {/* Post-delivery return/refund status */}
       {postDeliveryLabel && (
@@ -254,13 +322,30 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
               <View style={styles.itemDetails}>
                 <Text style={styles.itemName} numberOfLines={2}>{item.productTitle}</Text>
                 <Text style={styles.itemMeta}>{[item.variantName, `Qty: ${item.qty}`].filter(Boolean).join(' · ')}</Text>
-                <Text style={styles.itemPrice}>{formatPaise(item.totalPaise)}</Text>
+                <View style={styles.itemPriceRow}>
+                  <Text style={styles.itemPrice}>{formatPaise(item.totalPaise)}</Text>
+                  {isCancelled && !!item.variantId && (
+                    <TouchableOpacity
+                      style={styles.buyAgainBtn}
+                      onPress={() => buyAgain(item.id, item.variantId as string, item.qty)}
+                      disabled={buyingId !== null}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buy ${item.productTitle} again`}
+                    >
+                      {buyingId === item.id
+                        ? <ActivityIndicator size="small" color={brand} />
+                        : <><ShoppingCart size={18} color={brand} strokeWidth={1.7} /><Text style={styles.buyAgainText}>Buy Again</Text></>}
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             </TouchableOpacity>
             {idx < order.items.length - 1 && <View style={styles.hairline} />}
           </View>
         ))}
       </View>
+      {!!buyError && <Text style={styles.buyError}>{buyError}</Text>}
 
       {/* 4. Delivery Address */}
       {addr && (
@@ -288,34 +373,51 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
           <View style={styles.iconTileSmall}><Wallet size={22} color={brand} strokeWidth={1.5} /></View>
           <Text style={styles.payModeLabel}>Payment Method</Text>
           <View style={styles.payModeValue}>
-            <Text style={styles.payModeText}>{order.paymentMode === 'cod' ? 'Cash on Delivery (COD)' : 'UPI'}</Text>
-            {order.paymentMode === 'cod' && <Text style={styles.payModeSub}>Pay cash when your order is delivered.</Text>}
+            <Text style={styles.payModeText}>{cod ? 'Cash on Delivery (COD)' : 'Online (UPI)'}</Text>
+            {cod && <Text style={styles.payModeSub}>{isCancelled ? 'Nothing was charged.' : 'Pay cash when your order is delivered.'}</Text>}
+            {!cod && <Text style={styles.payModeSub}>Paid online</Text>}
           </View>
         </View>
         <View style={styles.hairline} />
         <View style={styles.payModeRow}>
           <View style={[styles.iconTileSmall, { alignSelf: 'flex-start' }]}><ReceiptText size={22} color={brand} strokeWidth={1.5} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.payModeLabel}>Price Details</Text>
-            <View style={styles.payRow}>
-              <Text style={styles.payLabel}>Subtotal ({itemsLabel})</Text>
-              <Text style={styles.payValue}>{formatPaise(order.subtotalPaise)}</Text>
-            </View>
-            <View style={styles.payRow}>
-              <Text style={styles.payLabel}>Shipping Charges</Text>
-              <Text style={[styles.payValue, order.shippingPaise === 0 && { color: colors.success, fontFamily: 'DMSans-SemiBold' }]}>
-                {order.shippingPaise === 0 ? 'FREE' : formatPaise(order.shippingPaise)}
-              </Text>
-            </View>
-            {order.discountPaise > 0 && (
-              <View style={styles.payRow}>
-                <Text style={[styles.payLabel, { color: colors.success }]}>Discount</Text>
-                <Text style={[styles.payValue, { color: colors.success }]}>−{formatPaise(order.discountPaise)}</Text>
+            {isCancelled ? (
+              <View style={[styles.payRow, { marginTop: 0 }]}>
+                <Text style={styles.payModeLabel}>Order Total</Text>
+                <Text style={styles.payValue}>{formatPaise(order.totalPaise)}</Text>
               </View>
+            ) : (
+              <>
+                <Text style={styles.payModeLabel}>Price Details</Text>
+                <View style={styles.payRow}>
+                  <Text style={styles.payLabel}>Subtotal ({itemsLabel})</Text>
+                  <Text style={styles.payValue}>{formatPaise(order.subtotalPaise)}</Text>
+                </View>
+                <View style={styles.payRow}>
+                  <Text style={styles.payLabel}>Shipping Charges</Text>
+                  <Text style={[styles.payValue, order.shippingPaise === 0 && { color: colors.success, fontFamily: 'DMSans-SemiBold' }]}>
+                    {order.shippingPaise === 0 ? 'FREE' : formatPaise(order.shippingPaise)}
+                  </Text>
+                </View>
+                {order.discountPaise > 0 && (
+                  <View style={styles.payRow}>
+                    <Text style={[styles.payLabel, { color: colors.success }]}>Discount</Text>
+                    <Text style={[styles.payValue, { color: colors.success }]}>−{formatPaise(order.discountPaise)}</Text>
+                  </View>
+                )}
+              </>
             )}
           </View>
         </View>
-        {order.paymentStatus === 'refund_pending' ? (
+        {isCancelled ? (
+          refundShown ? (
+            <View style={styles.payTotalRow}>
+              <Text style={styles.payTotalLabel}>{refundDone ? 'Amount Refunded' : 'Amount to be Refunded'}</Text>
+              <Text style={styles.payTotalValue}>{formatPaise(order.totalPaise)}</Text>
+            </View>
+          ) : null
+        ) : order.paymentStatus === 'refund_pending' ? (
           <View style={[styles.payTotalRow, styles.refundRow]}>
             <View style={{ flexShrink: 1 }}>
               <Text style={[styles.payTotalLabel, { color: colors.warning }]}>Refund in Progress</Text>
@@ -423,9 +525,34 @@ const createStyles = (colors: ColorPalette, isDark = false) => {
   stepLabelDone: { fontFamily: 'DMSans-SemiBold', color: colors.success },
   stepNote: { fontFamily: 'DMSans-Regular', fontSize: 13.5, lineHeight: 19, color: colors.textSecondary, marginTop: 2 },
 
-  cancelledBanner: { backgroundColor: colors.statusCancelledBg, borderRadius: 10, padding: 12, marginTop: 14 },
-  cancelledText: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.statusCancelledText },
-  cancelReason: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.statusCancelledText, marginTop: 4 },
+  cancelCard: {
+    backgroundColor: isDark ? 'rgba(217,144,159,0.10)' : 'rgba(139,58,74,0.07)', borderRadius: 16, padding: 14,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  cancelTop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 4 },
+  cancelTile: { width: 76, height: 76, borderRadius: 20, backgroundColor: isDark ? 'rgba(217,144,159,0.18)' : 'rgba(139,58,74,0.10)', justifyContent: 'center', alignItems: 'center' },
+  cancelDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
+  cancelTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 29, color: colors.textPrimary },
+  cancelSub: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textSecondary, marginTop: 2 },
+  cancelRows: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, marginTop: 12 },
+  cancelRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  cancelRowIcon: { width: 34, height: 34, borderRadius: 9, backgroundColor: tint, justifyContent: 'center', alignItems: 'center' },
+  cancelRowLabel: { flex: 1, fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textPrimary },
+  cancelRowValue: { flexShrink: 1, fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.textPrimary, textAlign: 'right' },
+  refundStrip: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 12,
+    backgroundColor: isDark ? 'rgba(61,139,99,0.15)' : 'rgba(61,139,99,0.10)',
+  },
+  refundStripDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
+  refundStripTitle: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.success },
+  refundStripBody: { fontFamily: 'DMSans-Regular', fontSize: 13.5, lineHeight: 19, color: colors.textSecondary, marginTop: 2 },
+  itemPriceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
+  buyAgainBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 38, minWidth: 88, paddingHorizontal: 12, borderRadius: 10,
+    borderWidth: 1.5, borderColor: colors.primary,
+  },
+  buyAgainText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: brand },
+  buyError: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.error, marginTop: 8 },
   postDeliveryCard: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md },
   postDeliveryText: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary },
 
@@ -450,7 +577,7 @@ const createStyles = (colors: ColorPalette, isDark = false) => {
   itemDetails: { flex: 1, minWidth: 0 },
   itemName: { fontFamily: 'DMSans-SemiBold', fontSize: 15, lineHeight: 21, color: colors.textPrimary },
   itemMeta: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 3 },
-  itemPrice: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary, marginTop: 4 },
+  itemPrice: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary },
 
   // Address
   addrRow: { flexDirection: 'row', gap: 12 },
