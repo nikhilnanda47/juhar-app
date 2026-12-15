@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Heart, ArrowRight, ArrowLeft } from 'lucide-react-native';
+import { Heart, ArrowRight, ArrowLeft, Plus } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
@@ -14,7 +14,7 @@ import type { ScreenNavigation } from '../navigation/types';
 // with a faint ikat border along the bottom. The picture is passed in as `art` and told how big to be.
 // A screen that was opened from another one (the Wishlist) passes `onBack`: it gets a back arrow where the others have nothing,
 // and no wishlist heart (it would open the screen you are already on).
-export default function EmptyStateScreen({ title, heading, message, buttonLabel, onPress, art, onBack }: {
+export default function EmptyStateScreen({ title, heading, message, buttonLabel, onPress, art, onBack, buttonIcon = 'arrow' }: {
   title: string;          // the screen's own name, e.g. "Cart"
   heading: string;        // e.g. "Your cart is empty"
   message: string;
@@ -22,6 +22,7 @@ export default function EmptyStateScreen({ title, heading, message, buttonLabel,
   onPress: () => void;
   art: (size: number) => React.ReactNode;
   onBack?: () => void;
+  buttonIcon?: 'arrow' | 'plus'; // an arrow after the label (the default), or a plus before it
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -67,8 +68,9 @@ export default function EmptyStateScreen({ title, heading, message, buttonLabel,
         <Text style={styles.heading}>{heading}</Text>
         <Text style={styles.message}>{message}</Text>
         <TouchableOpacity style={styles.button} onPress={onPress} activeOpacity={0.85} accessibilityRole="button">
+          {buttonIcon === 'plus' && <Plus size={20} color={colors.white} strokeWidth={2} />}
           <Text style={styles.buttonText}>{buttonLabel}</Text>
-          <ArrowRight size={20} color={colors.white} strokeWidth={2} />
+          {buttonIcon === 'arrow' && <ArrowRight size={20} color={colors.white} strokeWidth={2} />}
         </TouchableOpacity>
       </View>
     </View>
