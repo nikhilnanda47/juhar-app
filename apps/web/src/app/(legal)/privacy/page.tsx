@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Shield } from 'lucide-react';
 import { LegalPage, H, P, UL, ContactBlock } from '@/components/legal/Legal';
 import { LEGAL } from '@/lib/legal';
 
@@ -13,6 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
+      icon={Shield}
       intro={`This policy explains what personal information ${LEGAL.brand} collects when you use our website (${LEGAL.website.replace('https://', '')}) and our mobile app, why we collect it, who we share it with, how long we keep it and what you can do about it. We write it to follow the Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000 and its rules. By using ${LEGAL.brand} you agree to it; if you do not agree, please do not use the service.`}
     >
       <H>1. Who we are</H>

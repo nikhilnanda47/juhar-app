@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { H, P, UL, ContactBlock } from '@/components/legal/Legal';
 import { LEGAL } from '@/lib/legal';
+import { IkatBorder } from '@/components/IkatMotif';
 
 export const metadata: Metadata = {
   title: 'About Juhar',
@@ -11,12 +12,18 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <article className="max-w-3xl w-full mx-auto px-5 sm:px-6 py-10 sm:py-14">
-      <h1 className="font-serif text-3xl sm:text-4xl text-text-primary">About {LEGAL.brand}</h1>
-      <p className="font-sans text-base text-text-secondary leading-relaxed mt-6">
-        {LEGAL.brand} sells handwoven Sambalpuri sarees from Western Odisha, straight to your door anywhere in India.
-        “Juhar” (ଜୁହାର୍) is the warm, everyday greeting of Western Odisha. It is how we would like you to be welcomed here.
-      </p>
+    <article className="max-w-3xl w-full mx-auto px-5 sm:px-6 py-8 sm:py-12">
+      <section className="rounded-3xl overflow-hidden bg-gradient-to-br from-primary to-[#4A0E1E] text-white">
+        <div className="px-6 sm:px-10 pt-10 pb-8 text-center">
+          <p className="font-sans text-label-md font-semibold uppercase tracking-[0.2em] text-white/70">Handwoven in Western Odisha</p>
+          <h1 className="font-serif text-4xl sm:text-5xl mt-3 text-white">About {LEGAL.brand}</h1>
+          <p className="font-sans text-base sm:text-lg leading-relaxed mt-5 text-white/85 max-w-xl mx-auto">
+            {LEGAL.brand} sells handwoven Sambalpuri sarees from Western Odisha, straight to your door anywhere in India.
+            “Juhar” (ଜୁହାର୍) is the warm, everyday greeting of Western Odisha. It is how we would like you to be welcomed here.
+          </p>
+        </div>
+        <IkatBorder className="h-11 opacity-90" />
+      </section>
 
       <H>What is a Sambalpuri saree?</H>
       <P>

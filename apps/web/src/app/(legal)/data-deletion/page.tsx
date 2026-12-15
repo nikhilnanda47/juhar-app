@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Mail } from 'lucide-react';
+import { Mail, Trash2 } from 'lucide-react';
 import { LegalPage, H, P, UL, ContactBlock } from '@/components/legal/Legal';
 import { LEGAL, deletionMailto } from '@/lib/legal';
 
@@ -14,10 +14,11 @@ export default function DataDeletionPage() {
   return (
     <LegalPage
       title="Delete your data"
+      icon={Trash2}
       intro={`You can ask ${LEGAL.brand} to delete your account and the personal data linked to it at any time. This page tells you how, what happens, and what we are required to keep. It applies to the ${LEGAL.brand} website and mobile app, and to any data connected to our Meta (Facebook / WhatsApp) app. ${LEGAL.brand} does not use Facebook Login to create accounts, so we do not hold a Facebook profile for you.`}
     >
       <H>How to ask</H>
-      <ol className="list-decimal pl-6 mt-3 space-y-2 font-sans text-base text-text-secondary leading-relaxed marker:text-primary marker:font-semibold">
+      <ol className="mt-3 space-y-3 font-sans text-base text-text-secondary leading-relaxed [counter-reset:step] [&>li]:relative [&>li]:pl-11 [&>li]:[counter-increment:step] [&>li]:before:content-[counter(step)] [&>li]:before:absolute [&>li]:before:left-0 [&>li]:before:top-0 [&>li]:before:w-8 [&>li]:before:h-8 [&>li]:before:rounded-full [&>li]:before:bg-primary [&>li]:before:text-white [&>li]:before:flex [&>li]:before:items-center [&>li]:before:justify-center [&>li]:before:text-sm [&>li]:before:font-semibold">
         <li>
           Send an email to <a className="text-brand underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> with the subject <strong className="text-text-primary">“Delete my Juhar account”</strong>, and the <strong className="text-text-primary">mobile number</strong> you log in with.
         </li>
@@ -31,7 +32,7 @@ export default function DataDeletionPage() {
       <div className="mt-6">
         <a
           href={deletionMailto()}
-          className="inline-flex items-center gap-2 rounded-full bg-primary text-white font-sans font-semibold px-6 py-3 hover:opacity-90 transition-opacity"
+          className="btn-primary inline-flex w-full sm:w-auto gap-2.5"
         >
           <Mail size={18} strokeWidth={1.75} /> Email us to delete my account
         </a>

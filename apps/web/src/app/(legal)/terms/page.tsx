@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { FileText } from 'lucide-react';
 import { LegalPage, H, P, UL, ContactBlock } from '@/components/legal/Legal';
 import { LEGAL } from '@/lib/legal';
 
@@ -13,6 +14,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
+      icon={FileText}
       intro={`These terms are the agreement between you and ${LEGAL.brand} for using our website (${LEGAL.website.replace('https://', '')}) and mobile app and for buying from us. Please read them with our Privacy Policy. By creating an account, placing an order or otherwise using ${LEGAL.brand}, you accept these terms.`}
     >
       <H>1. Who can use {LEGAL.brand}</H>
