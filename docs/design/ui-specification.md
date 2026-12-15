@@ -954,60 +954,54 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ### 13.11 Product Detail (Screen 11)
 
-**Purpose:** Full product view. Most important customer screen.
+**Purpose:** Full product view. Most important customer screen. (Redesigned to the mobile mockup: our colours and fonts, the mockup's layout.)
 
 ```
 ┌─────────────────────────────┐
-│  ←                 ♡    ↗   │  ← Back, Wishlist, Share
-│                             │
-│  ┌─────────────────────────┐│
-│  │     Product Image       ││  ← Full-width, 3:4, swipeable
-│  │     (pinch-to-zoom)     ││
-│  └─────────────────────────┘│
-│         ● ○ ○ ○             │  ← Dot pagination
-│                             │
-│  Pasapali Silk Saree        │  ← Noto Serif, 20px
-│  ₹3,500  ₹4,500  22% off   │  ← Price / MRP strike / discount
-│  Only 3 left                │  ← 13px, #C44A4A (if stock ≤ 3)
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Colour                     │  ← Variant swatches, 36px circles
-│  (●Red) (○Blue) (○Green)   │     Selected: 2px #8B3A4A border
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Check delivery             │
-│  ┌──────────────────┐ Check │  ← PIN input + check button
-│  │ Enter PIN code   │  →    │
-│  ✓ Delivery in 5–7 days    │  ← Success: #3D8B63
-│  ✓ Cash on delivery         │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Details                    │
-│  Fabric ········· Silk      │  ← Key-value rows
-│  Weave ·········· Pasapali  │     Alternating bg
-│  Origin ········· Bargarh   │
-│  Length ········· 6.2m      │
-│  Blouse Piece ··· Included  │
-│  Wash Care ······ Dry clean │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Delivery & Returns         │
-│  📦 5–7 business days       │  ← Lucide icons + 14px text
-│  🔄 7-day returns           │
-│  💵 Cash on delivery        │
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  Reviews & Ratings        › │  ← Row: ★★★★☆ 4.0 · 13 reviews,
-│  ★★★★☆ 4.0 · 13 reviews     │     or "No reviews yet — be the first!"
-│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
-│  You may also like          │  ← Horizontal scroll, 160px cards
-│  ┌────────┐ ┌────────┐ ┌───│     Same category, max 6
-│  │  img   │ │  img   │ │   │     Excludes current product
-│  └────────┘ └────────┘ └───│
-│                             │
-├─────────────────────────────┤
-│ ┌─────────────────────────┐ │  ← Sticky bar, subtle shadow
-│ │      Add to Bag         │ │     Out of stock: disabled + text
+│  ←      J U H A R     ♡   ↗ │  ← Back, wordmark, Wishlist, Share (plain icons, no circles)
+│ ┌─────────────────────────┐ │
+│ │      Product photo      │ │  ← Rounded, 16:11, swipeable
+│ │                     ⤢   │ │     ⤢ opens the photos full screen
 │ └─────────────────────────┘ │
+│          ━━ ○ ○ ○ ○         │  ← Pill dots (current one is long)
+│ [▣] [▣] [▣] [▣] [▣]         │  ← Thumbnails, current outlined, scrolls when more than 5
+│                             │
+│  Pasapalli Sambalpuri       │  ← Noto Serif Medium, 26px
+│  Cotton Saree               │
+│  Cotton  |  Pasapalli       │  ← fabric | weave
+│  ₹2,800  ₹3,200  [12% OFF]  │  ← bold price, struck MRP, discount pill
+│  Inclusive of all taxes     │
+│  Only 3 left                │  ← only when stock is 1 to 3
+│ ┌────────┬───────┬────────┬───────┐
+│ │Handloom│ Fabric│Authentic│ Easy  │ ← bordered strip of four promises
+│ │        │       │Sambalpuri│Returns│
+│ └────────┴───────┴────────┴───────┘
+│  Colour: Black & Red        │  ← only when there is more than one colour
+│  [photo] [photo] [photo]    │     each colour shows its own photo; chosen one outlined
+│ ┌─────────────────────────┐ │
+│ │ 📍 Check Delivery       │ │  ← bordered card
+│ │ [Enter 6-digit PIN] [Check]│ │
+│ │ ✓ Delivery in 5–7 days  │ │
+│ └─────────────────────────┘ │
+│  Description              ⌄ │  ← four folding rows (closed to begin with),
+│  Product Details          ⌄ │     serif titles, hairline dividers; a row with
+│  Care Instructions        ⌄ │     nothing to show is left out
+│  Shipping & Returns       ⌄ │
+│  Reviews & Ratings        › │  ← ★★★★☆ 4.0 · 13 reviews, or "No reviews yet — be the first!"
+│  You May Also Like  View All →│ ← Horizontal row of cards: photo, heart, name, fabric | weave, price
+├─────────────────────────────┤
+│ [🛒 Add to Cart] [ Buy Now ]│  ← Sticky bar (above the tab bar): outlined + filled
 ├─────────────────────────────┤
 │ Home  Shop  Cart Orders Acc │
 └─────────────────────────────┘
 ```
+
+- **Buy Now** adds the saree to the cart (unless it is already there) and opens the Cart, where the customer proceeds to checkout. It does not skip the cart. Out of stock: both buttons are disabled and Buy Now reads "Out of Stock". After Add to Cart the left button turns into "Go to Cart".
+- **Full screen photos:** the ⤢ button opens a black viewer on the photo being shown; swipe between photos, "3 / 5" counter, ✕ closes.
+- **Thumbnails:** use the small copy of each photo; tapping one moves the big photo; swiping the big photo moves the outline (the strip scrolls to keep it in view).
+- **Colour:** picking a colour whose photos exist jumps the gallery to that colour's first photo. The swatches are the colour's own photo (a colour fill when it has no photo). Screen readers hear "Colour <name>".
+- **"You May Also Like"** shows the newest other sarees (not a computed "similar" list); "View All" opens Shop. The heart on a card saves/unsaves it.
+- Wording on this screen says "Cart" (the Cart screen still says "My Bag" until it is redesigned).
 
 **Header icons:**
 
@@ -1022,7 +1016,7 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 - PIN check: 6-digit, numeric. Check asks the API (`GET /delivery/check`): a served PIN shows "Delivery in 5–7 days" and "Cash on delivery available"; a PIN with no real postal zone shows "That does not look like a valid PIN code" and an army post office PIN shows "We cannot deliver to …" (red, no delivery promise); a network failure shows the usual error with its Reference. Typing again clears the answer. The pilot delivers all over India. The same rule is applied when an address is saved and at checkout.
 - Reviews & Ratings row (app): tap opens the Reviews screen (13.23). The stars and count are read again every time the product page comes back into view, so a review just written shows without reopening the saree. On the website the reviews are on the page itself, below the details (13.23).
 - Variant change updates price/stock/images
-- Add to Bag: login check → checkmark animation (500ms) → text restores
+- Add to Cart: toast "Added to cart!" and the button turns into "Go to Cart"
 - Shimmer skeleton on load
 
 ---

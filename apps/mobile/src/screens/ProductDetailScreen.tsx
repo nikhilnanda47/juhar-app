@@ -3,11 +3,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, TextInput, RefreshControl,
-  Animated as RNAnimated, Platform, Share,
+  Animated as RNAnimated, Platform, Share, useWindowDimensions,
 } from 'react-native';
 import {
-  ChevronLeft, Heart, Share as ShareIcon, Check, CheckCircle,
-  Package, RefreshCw, Banknote, ShoppingBag, Zap,
+  ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowRight, Heart, Share as ShareIcon, Check, CheckCircle,
+  Package, RefreshCw, Banknote, ShoppingCart, Zap, Maximize2, MapPin, Leaf, BadgeCheck, Truck,
 } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
@@ -34,7 +34,12 @@ import * as Clipboard from 'expo-clipboard';
 import { shareProduct, resolveWebBase } from '../services/share';
 import LoadFailed from '../components/LoadFailed';
 import ProductImage from '../components/ProductImage';
+import Wordmark from '../components/Wordmark';
+import IkatMotif from '../components/IkatMotif';
+import PhotoViewer from '../components/PhotoViewer';
+import { fabricWeaveLine, discountPercent } from '../services/productDisplay';
 import { firstPhotoIndexOfVariant, thumbnailForVariant } from '../services/photos';
+import KeyboardDoneBar, { DONE_BAR_ID } from '../components/KeyboardDoneBar';
 import { describeLoadFailure, type LoadFailure } from '../services/loadFailure';
 import ErrorReference from '../components/ErrorReference';
 import { useLatest } from '../utils/hooks';
@@ -64,7 +69,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const [failure, setFailure] = useState<LoadFailure | null>(null); // why the saree could not be loaded
   const [addingToCart, setAddingToCart] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
-  const { loaded: wishlistLoaded, isSaved, savedVariantOf, toggleVariant } = useWishlist();
+  const { loaded: wishlistLoaded, isSaved, savedVariantOf, toggleVariant, isProductSaved, toggleProduct } = useWishlist();
   const pickedVariant = useRef(false); // true once the customer chose a colour themselves
   const [pinCode, setPinCode] = useState('');
   // The delivery answer for the PIN code typed in. It belongs to that PIN code only: typing again clears it.
@@ -80,6 +85,12 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const [heroWidth, setHeroWidth] = useState(0);
   const heroScroll = useRef<ScrollViewHandle>(null);
   const jumpedFor = useRef<string | null>(null); // the colour the gallery last jumped to
+  const { width: windowWidth } = useWindowDimensions();
+  const contentWidth = windowWidth - spacing.margin * 2;
+  const thumbScroll = useRef<ScrollViewHandle>(null);
+  const [viewerOpen, setViewerOpen] = useState(false); // the photos full screen
+  const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({}); // which of Description, Details, Care, Shipping are open
+  const togglePanel = (key: string) => setOpenPanels((p) => ({ ...p, [key]: !p[key] }));
   const [toastVisible, setToastVisible] = useState(false);
   const toastAnim = useRef(new RNAnimated.Value(0)).current;
 
@@ -97,6 +108,10 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
     setPhotoIndex(index);
     heroScroll.current?.scrollTo({ x: index * heroWidth, animated: true });
   }, [heroWidth]);
+  // The thumbnail strip scrolls to keep the photo on show in view
+  useEffect(() => {
+    thumbScroll.current?.scrollTo({ x: Math.max(0, photoIndex * (THUMB_W(contentWidth) + THUMB_GAP) - THUMB_W(contentWidth)), animated: true });
+  }, [photoIndex, contentWidth]);
   // A new saree opens on its first photo
   useEffect(() => { setPhotoIndex(0); jumpedFor.current = null; heroScroll.current?.scrollTo({ x: 0, animated: false }); }, [slug]);
   // Picking a colour that has its own photo shows that photo (once per pick, so swiping afterwards is left alone)
@@ -188,9 +203,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   }
 
   const stock = selectedVariant?.available ?? 0;
-  const discount = selectedVariant?.compareAtPaise && selectedVariant.compareAtPaise > selectedVariant.pricePaise
-    ? Math.round((1 - selectedVariant.pricePaise / selectedVariant.compareAtPaise) * 100)
-    : null;
+  const discount = selectedVariant ? discountPercent(selectedVariant.pricePaise, selectedVariant.compareAtPaise) : null;
 
   // Share this saree: the phone's share sheet with the link to its page on the website, and nothing else.
   // Where there is no share sheet (the browser preview), the link is copied instead.
@@ -250,13 +263,31 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       }
       setAddedToCart(true);
       showToast();
+      return true;
     } catch (err) {
       const reference = referenceOf(err);
       showAlert('Error', `${messageOf(err, 'Failed to add to cart')}${reference ? `\n\nReference: ${reference}` : ''}`);
+      return false;
     } finally {
       setAddingToCart(false);
     }
   };
+
+  // Buy Now: put the saree in the cart (unless it is already there from this visit) and open the cart to check out
+  const handleBuyNow = async () => {
+    const ok = addedToCart || (await handleAddToCart());
+    if (ok) navigation.navigate('Cart', { screen: 'CartView' });
+  };
+
+  const thumbW = THUMB_W(contentWidth);
+  const subtitle = fabricWeaveLine(product.fabric, product.weaveMethod);
+  const relatedWidth = Math.min(200, Math.floor(contentWidth * 0.42));
+  const detailRows: [string, string | null | undefined][] = [
+    ['Fabric', product.fabric], ['Weave', product.weaveMethod], ['Origin', product.origin],
+    ['Length', product.length], ['Blouse Piece', product.blousePiece],
+  ];
+  const hasDetails = detailRows.some(([, v]) => !!v);
+  const description = (product.description || product.shortDescription || '').trim();
 
   return (
     <View style={styles.container}>
@@ -269,28 +300,30 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
             setRefreshing(false);
           }} tintColor={colors.primary} />
         }
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Top Action Bar */}
+        {/* Top bar: back, the wordmark in the middle, wishlist and share */}
         <View style={[styles.topBar, { paddingTop: topPad }]}>
-          <TouchableOpacity style={styles.circleBtn} onPress={() => navigation.goBack()}>
-            <ChevronLeft size={20} color={colors.textPrimary} strokeWidth={2} />
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
+            <ChevronLeft size={28} color={colors.primary} strokeWidth={1.75} />
           </TouchableOpacity>
+          <Wordmark height={32} />
           <View style={styles.topBarRight}>
-            <TouchableOpacity style={styles.circleBtn} onPress={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} accessibilityLabel="Save this colour">
+            <TouchableOpacity style={styles.iconBtn} onPress={() => selectedVariant && product && toggleVariant(selectedVariant.id, product.id)} accessibilityLabel="Save this colour">
               <Heart
-                size={20}
-                color={selectedVariant && isSaved(selectedVariant.id) ? colors.primary : colors.textPrimary}
+                size={26}
+                color={colors.primary}
                 fill={selectedVariant && isSaved(selectedVariant.id) ? colors.primary : 'none'}
-                strokeWidth={2}
+                strokeWidth={1.75}
               />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.circleBtn} onPress={onShare} accessibilityLabel="Share this saree">
-              <ShareIcon size={20} color={colors.textPrimary} strokeWidth={2} />
+            <TouchableOpacity style={styles.iconBtn} onPress={onShare} accessibilityLabel="Share this saree">
+              <ShareIcon size={26} color={colors.primary} strokeWidth={1.75} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Hero Image */}
+        {/* Photos: swipe through them, tap the corner button to see one full screen */}
         <View style={styles.heroWrap}>
           <View style={styles.heroImage} onLayout={(e) => setHeroWidth(e.nativeEvent.layout.width)}>
             <View style={styles.heroPlaceholder} />
@@ -301,7 +334,11 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
                 style={StyleSheet.absoluteFill}
-                onMomentumScrollEnd={(e) => setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / heroWidth))}
+                scrollEventThrottle={16}
+                onScroll={(e) => {
+                  const i = Math.round(e.nativeEvent.contentOffset.x / heroWidth);
+                  if (i >= 0 && i < photos.length) setPhotoIndex(i);
+                }}
               >
                 {photos.map((m, i) => (
                   <View key={m.id} style={{ width: heroWidth, height: '100%', overflow: 'hidden' }}>
@@ -310,45 +347,59 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                 ))}
               </ScrollView>
             )}
-            <View style={styles.giBadge}>
-              <View style={styles.giDot} />
-              <Text style={styles.giText}>GI CERTIFIED LOOM</Text>
-            </View>
+            {photos.length > 0 && (
+              <TouchableOpacity
+                style={styles.expandBtn}
+                onPress={() => setViewerOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="View photos full screen"
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Maximize2 size={20} color={colors.primary} strokeWidth={2} />
+              </TouchableOpacity>
+            )}
           </View>
           {photos.length > 1 && (
-            <View style={styles.dotRow}>
-              {photos.map((m, i) => (
-                <TouchableOpacity
-                  key={m.id}
-                  onPress={() => goToPhoto(i)}
-                  accessibilityLabel={`Photo ${i + 1} of ${photos.length}`}
-                  accessibilityState={{ selected: i === photoIndex }}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                >
-                  <View style={[styles.dot, i === photoIndex && styles.dotActive]} />
-                </TouchableOpacity>
-              ))}
-            </View>
+            <>
+              <View style={styles.dotRow}>
+                {photos.map((m, i) => (
+                  <TouchableOpacity
+                    key={m.id}
+                    onPress={() => goToPhoto(i)}
+                    accessibilityLabel={`Photo ${i + 1} of ${photos.length}`}
+                    accessibilityState={{ selected: i === photoIndex }}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  >
+                    <View style={[styles.dot, i === photoIndex && styles.dotActive]} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <ScrollView ref={thumbScroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbRow}>
+                {photos.map((m, i) => (
+                  <TouchableOpacity
+                    key={m.id}
+                    onPress={() => goToPhoto(i)}
+                    activeOpacity={0.8}
+                    style={[styles.thumb, { width: thumbW, height: Math.round(thumbW * 0.92) }, i === photoIndex && styles.thumbActive]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show photo ${i + 1}`}
+                    accessibilityState={{ selected: i === photoIndex }}
+                  >
+                    <View style={styles.thumbInner}>
+                      <ProductImage uri={m.thumbnailUrl || m.url} alt={m.altText || `Photo ${i + 1}`} />
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </>
           )}
         </View>
 
-        {/* Title & Price */}
+        {/* Name, fabric and weave, price */}
         <FadeInUp delay={100} duration={500}>
         <View style={styles.infoSection}>
-          <View style={styles.titleRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.clusterLabel}>
-                {(product.origin || 'HANDCRAFT').toUpperCase()}
-              </Text>
-              <Text style={styles.productTitle}>{product.title}</Text>
-            </View>
-            {stock > 0 && stock <= 3 && (
-              <View style={styles.scarcityBadge}>
-                <Zap size={12} color={colors.error} strokeWidth={2} />
-                <Text style={styles.scarcityText}>Only {stock} left</Text>
-              </View>
-            )}
-          </View>
+          <Text style={styles.productTitle} accessibilityRole="header">{product.title}</Text>
+          {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
 
           {selectedVariant && (
             <View style={styles.priceRow}>
@@ -356,58 +407,74 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
               {selectedVariant.compareAtPaise && selectedVariant.compareAtPaise > selectedVariant.pricePaise && (
                 <Text style={styles.comparePrice}>{formatPaise(selectedVariant.compareAtPaise)}</Text>
               )}
-              {discount && (
+              {discount !== null && (
                 <View style={styles.discountPill}>
-                  <Text style={styles.discountText}>{discount}% off</Text>
+                  <Text style={styles.discountText}>{discount}% OFF</Text>
                 </View>
               )}
             </View>
           )}
-          <Text style={styles.taxNote}>Inclusive of all taxes and handloom cess</Text>
+          <Text style={styles.taxNote}>Inclusive of all taxes</Text>
+          {stock > 0 && stock <= 3 && (
+            <View style={styles.scarcityBadge}>
+              <Zap size={12} color={colors.error} strokeWidth={2} />
+              <Text style={styles.scarcityText}>{stock === 1 ? 'Only 1 piece left' : `Only ${stock} left`}</Text>
+            </View>
+          )}
         </View>
         </FadeInUp>
 
-        <View style={styles.divider} />
-
-        {/* Colour Variant Swatches */}
-        {product.variants.length > 1 && (
-          <>
-            <View style={styles.section}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Colour</Text>
-                <Text style={styles.sectionMeta}>
-                  {selectedVariant?.color || selectedVariant?.name || 'Default'} (Selected)
-                </Text>
-              </View>
-              <View style={styles.swatchRow}>
-                {product.variants.map((v) => {
-                  const isSelected = selectedVariant?.id === v.id;
-                  return (
-                    <TouchableOpacity
-                      key={v.id}
-                      style={[styles.swatch, isSelected && styles.swatchActive]}
-                      onPress={() => { pickedVariant.current = true; setSelectedVariant(v); }}
-                      accessibilityLabel={`Colour ${v.color || v.name || v.sku}`}
-                      accessibilityState={{ selected: isSelected }}
-                    >
-                      <View style={[styles.swatchInner, { backgroundColor: getColorHex(v.color || '') }]} />
-                      {isSelected && (
-                        <View style={styles.swatchCheck}>
-                          <Check size={12} color={colors.white} strokeWidth={3} />
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+        {/* What makes it special: four small promises in one bordered strip */}
+        <View style={styles.trustStrip}>
+          {[
+            { key: 'handloom', label: 'Handloom', icon: <IkatMotif variant={1} size={26} primary={colors.primary} accent={colors.accent} /> },
+            { key: 'fabric', label: product.fabric || 'Natural fibre', icon: <Leaf size={26} color={colors.primary} strokeWidth={1.5} /> },
+            { key: 'authentic', label: 'Authentic Sambalpuri', icon: <BadgeCheck size={26} color={colors.primary} strokeWidth={1.5} /> },
+            { key: 'returns', label: 'Easy Returns', icon: <Truck size={26} color={colors.primary} strokeWidth={1.5} /> },
+          ].map((item, i) => (
+            <View key={item.key} style={[styles.trustItem, i > 0 && styles.trustItemDivider]}>
+              <View style={styles.trustIcon}>{item.icon}</View>
+              <Text style={styles.trustLabel} numberOfLines={2}>{item.label}</Text>
             </View>
-            <View style={styles.divider} />
-          </>
+          ))}
+        </View>
+
+        {/* Colour: each colour shows its own photo */}
+        {product.variants.length > 1 && (
+          <View style={styles.colourSection}>
+            <Text style={styles.colourHeading}>
+              <Text style={styles.colourLabel}>Colour: </Text>
+              {selectedVariant?.color || selectedVariant?.name || 'Default'}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatchRow}>
+              {product.variants.map((v) => {
+                const isSelected = selectedVariant?.id === v.id;
+                const photo = thumbnailForVariant(photos, v.id);
+                return (
+                  <TouchableOpacity
+                    key={v.id}
+                    style={[styles.swatch, isSelected && styles.swatchActive]}
+                    onPress={() => { pickedVariant.current = true; setSelectedVariant(v); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Colour ${v.color || v.name || v.sku}`}
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <View style={[styles.swatchInner, { backgroundColor: getColorHex(v.color || '') }]}>
+                      {photo ? <ProductImage uri={photo} alt={`${v.color || v.name || 'Colour'} photo`} /> : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
         )}
 
-        {/* Check Delivery */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Check delivery</Text>
+        {/* Check delivery */}
+        <View style={styles.pinCard}>
+          <View style={styles.pinTitleRow}>
+            <MapPin size={22} color={colors.primary} strokeWidth={1.75} />
+            <Text style={styles.pinTitle}>Check Delivery</Text>
+          </View>
           <View style={styles.pinRow}>
             <TextInput
               style={styles.pinInput}
@@ -415,15 +482,17 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
               onChangeText={(t) => { setPinCode(t.replace(/[^0-9]/g, '')); pinRequest.current++; setDelivery(null); setPinError(''); setPinErrorRef(''); setCheckingPin(false); }}
               onSubmitEditing={askDelivery}
               accessibilityLabel="PIN code to check delivery for"
-              placeholder="Enter PIN code"
+              placeholder={windowWidth < 350 ? '6-digit PIN code' : 'Enter 6-digit PIN code'}
               placeholderTextColor={colors.textTertiary}
               keyboardType="number-pad"
               maxLength={6}
+              inputAccessoryViewID={DONE_BAR_ID}
             />
             <TouchableOpacity
               style={[styles.pinCheckBtn, (pinCode.length < 6 || checkingPin) && { opacity: 0.4 }]}
               onPress={askDelivery}
               disabled={pinCode.length < 6 || checkingPin}
+              accessibilityRole="button"
             >
               <Text style={styles.pinCheckText}>{checkingPin ? 'Checking...' : 'Check'}</Text>
             </TouchableOpacity>
@@ -451,91 +520,109 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           <ErrorReference id={pinErrorRef} />
         </View>
 
-        <View style={styles.divider} />
+        {/* Description, details, care, shipping: each opens and closes */}
+        <View style={styles.panels}>
+          {!!description && (
+            <Panel title="Description" open={!!openPanels.description} onToggle={() => togglePanel('description')} styles={styles} colors={colors}>
+              <Text style={styles.panelText}>{description}</Text>
+            </Panel>
+          )}
+          {hasDetails && (
+            <Panel title="Product Details" open={!!openPanels.details} onToggle={() => togglePanel('details')} styles={styles} colors={colors}>
+              {detailRows.map(([label, value], i) => <DetailRow key={label} label={label} value={value} even={i % 2 === 1} colors={colors} />)}
+            </Panel>
+          )}
+          {!!product.careInstructions && (
+            <Panel title="Care Instructions" open={!!openPanels.care} onToggle={() => togglePanel('care')} styles={styles} colors={colors}>
+              <Text style={styles.panelText}>{product.careInstructions}</Text>
+            </Panel>
+          )}
+          <Panel title="Shipping & Returns" open={!!openPanels.shipping} onToggle={() => togglePanel('shipping')} styles={styles} colors={colors}>
+            <View style={styles.deliveryItems}>
+              <DeliveryItem icon={<Package size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="5-7 business days" sub="Hand-packed securely in reusable muslin" colors={colors} />
+              <DeliveryItem icon={<RefreshCw size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="7-day hassle-free returns" sub="No questions asked pick-up" colors={colors} />
+              <DeliveryItem icon={<Banknote size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="Cash on delivery" sub="Inspect before payment" colors={colors} />
+            </View>
+          </Panel>
 
-        {/* Details Table */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Details</Text>
-          <DetailRow label="Fabric" value={product.fabric} even={false} colors={colors} />
-          <DetailRow label="Weave" value={product.weaveMethod} even={true} colors={colors} />
-          <DetailRow label="Origin" value={product.origin} even={false} colors={colors} />
-          <DetailRow label="Length" value={product.length} even={true} colors={colors} />
-          <DetailRow label="Blouse Piece" value={product.blousePiece} even={false} colors={colors} />
-          <DetailRow label="Wash Care" value={product.careInstructions} even={true} colors={colors} />
+          {/* Reviews: tap to open the reviews screen */}
+          <TouchableOpacity
+            style={styles.panelHeader}
+            activeOpacity={0.7}
+            onPress={() => product && navigation.push('Reviews', { slug, productTitle: product.title })}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.panelTitle}>Reviews & Ratings</Text>
+              {reviewSummary && reviewSummary.total > 0 ? (
+                <View style={styles.reviewsRowMeta}>
+                  <Text style={styles.reviewsStars}>
+                    {'★'.repeat(Math.round(reviewSummary.average ?? 0))}{'☆'.repeat(5 - Math.round(reviewSummary.average ?? 0))}
+                  </Text>
+                  <Text style={styles.reviewsRowCount}>
+                    {reviewSummary.average?.toFixed(1)} · {reviewSummary.total} review{reviewSummary.total !== 1 ? 's' : ''}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.reviewsRowCount}>No reviews yet — be the first!</Text>
+              )}
+            </View>
+            <ChevronRight size={22} color={colors.primary} strokeWidth={1.75} />
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.divider} />
-
-        {/* Delivery & Returns */}
-        <View style={styles.section}>
-          <View style={styles.deliveryItems}>
-            <DeliveryItem icon={<Package size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="5-7 business days" sub="Hand-packed securely in reusable muslin" colors={colors} />
-            <DeliveryItem icon={<RefreshCw size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="7-day hassle-free returns" sub="No questions asked pick-up" colors={colors} />
-            <DeliveryItem icon={<Banknote size={18} color={colors.textPrimary} strokeWidth={1.5} />} title="Cash on delivery" sub="Inspect before payment" colors={colors} />
-          </View>
-        </View>
-
-        <View style={styles.divider} />
-
-        {/* Reviews — tap to open the dedicated reviews screen */}
-        <TouchableOpacity
-          style={styles.reviewsRow}
-          activeOpacity={0.7}
-          onPress={() => product && navigation.push('Reviews', { slug, productTitle: product.title })}
-        >
-          <View style={styles.reviewsRowLeft}>
-            <Text style={styles.reviewsRowTitle}>Reviews & Ratings</Text>
-            {reviewSummary && reviewSummary.total > 0 ? (
-              <View style={styles.reviewsRowMeta}>
-                <Text style={styles.reviewsStars}>
-                  {'★'.repeat(Math.round(reviewSummary.average ?? 0))}{'☆'.repeat(5 - Math.round(reviewSummary.average ?? 0))}
-                </Text>
-                <Text style={styles.reviewsRowCount}>
-                  {reviewSummary.average?.toFixed(1)} · {reviewSummary.total} review{reviewSummary.total !== 1 ? 's' : ''}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.reviewsRowCount}>No reviews yet — be the first!</Text>
-            )}
-          </View>
-          <ChevronLeft size={18} color={colors.textTertiary} style={{ transform: [{ rotate: '180deg' }] }} />
-        </TouchableOpacity>
-
-        <View style={styles.divider} />
-
-        {/* You May Also Like */}
+        {/* You may also like */}
         {relatedProducts.length > 0 && (
           <View style={styles.relatedSection}>
             <View style={styles.relatedHeader}>
-              <Text style={styles.relatedTitle}>You may also like</Text>
-              <Text style={styles.relatedMetaLabel}>RELATED WEAVES</Text>
+              <Text style={styles.relatedTitle} accessibilityRole="header">You May Also Like</Text>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Shop', { screen: 'ExploreList' })}
+                style={styles.viewAll}
+                accessibilityRole="button"
+              >
+                <Text style={styles.viewAllText}>View All</Text>
+                <ArrowRight size={16} color={colors.primary} strokeWidth={2} />
+              </TouchableOpacity>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedScroll}>
-              {relatedProducts.map((p) => (
-                <TouchableOpacity
-                  key={p.id}
-                  style={styles.relatedCard}
-                  activeOpacity={0.85}
-                  onPress={() => navigation.push('ProductDetail', { slug: p.slug })}
-                >
-                  <View style={styles.relatedImage}>
-                    <ProductImage uri={p.primaryImage?.url} alt={p.primaryImage?.alt || p.title} />
-                  </View>
-                  <View style={styles.relatedMeta2}>
-                    <Text style={styles.relatedOrigin}>
-                      {(p.origin || 'Odisha').split(',')[0].toUpperCase()}
-                    </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedScroll} snapToInterval={relatedWidth + 12} decelerationRate="fast">
+              {relatedProducts.map((p) => {
+                const saved = isProductSaved(p.id);
+                return (
+                  <TouchableOpacity
+                    key={p.id}
+                    style={{ width: relatedWidth }}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.push('ProductDetail', { slug: p.slug })}
+                  >
+                    <View style={styles.relatedImage}>
+                      <ProductImage uri={p.primaryImage?.url} alt={p.primaryImage?.alt || p.title} />
+                      <TouchableOpacity
+                        style={styles.relatedHeart}
+                        onPress={(e) => { e.stopPropagation?.(); toggleProduct(p.id, p.firstVariantId); }}
+                        accessibilityLabel={saved ? 'Remove from wishlist' : 'Save this saree'}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Heart size={20} color={colors.primary} fill={saved ? colors.primary : 'none'} strokeWidth={2} />
+                      </TouchableOpacity>
+                    </View>
                     <Text style={styles.relatedName} numberOfLines={1}>{p.title}</Text>
+                    {!!fabricWeaveLine(p.fabric, p.weaveMethod) && (
+                      <Text style={styles.relatedSub} numberOfLines={1}>{fabricWeaveLine(p.fabric, p.weaveMethod)}</Text>
+                    )}
                     <Text style={styles.relatedPrice}>{formatPaise(p.startingPricePaise ?? 0)}</Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         )}
 
-        <View style={{ height: 100 + tabOffset }} />
+        <View style={{ height: 110 + tabOffset }} />
       </ScrollView>
+
+      <KeyboardDoneBar />
+      <PhotoViewer visible={viewerOpen} photos={photos} startIndex={photoIndex} title={product.title} onClose={() => setViewerOpen(false)} />
 
       {/* Toast notification */}
       {toastVisible && (
@@ -550,18 +637,12 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           ]}
         >
           <Check size={16} color="#fff" strokeWidth={2.5} />
-          <Text style={styles.toastText}>Added to bag!</Text>
+          <Text style={styles.toastText}>Added to cart!</Text>
         </RNAnimated.View>
       )}
 
-      {/* Sticky Bottom Bar */}
+      {/* Sticky bottom bar: Add to Cart and Buy Now */}
       <View style={[styles.stickyBar, { bottom: tabOffset, paddingBottom: 14 }]}>
-        <View style={styles.stickyPriceCol}>
-          <Text style={styles.stickyPriceLabel}>PRICE</Text>
-          <Text style={styles.stickyPrice}>
-            {selectedVariant ? formatPaise(selectedVariant.pricePaise) : ''}
-          </Text>
-        </View>
         <TouchableOpacity
           style={[
             styles.addToCartBtn,
@@ -571,16 +652,53 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           disabled={stock <= 0 || addingToCart}
           activeOpacity={0.85}
           onPress={addedToCart ? () => navigation.navigate('Cart') : handleAddToCart}
+          accessibilityRole="button"
         >
-          <ShoppingBag size={18} color={colors.white} strokeWidth={2} />
-          <Text style={styles.addToCartText}>
-            {addedToCart ? 'Go to Bag →' : addingToCart ? 'Adding...' : stock > 0 ? 'Add to Bag' : 'Out of Stock'}
+          <ShoppingCart size={20} color={addedToCart ? colors.white : colors.primary} strokeWidth={1.75} />
+          <Text style={[styles.addToCartText, addedToCart && { color: colors.white }]}>
+            {addedToCart ? 'Go to Cart' : addingToCart ? 'Adding...' : 'Add to Cart'}
           </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.buyNowBtn, (stock <= 0 || addingToCart) && styles.addToCartDisabled]}
+          disabled={stock <= 0 || addingToCart}
+          activeOpacity={0.85}
+          onPress={handleBuyNow}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buyNowText}>{stock > 0 ? 'Buy Now' : 'Out of Stock'}</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
+
+// One of the folding sections (Description, Product Details, ...): a serif title with a chevron, and the content when open.
+function Panel({ title, open, onToggle, children, styles, colors }: {
+  title: string; open: boolean; onToggle: () => void; children: React.ReactNode;
+  styles: ReturnType<typeof createStyles>; colors: ColorPalette;
+}) {
+  return (
+    <View>
+      <TouchableOpacity
+        style={styles.panelHeader}
+        onPress={onToggle}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={title}
+      >
+        <Text style={styles.panelTitle}>{title}</Text>
+        {open ? <ChevronUp size={22} color={colors.primary} strokeWidth={1.75} /> : <ChevronDown size={22} color={colors.primary} strokeWidth={1.75} />}
+      </TouchableOpacity>
+      {open && <View style={styles.panelBody}>{children}</View>}
+    </View>
+  );
+}
+
+// the strip of photo thumbnails: five fit across; more can be scrolled to
+const THUMB_GAP = 10;
+const THUMB_W = (contentWidth: number) => Math.floor((contentWidth - THUMB_GAP * 4) / 5);
 
 function DetailRow({ label, value, even, colors }: { label: string; value: string | null | undefined; even: boolean; colors: ColorPalette }) {
   const styles = useMemo(() => createStyles(colors), [colors]); // hooks first: before the early return below
@@ -623,135 +741,112 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   errorText: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.error, marginBottom: 12 },
   ghostLink: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
 
-  // Top Bar
+  // Top bar: back, wordmark, heart and share (plain icons, no circles)
   topBar: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: spacing.margin, paddingTop: 48, paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.margin - 6, paddingBottom: spacing.sm,
   },
-  topBarRight: { flexDirection: 'row', gap: 8 },
-  circleBtn: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center',
-  },
+  topBarRight: { flexDirection: 'row', alignItems: 'center' },
+  iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
-  // Hero
+  // Photos
   heroWrap: { paddingHorizontal: spacing.margin, paddingBottom: spacing.sm },
   heroImage: {
-    width: '100%', aspectRatio: 3 / 4, borderRadius: borderRadius.md,
+    width: '100%', aspectRatio: 16 / 11, borderRadius: borderRadius.lg,
     overflow: 'hidden', backgroundColor: colors.placeholder, position: 'relative',
   },
   heroPlaceholder: { ...StyleSheet.absoluteFill, backgroundColor: colors.surfaceMuted },
-  giBadge: {
-    position: 'absolute', bottom: 12, left: 12,
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: colors.surfaceOverlay, paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: borderRadius.full,
+  expandBtn: {
+    position: 'absolute', right: 12, bottom: 12, width: 40, height: 40, borderRadius: 12,
+    backgroundColor: colors.surfaceOverlay, justifyContent: 'center', alignItems: 'center',
   },
-  giDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
-  giText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.textPrimary, letterSpacing: 1 },
-
-  dotRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12 },
+  dotRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderMedium },
-  dotActive: { backgroundColor: colors.primary, transform: [{ scale: 1.25 }] },
+  dotActive: { width: 22, backgroundColor: colors.primary },
+  thumbRow: { gap: THUMB_GAP, marginTop: 14 },
+  thumb: { borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', padding: 2 },
+  thumbActive: { borderColor: colors.primary },
+  thumbInner: { flex: 1, borderRadius: 9, overflow: 'hidden', backgroundColor: colors.placeholder },
 
-  // Info
+  // Name and price
   infoSection: { paddingHorizontal: spacing.margin, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  clusterLabel: {
-    fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent,
-    letterSpacing: 2, marginBottom: 4,
-  },
-  productTitle: {
-    fontFamily: 'NotoSerif-Regular', fontSize: 20, lineHeight: 26,
-    color: colors.textPrimary,
-  },
+  productTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 26, lineHeight: 33, color: colors.textPrimary },
+  subtitle: { fontFamily: 'DMSans-Regular', fontSize: 15, color: colors.textSecondary, marginTop: 6 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  mainPrice: { fontFamily: 'DMSans-Bold', fontSize: 28, color: colors.textPrimary, letterSpacing: -0.5 },
+  comparePrice: { fontFamily: 'DMSans-Regular', fontSize: 16, color: colors.textTertiary, textDecorationLine: 'line-through' },
+  discountPill: { backgroundColor: colors.warningBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: borderRadius.full },
+  discountText: { fontFamily: 'DMSans-SemiBold', fontSize: 12, color: colors.accentDark, letterSpacing: 0.5 },
+  taxNote: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, marginTop: 6 },
   scarcityBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: colors.errorBg, paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: borderRadius.full, flexShrink: 0,
+    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 10,
+    backgroundColor: colors.errorBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: borderRadius.full,
   },
   scarcityText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.error },
 
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 10 },
-  mainPrice: { fontFamily: 'DMSans-SemiBold', fontSize: 20, color: colors.textPrimary, letterSpacing: -0.4 },
-  comparePrice: {
-    fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textTertiary,
-    textDecorationLine: 'line-through',
+  // Four promises in a bordered strip
+  trustStrip: {
+    flexDirection: 'row', marginHorizontal: spacing.margin, borderWidth: 1, borderColor: colors.borderMedium,
+    borderRadius: borderRadius.md, paddingVertical: 14,
   },
-  discountPill: {
-    backgroundColor: colors.warningBg, paddingHorizontal: 8, paddingVertical: 2,
-    borderRadius: borderRadius.full,
-  },
-  discountText: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accentDark },
-  taxNote: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 6 },
+  trustItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4, gap: 8 },
+  trustItemDivider: { borderLeftWidth: 1, borderLeftColor: colors.borderMedium },
+  trustIcon: { height: 28, justifyContent: 'center', alignItems: 'center' },
+  trustLabel: { fontFamily: 'DMSans-Medium', fontSize: 11, lineHeight: 14, color: colors.textPrimary, textAlign: 'center' },
 
-  // Shared
-  reviewsRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-  },
-  reviewsRowLeft: { flex: 1 },
-  reviewsRowTitle: { fontSize: 15, fontFamily: 'DMSans-SemiBold', color: colors.textPrimary, marginBottom: 4 },
-  reviewsRowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  reviewsStars: { color: '#F59E0B', fontSize: 14, letterSpacing: 1 },
-  reviewsRowCount: { fontSize: 13, color: colors.textSecondary, fontFamily: 'DMSans-Regular' },
-  divider: { height: 1, backgroundColor: colors.borderMedium },
-  section: { paddingHorizontal: spacing.margin, paddingVertical: spacing.md },
-  sectionHeaderRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12,
-  },
-  sectionTitle: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary, letterSpacing: -0.2 },
-  sectionMeta: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.textSecondary },
+  // Colour
+  colourSection: { paddingHorizontal: spacing.margin, paddingTop: spacing.lg },
+  colourHeading: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.textPrimary },
+  colourLabel: { fontFamily: 'DMSans-Regular', color: colors.textSecondary },
+  swatchRow: { gap: 12, paddingTop: 12, paddingBottom: 2 },
+  swatch: { width: 64, height: 64, borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', padding: 2 },
+  swatchActive: { borderColor: colors.primary },
+  swatchInner: { flex: 1, borderRadius: 11, overflow: 'hidden', borderWidth: 1, borderColor: colors.borderMedium },
 
-  // Swatches
-  swatchRow: { flexDirection: 'row', gap: 12 },
-  swatch: {
-    width: 36, height: 36, borderRadius: 18, padding: 2,
-    justifyContent: 'center', alignItems: 'center',
+  // Check delivery
+  pinCard: {
+    marginHorizontal: spacing.margin, marginTop: spacing.lg, padding: spacing.md,
+    borderWidth: 1, borderColor: colors.borderMedium, borderRadius: borderRadius.md,
   },
-  swatchActive: { backgroundColor: colors.primary },
-  // a thin outline, so a black swatch does not disappear on the dark background (nor a white one on the light)
-  swatchInner: { width: '100%', height: '100%', borderRadius: 16, borderWidth: 1, borderColor: colors.borderMedium },
-  // a dark disc behind the tick, so it shows on a light colour as well as a dark one
-  swatchCheck: {
-    position: 'absolute', justifyContent: 'center', alignItems: 'center',
-    width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-
-  // PIN
-  pinRow: { flexDirection: 'row', gap: 8 },
+  pinTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  pinTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary },
+  pinRow: { flexDirection: 'row', gap: 10 },
   pinInput: {
-    flex: 1, height: 48, paddingHorizontal: 14,
-    borderRadius: 8, backgroundColor: colors.surface,
+    flex: 1, minWidth: 0, height: 48, paddingHorizontal: 14,
+    borderRadius: 10, borderWidth: 1, borderColor: colors.borderMedium, backgroundColor: colors.surface,
     fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
   },
   pinCheckBtn: {
-    height: 48, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 8, backgroundColor: colors.surfaceMuted,
+    height: 48, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center',
+    borderRadius: 10, backgroundColor: colors.primary,
   },
-  pinCheckText: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary },
-  pinResults: {
-    marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: colors.surfaceAlt, gap: 6,
-  },
+  pinCheckText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.white },
+  pinResults: { marginTop: 12, padding: 12, borderRadius: 8, backgroundColor: colors.surfaceAlt, gap: 6 },
   pinResultRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pinResultText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.success },
   pinProblemText: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.error },
 
-  // Details Table
-  detailsTable: {
-    borderRadius: 8, overflow: 'hidden', backgroundColor: colors.surface,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1,
+  // Folding sections
+  panels: { marginHorizontal: spacing.margin, marginTop: spacing.md },
+  panelHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.borderMedium, minHeight: 56,
   },
+  panelTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 18, color: colors.textPrimary },
+  panelBody: { paddingTop: 14, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: colors.borderMedium },
+  panelText: { fontFamily: 'DMSans-Regular', fontSize: 14, lineHeight: 22, color: colors.textSecondary },
+  reviewsRowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  reviewsStars: { color: '#F59E0B', fontSize: 14, letterSpacing: 1 },
+  reviewsRowCount: { fontSize: 13, color: colors.textSecondary, fontFamily: 'DMSans-Regular', marginTop: 2 },
+
   detailRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 14, paddingVertical: 10,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12,
+    paddingHorizontal: 12, paddingVertical: 10,
   },
   detailRowEven: { backgroundColor: colors.surfaceAlt },
-  detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
-  detailValue: { fontFamily: 'DMSans-Medium', fontSize: 12, color: colors.textPrimary },
+  detailLabel: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary },
+  detailValue: { fontFamily: 'DMSans-Medium', fontSize: 13, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
 
-  // Delivery
   deliveryItems: { gap: 12 },
   deliveryItem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   deliveryIcon: {
@@ -761,28 +856,24 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   deliveryTitle: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
   deliverySub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary },
 
-  // Related
-  relatedSection: { paddingVertical: spacing.md },
+  // You may also like
+  relatedSection: { paddingTop: spacing.lg },
   relatedHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: spacing.margin, marginBottom: 12,
+    paddingHorizontal: spacing.margin, marginBottom: 14,
   },
-  relatedTitle: { fontFamily: 'NotoSerif-Regular', fontSize: 17, color: colors.textPrimary },
-  relatedMetaLabel: { fontFamily: 'DMSans-SemiBold', fontSize: 11, color: colors.accent, letterSpacing: 1.5 },
+  relatedTitle: { fontFamily: 'NotoSerif-Medium', fontSize: 20, color: colors.textPrimary, flexShrink: 1 },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, justifyContent: 'center' },
+  viewAllText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.primary },
   relatedScroll: { paddingHorizontal: spacing.margin, gap: 12 },
-  relatedCard: {
-    width: 160, backgroundColor: colors.surface, borderRadius: borderRadius.md,
-    overflow: 'hidden',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 1,
+  relatedImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: borderRadius.md, overflow: 'hidden', backgroundColor: colors.placeholder },
+  relatedHeart: {
+    position: 'absolute', top: 8, right: 8, width: 34, height: 34, borderRadius: 17,
+    backgroundColor: colors.surfaceOverlay, justifyContent: 'center', alignItems: 'center',
   },
-  relatedImage: { width: '100%', aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: colors.placeholder },
-  relatedMeta2: { padding: 10 },
-  relatedOrigin: {
-    fontFamily: 'DMSans-SemiBold', fontSize: 10, color: colors.textSecondary,
-    letterSpacing: 1, textTransform: 'uppercase',
-  },
-  relatedName: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textPrimary, marginTop: 2 },
-  relatedPrice: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.accent, marginTop: 4, letterSpacing: -0.3 },
+  relatedName: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: colors.textPrimary, marginTop: 10 },
+  relatedSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  relatedPrice: { fontFamily: 'DMSans-Bold', fontSize: 16, color: colors.textPrimary, marginTop: 4 },
 
   // Toast
   toast: {
@@ -793,30 +884,26 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 8,
     zIndex: 50,
   },
-  toastText: {
-    fontFamily: 'DMSans-SemiBold', fontSize: 14, color: '#fff', letterSpacing: -0.1,
-  },
+  toastText: { fontFamily: 'DMSans-SemiBold', fontSize: 14, color: '#fff', letterSpacing: -0.1 },
 
-  // Sticky Bar
+  // Sticky bar: Add to Cart (outlined) and Buy Now (filled)
   stickyBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     backgroundColor: colors.stickyBar,
-    paddingHorizontal: spacing.margin, paddingVertical: 12, paddingBottom: 28,
+    paddingHorizontal: spacing.margin, paddingTop: 12, paddingBottom: 28,
     flexDirection: 'row', alignItems: 'center', gap: 12,
     shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 5,
   },
-  stickyPriceCol: { paddingRight: 8 },
-  stickyPriceLabel: {
-    fontFamily: 'DMSans-SemiBold', fontSize: 10, color: colors.textTertiary,
-    letterSpacing: 1.5, textTransform: 'uppercase',
-  },
-  stickyPrice: { fontFamily: 'DMSans-SemiBold', fontSize: 20, color: colors.textPrimary, letterSpacing: -0.4 },
   addToCartBtn: {
-    flex: 1, height: 48, borderRadius: 6,
-    backgroundColor: colors.primaryDark, flexDirection: 'row',
-    justifyContent: 'center', alignItems: 'center', gap: 8,
+    flex: 1, height: 52, borderRadius: 10, borderWidth: 1.5, borderColor: colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
   },
-  addToCartSuccess: { backgroundColor: colors.success },
+  addToCartSuccess: { backgroundColor: colors.success, borderColor: colors.success },
   addToCartDisabled: { opacity: 0.4 },
-  addToCartText: { fontFamily: 'DMSans-SemiBold', fontSize: 16, color: colors.white, letterSpacing: -0.2 },
+  addToCartText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.primary },
+  buyNowBtn: {
+    flex: 1, height: 52, borderRadius: 10, backgroundColor: colors.primary,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  buyNowText: { fontFamily: 'DMSans-SemiBold', fontSize: 15, color: colors.white },
 });
