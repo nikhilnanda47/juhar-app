@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Heart, Trash2, ShoppingBag, ChevronLeft } from 'lucide-react-native';
+import { Trash2, ShoppingBag, ChevronLeft } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
@@ -12,6 +12,8 @@ import { onCartChanged } from '../services/cartEvents';
 import { useWishlist } from '../contexts/WishlistContext';
 import { showAlert } from '../utils/showAlert';
 import ProductImage from '../components/ProductImage';
+import EmptyStateScreen from '../components/EmptyStateScreen';
+import EmptyWishlistArt from '../components/EmptyWishlistArt';
 import type { ScreenNavigation } from '../navigation/types';
 
 interface Props {
@@ -19,7 +21,7 @@ interface Props {
 }
 
 export default function WishlistScreen({ navigation }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const tabOffset = useTabBarOffset();
   const topPad = useTopPadding(56);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -39,6 +41,19 @@ export default function WishlistScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => { readBag(); }, [readBag])); // coming back to this screen
   useEffect(() => onCartChanged(() => { readBag(); }), [readBag]); // the bag changed while this screen is open
 
+  // the picture of the empty and logged-out screens (the same peach backdrop as the other empty screens)
+  const wishlistArt = (size: number) => (
+    <EmptyWishlistArt
+      size={size}
+      primary={colors.primary}
+      deep={colors.primaryDark}
+      accent={colors.accent}
+      backdrop={isDark ? 'rgba(181,149,107,0.12)' : 'rgba(232,150,110,0.15)'}
+      backdropInner={isDark ? 'rgba(181,149,107,0.10)' : 'rgba(255,238,228,0.9)'}
+      cloth={isDark ? '#F2E6D4' : colors.white}
+    />
+  );
+
   // Wait for the answer instead of saying "no saved items" to someone who has some
   if (!loaded) {
     return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
@@ -46,16 +61,15 @@ export default function WishlistScreen({ navigation }: Props) {
 
   if (!isLoggedIn()) {
     return (
-      <View style={styles.center}>
-        <Heart size={48} color={colors.textTertiary} strokeWidth={1.5} />
-        <Text style={styles.emptyTitle}>
-          {total > 0 ? `${total} on your wishlist on this phone` : 'Sign in to see your wishlist'}
-        </Text>
-        {total > 0 && <Text style={styles.emptySubtext}>Sign in to keep {total === 1 ? 'it' : 'them'} in your account.</Text>}
-        <TouchableOpacity style={styles.ctaBtn} onPress={() => navigation.navigate('Account')}>
-          <Text style={styles.ctaBtnText}>Sign In</Text>
-        </TouchableOpacity>
-      </View>
+      <EmptyStateScreen
+        title="Wishlist"
+        heading={total > 0 ? `${total} on your wishlist on this phone` : 'Sign in to see your wishlist'}
+        message={total > 0 ? `Sign in to keep ${total === 1 ? 'it' : 'them'} in your account.` : 'Save the sarees you love and find them here whenever you like.'}
+        buttonLabel="Sign In"
+        onPress={() => navigation.navigate('Account')}
+        onBack={() => navigation.goBack()}
+        art={wishlistArt}
+      />
     );
   }
 
@@ -72,6 +86,20 @@ export default function WishlistScreen({ navigation }: Props) {
     setAddingId(null);
   };
 
+  if (total === 0) {
+    return (
+      <EmptyStateScreen
+        title="Wishlist"
+        heading="Your wishlist is empty"
+        message="Save the sarees you love and find them here whenever you like."
+        buttonLabel="Browse Sarees"
+        onPress={() => navigation.navigate('Shop', { screen: 'ExploreList' })}
+        onBack={() => navigation.goBack()}
+        art={wishlistArt}
+      />
+    );
+  }
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -85,16 +113,6 @@ export default function WishlistScreen({ navigation }: Props) {
         </View>
       </View>
 
-      {total === 0 ? (
-        <View style={styles.center}>
-          <Heart size={48} color={colors.textTertiary} strokeWidth={1.5} />
-          <Text style={styles.emptyTitle}>Your wishlist is empty</Text>
-          <Text style={styles.emptySubtext}>Tap the heart on any saree to save it here</Text>
-          <TouchableOpacity style={styles.ctaBtn} onPress={() => navigation.navigate('Shop')}>
-            <Text style={styles.ctaBtnText}>Browse Sarees</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
         <ScrollView contentContainerStyle={[styles.list, { paddingBottom: spacing.margin + tabOffset }]}>
           {items.map((item) => {
             const v = item.variant;
@@ -157,7 +175,6 @@ export default function WishlistScreen({ navigation }: Props) {
           })}
           <View style={{ height: spacing.xl }} />
         </ScrollView>
-      )}
     </View>
   );
 }
@@ -180,19 +197,6 @@ function createStyles(colors: ColorPalette) {
       fontFamily: 'NotoSerif-Medium', fontSize: 20, color: colors.textPrimary,
     },
     headerSub: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textTertiary, marginTop: 1 },
-    emptyTitle: {
-      fontFamily: 'NotoSerif-Regular', fontSize: 18, color: colors.textPrimary,
-      marginTop: 16, marginBottom: 8, textAlign: 'center',
-    },
-    emptySubtext: {
-      fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary,
-      textAlign: 'center', marginBottom: 24,
-    },
-    ctaBtn: {
-      paddingHorizontal: 28, paddingVertical: 12,
-      backgroundColor: colors.primary, borderRadius: borderRadius.md,
-    },
-    ctaBtnText: { fontFamily: 'DMSans-Medium', fontSize: 14, color: '#fff' },
     list: { padding: spacing.margin },
     row: {
       flexDirection: 'row', gap: 12, marginBottom: 16,
