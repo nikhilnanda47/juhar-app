@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl, TextInput,
+  ActivityIndicator, RefreshControl, TextInput, Platform,
 } from 'react-native';
-import { Search as SearchIcon, SlidersHorizontal, Heart, ChevronDown, Check, X } from 'lucide-react-native';
+import { Search as SearchIcon, SlidersHorizontal, Heart, ChevronDown, ChevronRight, ArrowRight, Check, X } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing, borderRadius } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
 import { useTopPadding } from '../utils/safeArea';
@@ -106,7 +106,7 @@ export default function ExploreScreen({ navigation }: Props) {
     if (q.length < 2) { setSuggestions([]); setSuggLoading(false); return; }
     const mine = ++suggReqId.current;
     setSuggLoading(true);
-    getProducts({ search: q, limit: '8', sortBy: 'newest' })
+    getProducts({ search: q, limit: '5', sortBy: 'newest' })
       .then((d) => { if (mine === suggReqId.current) setSuggestions(d.items); })
       .catch(() => { if (mine === suggReqId.current) setSuggestions([]); })
       .finally(() => { if (mine === suggReqId.current) setSuggLoading(false); });
@@ -246,7 +246,7 @@ export default function ExploreScreen({ navigation }: Props) {
       </View>
 
       {/* Search Bar */}
-      <View style={styles.searchBar}>
+      <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
         <SearchIcon size={20} color={colors.textTertiary} strokeWidth={1.5} />
         <TextInput
           ref={searchRef}
@@ -265,14 +265,15 @@ export default function ExploreScreen({ navigation }: Props) {
         />
         {search.length > 0 && (
           <TouchableOpacity onPress={() => { setSearch(''); setSuggestions([]); closeSugg(); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Clear search">
-            <X size={18} color={colors.textTertiary} strokeWidth={1.5} />
+            <View style={styles.clearDot}><X size={14} color={colors.white} strokeWidth={3} /></View>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Search suggestions panel */}
+      {/* Search suggestions: while the customer types, they replace the list */}
       {showSugg && (
         <View style={styles.suggPanel}>
+          <Text style={styles.suggHeading} accessibilityRole="header">Search Suggestions</Text>
           {suggLoading && (
             <View style={styles.suggCenter}>
               <ActivityIndicator size="small" color={colors.primary} />
@@ -288,14 +289,15 @@ export default function ExploreScreen({ navigation }: Props) {
           )}
           {!suggLoading && suggestions.map((product, idx) => {
             const price = product.startingPricePaise ?? 0;
-            const compare = product.compareAtPaise ?? null;
-            const sub = [product.fabric, product.weaveMethod].filter(Boolean).join(' · ');
+            const sub = [product.fabric, product.weaveMethod].filter(Boolean).join('  |  ');
             return (
               <TouchableOpacity
                 key={product.id}
                 style={[styles.suggRow, idx < suggestions.length - 1 && styles.suggRowBorder]}
                 onPress={() => { closeSugg(); navigation.navigate('ProductDetail', { slug: product.slug }); }}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${product.title}, ${formatPaise(price)}`}
               >
                 <View style={styles.suggThumb}>
                   <ProductImage uri={product.primaryImage?.url} alt={product.title} />
@@ -303,16 +305,23 @@ export default function ExploreScreen({ navigation }: Props) {
                 <View style={styles.suggInfo}>
                   <Text style={styles.suggTitle} numberOfLines={1}>{product.title}</Text>
                   {sub ? <Text style={styles.suggSub} numberOfLines={1}>{sub}</Text> : null}
-                </View>
-                <View style={styles.suggPrice}>
                   <Text style={styles.suggPriceText}>{formatPaise(price)}</Text>
-                  {compare && compare > price && (
-                    <Text style={styles.suggCompare}>{formatPaise(compare)}</Text>
-                  )}
                 </View>
+                <ChevronRight size={22} color={colors.textSecondary} strokeWidth={1.75} />
               </TouchableOpacity>
             );
           })}
+          {!suggLoading && suggestions.length > 0 && (
+            <TouchableOpacity
+              style={styles.viewAllBtn}
+              onPress={() => { closeSugg(); searchRef.current?.blur(); }}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+            >
+              <Text style={styles.viewAllText}>View all results</Text>
+              <ArrowRight size={20} color={colors.primary} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -540,32 +549,24 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
   heartBtn: { padding: 4 },
 
   // Suggestions panel
-  suggPanel: {
-    marginHorizontal: spacing.margin,
-    marginTop: 6,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
-    maxHeight: 420,
-  },
+  suggPanel: { marginHorizontal: spacing.margin, marginTop: spacing.md },
+  suggHeading: { fontFamily: 'NotoSerif-Medium', fontSize: 22, lineHeight: 28, color: colors.textPrimary, marginBottom: 4 },
   suggCenter: { alignItems: 'center', paddingVertical: 24, gap: 8, paddingHorizontal: spacing.margin },
   suggLoadingText: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textTertiary },
   suggEmptyTitle: { fontFamily: 'DMSans-Medium', fontSize: 15, color: colors.textPrimary, textAlign: 'center' },
   suggEmptyBody: { fontFamily: 'DMSans-Regular', fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
-  suggRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 10, gap: 12 },
+  suggRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 14 },
   suggRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  suggThumb: { width: 40, height: 56, borderRadius: borderRadius.sm, overflow: 'hidden', backgroundColor: colors.placeholder, flexShrink: 0 },
-  suggInfo: { flex: 1, minWidth: 0 },
-  suggTitle: { fontFamily: 'DMSans-Medium', fontSize: 14, color: colors.textPrimary },
-  suggSub: { fontFamily: 'DMSans-Regular', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  suggPrice: { alignItems: 'flex-end', flexShrink: 0 },
-  suggPriceText: { fontFamily: 'DMSans-SemiBold', fontSize: 13, color: colors.accent },
-  suggCompare: { fontFamily: 'DMSans-Regular', fontSize: 11, color: colors.textTertiary, textDecorationLine: 'line-through' },
+  suggThumb: { width: 88, height: 70, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.placeholder, flexShrink: 0 },
+  suggInfo: { flex: 1, minWidth: 0, gap: 3 },
+  suggTitle: { fontFamily: 'DMSans-Medium', fontSize: 16, lineHeight: 21, color: colors.textPrimary },
+  suggSub: { fontFamily: 'DMSans-Regular', fontSize: 14, color: colors.textSecondary },
+  suggPriceText: { fontFamily: 'DMSans-Bold', fontSize: 18, color: colors.textPrimary, letterSpacing: -0.3, marginTop: 2 },
+  viewAllBtn: {
+    marginTop: spacing.md, height: 54, borderRadius: 27, borderWidth: 1.5, borderColor: colors.primary,
+    backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  viewAllText: { fontFamily: 'DMSans-SemiBold', fontSize: 17, color: colors.primary },
 
   // Search Bar
   searchBar: {
@@ -580,8 +581,11 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
+  searchBarFocused: { borderColor: colors.primary, borderWidth: 1.5 },
+  clearDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.textTertiary, alignItems: 'center', justifyContent: 'center' },
   searchInput: {
     flex: 1,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}), // no browser focus box: the bar's own border shows focus
     fontFamily: 'DMSans-Regular',
     fontSize: 15,
     color: colors.textPrimary,
