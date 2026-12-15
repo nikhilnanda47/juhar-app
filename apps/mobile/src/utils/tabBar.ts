@@ -6,6 +6,15 @@ export const TAB_BAR_HEIGHT = 68;
 export const TAB_BAR_SIDE_MARGIN = 16;
 export const TAB_BAR_RADIUS = 32;
 const MIN_MARGIN_BOTTOM = 12;
+// On a wide screen (a tablet, a browser window) the bar stops growing here and stays centred, instead of stretching across.
+export const TAB_BAR_MAX_WIDTH = 520;
+
+// The gap between each side of the screen and the bar: the normal margin on a phone, more on a wide screen so the bar is
+// never wider than TAB_BAR_MAX_WIDTH. The bar always spans the screen minus this gap on both sides, so it fits any width.
+export function tabBarSideInset(windowWidth: number): number {
+  if (!(windowWidth > 0)) return TAB_BAR_SIDE_MARGIN;
+  return Math.max(TAB_BAR_SIDE_MARGIN, (windowWidth - TAB_BAR_MAX_WIDTH) / 2);
+}
 
 export function tabBarMetrics(bottomInset: number): {
   height: number;

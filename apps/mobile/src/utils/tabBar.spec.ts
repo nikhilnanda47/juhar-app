@@ -1,4 +1,4 @@
-import { activeTabTint, glassMode, tabBarFootprint, tabBarMetrics } from './tabBar';
+import { activeTabTint, glassMode, tabBarFootprint, tabBarMetrics, tabBarSideInset } from './tabBar';
 
 describe('tabBarMetrics', () => {
   it('floats the bar 12px above the bottom where the phone has no bottom strip (the browser, older phones)', () => {
@@ -50,5 +50,21 @@ describe('glassMode', () => {
   it('uses the solid ivory bar when the person turned on Reduce transparency', () => {
     expect(glassMode('ios', true)).toBe('solid');
     expect(glassMode('web', true)).toBe('solid');
+  });
+});
+
+describe('tabBarSideInset', () => {
+  it('keeps the normal margin on phones of any width', () => {
+    expect(tabBarSideInset(320)).toBe(16);
+    expect(tabBarSideInset(390)).toBe(16);
+    expect(tabBarSideInset(430)).toBe(16);
+  });
+  it('centres a bar no wider than the maximum on a wide screen', () => {
+    expect(768 - 2 * tabBarSideInset(768)).toBe(520);
+    expect(1280 - 2 * tabBarSideInset(1280)).toBe(520);
+  });
+  it('falls back to the normal margin for an unknown width', () => {
+    expect(tabBarSideInset(0)).toBe(16);
+    expect(tabBarSideInset(NaN)).toBe(16);
   });
 });

@@ -340,7 +340,7 @@ LABEL                    ← 12px, text secondary, above input
 ```
 
 - 5 tabs: Home, Shop, Cart, Orders, Account
-- **A floating glass bar**: inset 16px from each side of the screen, lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), thin edge line
+- **A floating glass bar**: fits the screen width, inset 16px from each side of a phone (on a wide screen or browser window it stops at 520px and stays centred), lifted at least 12px above the bottom (more where the phone draws a home bar or navigation buttons, so it is never covered), fully rounded ends (radius 32), thin edge line
 - **Frosted glass**: the bar is translucent and blurs what is behind it, so product cards and text show through softly as the screen scrolls under it (a warm ivory tint over the blur in light mode, a dark tint in dark mode)
 - **Solid ivory fallback**: where a live blur can make scrolling slow, the bar is a solid ivory bar (solid dark grey in dark mode) with a soft shadow, same shape. Used on Android, and on any phone where the person turned on "Reduce transparency"
 - **Icons + small labels below** (always visible)

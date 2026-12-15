@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState, Pressable } from 'react-native';
+import { AppState, Pressable, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator, type BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
 import { Home, Search, ShoppingBag, Package, User } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tabBarMetrics, activeTabTint } from '../utils/tabBar';
+import { tabBarMetrics, tabBarSideInset, activeTabTint } from '../utils/tabBar';
 import GlassTabBarBackground from './GlassTabBarBackground';
 import { loadToken, getCart } from '../services/api';
 import { getLocalCart, localCartToResponse } from '../services/localCart';
@@ -140,6 +140,7 @@ function PillTabButton({ tint, ...props }: BottomTabBarButtonProps & { tint: str
 export default function TabNavigator() {
   const { colors, isDark } = useTheme();
   const tabBar = tabBarMetrics(useSafeAreaInsets().bottom);
+  const sideInset = tabBarSideInset(useWindowDimensions().width);
   const [cartCount, setCartCount] = useState(0);
   const latestRefresh = useRef(0);
 
@@ -201,8 +202,10 @@ export default function TabNavigator() {
         tabBarBackground: () => <GlassTabBarBackground />,
         tabBarStyle: {
           position: 'absolute',
-          left: tabBar.marginHorizontal,
-          right: tabBar.marginHorizontal,
+          // start/end, not left/right: the library's own bar style sets start/end: 0, which on a phone wins over left/right
+          // and would stretch the bar edge to edge.
+          start: sideInset,
+          end: sideInset,
           bottom: tabBar.marginBottom,
           backgroundColor: 'transparent',
           borderTopWidth: 0,
