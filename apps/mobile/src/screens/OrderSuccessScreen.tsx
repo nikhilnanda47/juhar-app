@@ -48,7 +48,7 @@ export default function OrderSuccessScreen({ navigation, route }: Props) {
   // 5 to 7 business days counted from the day the order was placed
   const placedOn = order.createdAt ? new Date(order.createdAt) : new Date();
   const delivery = formatDeliveryRange(Number.isNaN(placedOn.getTime()) ? new Date() : placedOn, DEFAULT_DELIVERY_DAYS.min, DEFAULT_DELIVERY_DAYS.max);
-  const paymentLabel = order.paymentMode === 'cod' ? 'Cash on Delivery (COD)' : 'UPI';
+  const paymentLabel = order.paymentMode === 'cod' ? 'Cash on Delivery (COD)' : 'Paid Online';
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: 24 + tabOffset }]} showsVerticalScrollIndicator={false}>

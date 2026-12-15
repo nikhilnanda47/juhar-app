@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Check, Truck, MapPin, Phone, MessageCircle, ArrowRight, Copy, Package, ShieldCheck, X } from 'lucide-react';
 import { loadToken, getOrder, cancelOrder, formatPaise, type Order, messageOf } from '@/lib/api';
+import { payForOrder } from '@/lib/payment';
 import LoadFailed from '@/components/LoadFailed';
 import ProductImage from '@/components/ProductImage';
 import { describeLoadFailure, type LoadFailure } from '@/lib/load-failure';
@@ -30,6 +31,8 @@ export default function OrderDetailPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState('');
 
   const load = useCallback(async () => {
     loadToken();
@@ -47,6 +50,18 @@ export default function OrderDetailPage() {
   const isCancelled = order.status === 'cancelled';
   const canCancel = order.status === 'placed' || order.status === 'confirmed';
   const postDeliveryLabel = POST_DELIVERY_LABELS[order.status];
+  // an online order whose payment is not in yet can be paid for while its stock is held (30 minutes)
+  const awaitingPayment = order.paymentMode !== 'cod' && order.status === 'placed' && ['pending', 'initiated', 'failed'].includes(order.paymentStatus);
+
+  const handlePay = async () => {
+    setPaying(true); setPayError('');
+    try {
+      const outcome = await payForOrder(order.id);
+      if (!outcome.paid) setPayError(outcome.message);
+      else await load();
+    } catch (e) { setPayError(messageOf(e, 'Could not start the payment. Please try again.')); }
+    finally { setPaying(false); }
+  };
 
   const handleCancel = async () => {
     setCancelling(true); setCancelError('');
@@ -61,6 +76,7 @@ export default function OrderDetailPage() {
 
   return (
     <div className="page-container py-6 lg:py-10">
+      {payError && <p role="alert" className="font-sans text-body-sm text-error mb-4">{payError}</p>}
       {/* Header row */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6 lg:mb-8">
         <div>
@@ -69,7 +85,7 @@ export default function OrderDetailPage() {
           </h1>
           <div className="flex items-center gap-2 mt-2">
             <span className="badge bg-secondary-container/40 text-accent-dark">
-              {order.paymentMode === 'cod' ? 'COD Order' : 'UPI Order'}
+              {order.paymentMode === 'cod' ? 'COD Order' : 'Online Payment'}
             </span>
             <span className="text-text-tertiary">·</span>
             <span className="font-sans text-body-sm text-text-tertiary">
@@ -78,6 +94,11 @@ export default function OrderDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-3 mt-4 lg:mt-0">
+        {awaitingPayment && (
+          <button onClick={handlePay} disabled={paying} className="btn-primary disabled:opacity-50">
+            {paying ? 'Opening payment…' : `Pay Now (${formatPaise(order.totalPaise)})`}
+          </button>
+        )}
         {canCancel && (
           <button
             onClick={() => { setConfirmCancel(true); setCancelError(''); }}
@@ -309,7 +330,7 @@ export default function OrderDetailPage() {
               <div className="flex justify-between items-center mb-3">
                 <span className="font-sans text-body-sm text-text-tertiary">Payment Method</span>
                 <span className="badge bg-secondary-container/40 text-accent-dark">
-                  {order.paymentMode === 'cod' ? 'Cash on Delivery' : 'UPI'}
+                  {order.paymentMode === 'cod' ? 'Cash on Delivery' : 'Online Payment'}
                 </span>
               </div>
               <div className="h-px bg-border my-3" />
@@ -343,9 +364,9 @@ export default function OrderDetailPage() {
               ) : (
                 <div className="flex justify-between items-start">
                   <div>
-                    <p className="font-sans text-title-sm text-text-primary">Total to Pay</p>
+                    <p className="font-sans text-title-sm text-text-primary">{awaitingPayment ? 'Amount to Pay' : order.paymentMode === 'cod' ? 'Total to Pay' : 'Total Paid'}</p>
                     <p className="font-sans text-body-sm text-text-tertiary mt-0.5">
-                      {order.paymentMode === 'cod' ? 'Pay cash on handover' : 'UPI payment'}
+                      {order.paymentMode === 'cod' ? 'Pay cash on handover' : awaitingPayment ? 'Payment pending' : order.paymentStatus === 'expired' ? 'Payment was not completed' : 'Paid online'}
                     </p>
                   </div>
                   <span className="font-sans text-price-lg text-primary">{formatPaise(order.totalPaise)}</span>

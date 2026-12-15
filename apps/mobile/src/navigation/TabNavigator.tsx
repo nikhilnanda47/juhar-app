@@ -23,6 +23,7 @@ import SelectAddressScreen from '../screens/SelectAddressScreen';
 import AddAddressScreen from '../screens/AddAddressScreen';
 import OrderReviewScreen from '../screens/OrderReviewScreen';
 import OrderSuccessScreen from '../screens/OrderSuccessScreen';
+import PaymentScreen from '../screens/PaymentScreen';
 import OrdersScreen from '../screens/OrdersScreen';
 import OrderDetailScreen from '../screens/OrderDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -68,6 +69,7 @@ function CartStackScreen() {
       <CartStack.Screen name="SelectAddress" component={SelectAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="AddAddress" component={AddAddressScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={1} onBack={navigation.goBack} /> }} />
       <CartStack.Screen name="OrderReview" component={OrderReviewScreen} options={{ header: ({ navigation }) => <CheckoutHeader step={2} onBack={navigation.goBack} /> }} />
+      <CartStack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false, gestureEnabled: false }} />
       <CartStack.Screen name="OrderSuccess" component={OrderSuccessScreen} options={{ headerShown: false }} />
     </CartStack.Navigator>
   );
@@ -85,6 +87,7 @@ function OrdersStackScreen() {
     }}>
       <OrdersStack.Screen name="OrdersList" component={OrdersScreen} options={{ headerShown: false }} />
       <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ header: ({ navigation }) => <CheckoutHeader onBack={navigation.goBack} /> }} />
+      <OrdersStack.Screen name="Payment" component={PaymentScreen} options={{ headerShown: false, gestureEnabled: false }} />
       <OrdersStack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
       <OrdersStack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTitle: 'Reviews' }} />
       <OrdersStack.Screen name="WriteReview" component={WriteReviewScreen} options={{ headerTitle: 'Write a Review' }} />

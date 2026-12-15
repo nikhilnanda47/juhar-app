@@ -6,7 +6,7 @@ import {
 import { MapPin, Truck, Tag, Banknote, Smartphone } from 'lucide-react-native';
 import { useTheme, type ColorPalette, spacing } from '../theme';
 import { useTabBarOffset } from '../navigation/useTabBarOffset';
-import { getAddresses, getCart, placeOrder, formatPaise, referenceOf, messageOf, type Address, type CartResponse } from '../services/api';
+import { getAddresses, getCart, placeOrder, getPaymentConfig, formatPaise, referenceOf, messageOf, type Address, type CartResponse } from '../services/api';
 import ErrorReference from '../components/ErrorReference';
 import ProductImage from '../components/ProductImage';
 import IkatMotif from '../components/IkatMotif';
@@ -35,7 +35,8 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
   const [errorRef, setErrorRef] = useState(''); // the API's reference for the failed request
-  const [paymentMode] = useState<'cod'>('cod');
+  const [paymentMode, setPaymentMode] = useState<'cod' | 'upi'>('cod');
+  const [onlineEnabled, setOnlineEnabled] = useState(false); // the API says whether online payment is switched on
   const { rule, loaded: ruleLoaded } = useShippingRule();
 
   // the address and the bag, once, when the screen opens
@@ -47,6 +48,7 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
       setAddress(addrs.find((a) => a.id === addressId) || null);
       setCart(cartData);
     } catch {}
+    getPaymentConfig().then((c) => setOnlineEnabled(c.enabled)).catch(() => setOnlineEnabled(false));
     setLoading(false);
   };
 
@@ -65,7 +67,9 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
     try {
       const idempotencyKey = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const order = await placeOrder({ addressId, paymentMode, idempotencyKey });
-      navigation.replace('OrderSuccess', { order });
+      // online payment: the order is saved first (its stock is held for 30 minutes), then it is paid for
+      if (paymentMode === 'upi') navigation.replace('Payment', { order, from: 'checkout' });
+      else navigation.replace('OrderSuccess', { order });
     } catch (err) {
       setError(messageOf(err, 'Could not place order. Please try again.'));
       setErrorRef(referenceOf(err));
@@ -139,22 +143,35 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
 
         {/* Payment */}
         <Text style={styles.sectionTitle}>Payment Method</Text>
-        <View style={[styles.payCard, styles.payCardOn]} accessibilityRole="radio" accessibilityState={{ selected: true }}>
-          <Banknote size={34} color={brand} strokeWidth={1.4} />
+        <TouchableOpacity
+          style={[styles.payCard, paymentMode === 'cod' && styles.payCardOn]}
+          onPress={() => setPaymentMode('cod')}
+          activeOpacity={0.85}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: paymentMode === 'cod' }}
+        >
+          <Banknote size={34} color={paymentMode === 'cod' ? brand : colors.textSecondary} strokeWidth={1.4} />
           <View style={{ flex: 1 }}>
             <Text style={styles.payLabel}>Cash on Delivery (COD)</Text>
             <Text style={styles.paySub}>Pay when your order is delivered.</Text>
           </View>
-          <View style={[styles.radio, styles.radioActive]}><View style={styles.radioDot} /></View>
-        </View>
-        <View style={[styles.payCard, { opacity: 0.5 }]} accessibilityRole="radio" accessibilityState={{ disabled: true }}>
-          <Smartphone size={34} color={colors.textSecondary} strokeWidth={1.4} />
+          <View style={[styles.radio, paymentMode === 'cod' && styles.radioActive]}>{paymentMode === 'cod' && <View style={styles.radioDot} />}</View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.payCard, paymentMode === 'upi' && styles.payCardOn, !onlineEnabled && { opacity: 0.5 }]}
+          onPress={() => onlineEnabled && setPaymentMode('upi')}
+          disabled={!onlineEnabled}
+          activeOpacity={0.85}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: paymentMode === 'upi', disabled: !onlineEnabled }}
+        >
+          <Smartphone size={34} color={paymentMode === 'upi' ? brand : colors.textSecondary} strokeWidth={1.4} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.payLabel}>Pay via UPI</Text>
-            <Text style={styles.paySub}>Coming soon</Text>
+            <Text style={styles.payLabel}>Pay Online</Text>
+            <Text style={styles.paySub}>{onlineEnabled ? 'UPI, cards and netbanking.' : 'Not available right now'}</Text>
           </View>
-          <View style={styles.radio} />
-        </View>
+          <View style={[styles.radio, paymentMode === 'upi' && styles.radioActive]}>{paymentMode === 'upi' && <View style={styles.radioDot} />}</View>
+        </TouchableOpacity>
 
         {/* Price details */}
         <Text style={styles.sectionTitle}>Price Details</Text>
@@ -214,7 +231,7 @@ export default function OrderReviewScreen({ navigation, route }: Props) {
           accessibilityRole="button"
         >
           <Text style={styles.placeBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-            {placing ? 'Securing Order...' : shippingPaise !== null ? `Place Order · ${formatPaise(totalPaise)}` : 'Place Order'}
+            {placing ? 'Securing Order...' : shippingPaise !== null ? `${paymentMode === 'upi' ? 'Pay' : 'Place Order'} · ${formatPaise(totalPaise)}` : paymentMode === 'upi' ? 'Pay Online' : 'Place Order'}
           </Text>
         </TouchableOpacity>
 

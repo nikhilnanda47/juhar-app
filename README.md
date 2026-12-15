@@ -153,7 +153,7 @@ Open items as of 2026-11-22, grouped by urgency. The team tracker holds owners a
 | Database | PostgreSQL 16 + Prisma ORM |
 | Admin Panel | Next.js 14 (App Router) + TypeScript |
 | Auth | Phone OTP → JWT (15min access + 7d refresh) |
-| Payments | COD (pilot); Razorpay/Cashfree planned |
+| Payments | Cash on delivery, and online payment (UPI, cards, netbanking) with Razorpay: test keys while testing, live keys at launch. See [Online payment](docs/architecture/LLD.md#211-payments-module) |
 | Shipping | Manual entry (pilot); no courier API |
 | Monorepo | npm workspaces |
 | CI/CD | GitHub Actions — API, Web, Admin and Mobile jobs (see [Continuous Integration](#continuous-integration)) |

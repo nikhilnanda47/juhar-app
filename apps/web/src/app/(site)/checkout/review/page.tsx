@@ -3,10 +3,11 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Phone, Package, Handshake } from 'lucide-react';
-import { loadToken, getAddresses, getCart, placeOrder, formatPaise, referenceOf, type Address, type CartResponse, messageOf } from '@/lib/api';
+import { loadToken, getAddresses, getCart, placeOrder, getPaymentConfig, formatPaise, referenceOf, type Address, type CartResponse, messageOf } from '@/lib/api';
 import ErrorReference from '@/components/ErrorReference';
 import { shippingFor, useShippingRule } from '@/lib/shipping';
 import ProductImage from '@/components/ProductImage';
+import { payForOrder } from '@/lib/payment';
 
 function OrderReviewContent() {
   const router = useRouter();
@@ -19,6 +20,10 @@ function OrderReviewContent() {
   const [error, setError] = useState('');
   const [errorRef, setErrorRef] = useState(''); // the API's reference for the failed request
   const { rule, loaded: ruleLoaded } = useShippingRule();
+  const [paymentMode, setPaymentMode] = useState<'cod' | 'upi'>('cod');
+  const [onlineEnabled, setOnlineEnabled] = useState(false); // the API says whether online payment is switched on
+  // an online order that was saved but not paid yet (window closed, card declined): it can be paid for again
+  const [unpaid, setUnpaid] = useState<{ id: string; publicNumber: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!loadToken()) { router.push('/account'); return; }
@@ -27,18 +32,30 @@ function OrderReviewContent() {
       setCart(cartData);
     }).catch(() => {}).finally(() => setLoading(false));
   }, [addressId, router]);
+  useEffect(() => { getPaymentConfig().then((c) => setOnlineEnabled(c.enabled)).catch(() => setOnlineEnabled(false)); }, []);
 
   // null = the shipping rule could not be loaded; the order total is always worked out by the API when you place it
   const shippingPaise = rule ? shippingFor(cart?.subtotalPaise ?? 0, rule) : null;
   const totalPaise = (cart?.subtotalPaise ?? 0) + (shippingPaise ?? 0);
 
+  const pay = async (orderId: string, publicNumber: string) => {
+    const outcome = await payForOrder(orderId);
+    if (outcome.paid) { router.push(`/order-success?orderId=${orderId}`); return; }
+    setUnpaid({ id: orderId, publicNumber, message: outcome.message });
+  };
+
   const handlePlaceOrder = async () => {
     setPlacing(true);
     setError(''); setErrorRef('');
     try {
-      const idempotencyKey = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const order = await placeOrder({ addressId: addressId!, paymentMode: 'cod', idempotencyKey });
-      router.push(`/order-success?orderId=${order.id}`);
+      if (unpaid) { // the order exists already: only the payment is tried again
+        await pay(unpaid.id, unpaid.publicNumber);
+      } else {
+        const idempotencyKey = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const order = await placeOrder({ addressId: addressId!, paymentMode, idempotencyKey });
+        if (paymentMode === 'upi') await pay(order.id, order.publicNumber);
+        else router.push(`/order-success?orderId=${order.id}`);
+      }
     } catch (e) { setError(messageOf(e, 'Failed to place order')); setErrorRef(referenceOf(e)); }
     finally { setPlacing(false); }
   };
@@ -93,16 +110,29 @@ function OrderReviewContent() {
 
       {/* Payment */}
       <h2 className="font-sans text-title-sm text-text-primary mb-2">Payment</h2>
-      <div className="card mb-6">
-        <div className="flex items-center gap-3 py-2">
-          <div className="w-[18px] h-[18px] rounded-full bg-surface-container-high flex items-center justify-center">
-            <div className="w-3 h-3 rounded-full bg-primary" />
-          </div>
-          <div>
-            <p className="font-sans text-title-sm text-text-primary">Cash on Delivery</p>
-            <p className="font-sans text-body-sm text-text-secondary">Pay when you receive</p>
-          </div>
-        </div>
+      <div className="card mb-6" role="radiogroup" aria-label="Payment method">
+        {([
+          { mode: 'cod', title: 'Cash on Delivery', sub: 'Pay when you receive', enabled: true },
+          { mode: 'upi', title: 'Pay Online', sub: onlineEnabled ? 'UPI, cards and netbanking. Secure payment by Razorpay.' : 'Not available right now', enabled: onlineEnabled },
+        ] as const).map((opt, i) => (
+          <button
+            key={opt.mode}
+            type="button"
+            role="radio"
+            aria-checked={paymentMode === opt.mode}
+            disabled={!opt.enabled || !!unpaid}
+            onClick={() => setPaymentMode(opt.mode)}
+            className={`flex w-full items-center gap-3 py-2 text-left disabled:opacity-50 ${i > 0 ? 'border-t border-border mt-1 pt-3' : ''}`}
+          >
+            <div className="w-[18px] h-[18px] rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
+              {paymentMode === opt.mode && <div className="w-3 h-3 rounded-full bg-primary" />}
+            </div>
+            <div>
+              <p className="font-sans text-title-sm text-text-primary">{opt.title}</p>
+              <p className="font-sans text-body-sm text-text-secondary">{opt.sub}</p>
+            </div>
+          </button>
+        ))}
       </div>
 
       {/* Price */}
@@ -137,6 +167,14 @@ function OrderReviewContent() {
       </div>
 
       {/* Place Order */}
+      {unpaid && (
+        <div role="alert" className="mb-3">
+          <p className="font-sans text-body-sm text-error">{unpaid.message}</p>
+          <p className="font-sans text-body-sm text-text-secondary mt-1">
+            Your order {unpaid.publicNumber} is saved. You can try paying again now, or find it later in <a href="/orders" className="underline">My Orders</a>.
+          </p>
+        </div>
+      )}
       {error && (
         <div role="alert" className="mb-3">
           <p className="font-sans text-body-sm text-error">{error}</p>
@@ -144,7 +182,9 @@ function OrderReviewContent() {
         </div>
       )}
       <button onClick={handlePlaceOrder} disabled={placing} className="btn-primary w-full disabled:opacity-50">
-        {placing ? 'Securing Order...' : shippingPaise === null ? 'Place Order' : `Place Order (${formatPaise(totalPaise)})`}
+        {placing ? 'Securing Order...'
+          : unpaid || paymentMode === 'upi' ? `${unpaid ? 'Try Payment Again' : 'Pay Online'}${shippingPaise === null ? '' : ` (${formatPaise(totalPaise)})`}`
+          : shippingPaise === null ? 'Place Order' : `Place Order (${formatPaise(totalPaise)})`}
       </button>
     </div>
   );

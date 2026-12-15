@@ -88,7 +88,9 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
   // an order paid online and then cancelled is refunded: not yet, or done
   const refundShown = isCancelled && !cod && (order.paymentStatus === 'refund_pending' || order.paymentStatus === 'refunded');
   const refundDone = order.paymentStatus === 'refunded';
-  const cancelledBy = order.cancelledBy === 'shop' ? 'JUHAR (Shop)' : order.cancelledBy === 'customer' ? 'You (Customer)' : '';
+  const cancelledBy = order.cancelledBy === 'shop' ? 'JUHAR (Shop)' : order.cancelledBy === 'customer' ? 'You (Customer)' : order.cancelledBy === 'system' ? 'JUHAR (Payment timed out)' : '';
+  // an online order whose payment is not in yet: it can be paid for while its stock is held (30 minutes)
+  const awaitingPayment = !cod && order.status === 'placed' && ['pending', 'initiated', 'failed'].includes(order.paymentStatus);
   // "Cancelled by customer" is only what the app writes when no reason was chosen: not worth a row
   const reason = order.cancellationReason && order.cancellationReason !== 'Cancelled by customer' ? order.cancellationReason : '';
   const postDeliveryLabel = POST_DELIVERY_LABELS[order.status];
@@ -373,9 +375,9 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
           <View style={styles.iconTileSmall}><Wallet size={22} color={brand} strokeWidth={1.5} /></View>
           <Text style={styles.payModeLabel}>Payment Method</Text>
           <View style={styles.payModeValue}>
-            <Text style={styles.payModeText}>{cod ? 'Cash on Delivery (COD)' : 'Online (UPI)'}</Text>
+            <Text style={styles.payModeText}>{cod ? 'Cash on Delivery (COD)' : 'Online Payment'}</Text>
             {cod && <Text style={styles.payModeSub}>{isCancelled ? 'Nothing was charged.' : 'Pay cash when your order is delivered.'}</Text>}
-            {!cod && <Text style={styles.payModeSub}>Paid online</Text>}
+            {!cod && <Text style={styles.payModeSub}>{order.paymentStatus === 'expired' ? 'Payment was not completed' : awaitingPayment ? 'Payment pending' : 'Paid online'}</Text>}
           </View>
         </View>
         <View style={styles.hairline} />
@@ -435,7 +437,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
           </View>
         ) : (
           <View style={styles.payTotalRow}>
-            <Text style={styles.payTotalLabel}>Total Payable</Text>
+            <Text style={styles.payTotalLabel}>{awaitingPayment ? 'Amount to Pay' : 'Total Payable'}</Text>
             <Text style={styles.payTotalValue}>{formatPaise(order.totalPaise)}</Text>
           </View>
         )}
@@ -443,7 +445,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
 
       <CancelOrderSheet
         visible={confirmCancel}
-        prepaid={order.paymentMode !== 'cod'}
+        prepaid={!cod && order.paymentStatus === 'success'}
         cancelling={cancelling}
         error={cancelError}
         onKeep={() => { setConfirmCancel(false); setCancelError(''); }}
@@ -452,6 +454,16 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
 
       {/* Actions */}
       <View style={styles.actions}>
+        {awaitingPayment && (
+          <TouchableOpacity
+            style={[styles.filledBtn, { flexBasis: '100%' }]}
+            onPress={() => navigation.navigate('Payment', { order, from: 'orders' })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Text style={styles.filledBtnText}>{`Pay Now · ${formatPaise(order.totalPaise)}`}</Text>
+          </TouchableOpacity>
+        )}
         {canCancel && (
           <TouchableOpacity
             style={styles.outlineBtn}
@@ -605,7 +617,7 @@ const createStyles = (colors: ColorPalette, isDark = false) => {
   refundedRow: { backgroundColor: colors.successBg },
 
   // Buttons
-  actions: { flexDirection: 'row', gap: 10, marginTop: spacing.lg },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.lg },
   outlineBtn: {
     flex: 1, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.primary, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8,
   },

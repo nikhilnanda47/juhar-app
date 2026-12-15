@@ -372,17 +372,20 @@ R2_SECRET_KEY=<r2-secret-key>
 R2_BUCKET=juhar-media
 R2_PUBLIC_URL=https://images.juhar.co.in
 
-# ── Payments (Phase 4) ──   (planned: no code reads these yet)
+# ── Payments (online payment) ──
+# mock = no online payment (the app shows only cash on delivery). razorpay = real gateway.
 PAYMENT_GATEWAY=mock
-# RAZORPAY_KEY_ID=<key>
-# RAZORPAY_KEY_SECRET=<secret>
+# RAZORPAY_KEY_ID=rzp_test_xxxxxxxx      (rzp_live_... only when really going live)
+# RAZORPAY_KEY_SECRET=<secret>           (server only: never in the web/mobile/admin settings, git or chat)
+# RAZORPAY_WEBHOOK_SECRET=<secret>       (optional but recommended; see below)
 ```
 
 > **Implementation status (2026-11-22):** The API reads only `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS` and `PORT`.
 > - **Required at startup:** `DATABASE_URL`, `JWT_SECRET` and `JWT_REFRESH_SECRET` are checked when the API boots (`apps/api/src/config/env.validation.ts`). If any is missing or blank, the process exits and the error names the missing variables. A missing refresh secret used to be silently replaced by `JWT_SECRET`; that is no longer possible.
 > - **CORS:** when `CORS_ORIGINS` is set, it **replaces** the built-in list of local origins (`localhost:3001`, `3002` and `8081`), it does not add to it. Production must therefore list every browser origin that calls the API (customer website, `www`, admin panel, and any others).
 > - **OTP:** `OTP_PROVIDER` is read at startup but only `mock` (fixed code `123456`) is supported yet; the `MSG91_*` values have no effect. With `NODE_ENV=production` the API refuses to start while the provider is `mock` or unset, **unless `MOCK_OTP_ALLOWED_PHONES` lists the closed pilot's numbers** (only those can sign in). So the one pilot environment can be live and tested by the team before launch; opening it to customers needs a real provider (see HLD section 9).
-> - **Storage and payments:** the `R2_*`, `PAYMENT_GATEWAY` and `RAZORPAY_*` values belong to modules that are not built yet.
+> - **Storage:** the `R2_*` values belong to a module that is not built yet.
+> - **Online payment (Razorpay):** `PAYMENT_GATEWAY=razorpay` needs `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (the API refuses to start with only one). Use the **test** keys (`rzp_test_`) first: they take no real money (test card `4111 1111 1111 1111`, any future expiry and CVV; test UPI `success@razorpay` to succeed, `failure@razorpay` to fail). Only the key ID ever reaches a browser or phone; the secret stays on the API server. To also accept Razorpay's own notification (a customer who paid and then closed the app), add a webhook in Razorpay Dashboard → Account & Settings → Webhooks: URL `https://<your-api>/api/v1/payments/webhook/razorpay`, events `payment.captured` and `payment.failed`, a secret of your choice, and the same secret as `RAZORPAY_WEBHOOK_SECRET`. While `PAYMENT_GATEWAY` is `mock` online payment is switched off on a live API and customers only see cash on delivery. Going live: switch both keys to the `rzp_live_` pair (needs Razorpay KYC) and redeploy.
 > - **Web and admin:** `NEXT_PUBLIC_API_URL` (set in the Vercel projects, see 2.2 and 2.3) is the only variable the admin reads. The website also reads `COMING_SOON` and `PREVIEW_SECRET` (the pre-launch Coming Soon page, Production only) and, optionally, `NEXT_PUBLIC_INSTAGRAM_URL`.
 
 ---
