@@ -761,6 +761,8 @@ Shown at every website address while `COMING_SOON=true` (switch and go-live step
 
 ### 13.6 Login — Phone (Screen 6)
 
+> **Mobile app, redesigned to the mockup (log-in, code and name screens share one frame, `AuthScreen`):** a burgundy back arrow on the left, the centred wordmark, and the light/dark switch on the right (kept so a logged-out customer can still change theme); the content is centred and scrolls when the keyboard leaves too little room; a faint ikat border runs along the bottom (hidden on screens shorter than 720px). **Phone screen:** a drawn picture (a phone showing a person and a password box, leaning against a folded ikat saree with tassels, gold sparkles, on the two-ring peach backdrop; `LoginArt`), the serif heading "Welcome to JUHAR", "Enter your mobile number to log in or create an account.", the label "Mobile Number", a bordered rounded field with "+91", a divider and "Enter 10-digit mobile number", a full-width pill "Get OTP →" (40% opacity until 10 digits), and "By continuing, you agree to our Terms & Conditions and Privacy Policy." The two names are underlined but **not tappable yet: the Terms and Privacy pages do not exist** (an open pilot item). **Code screen:** serif heading "Verify your number", "OTP sent to +91 …", the label "OTP Code", one centred field (not six boxes), a "Verify →" pill, then "Resend code" and "Change number". **Name screen:** "Welcome to Juhar", "Your Name" field, "Continue →" and "Skip" (the back arrow also skips). The sketches below are the older design.
+
 **Purpose:** Phone number input for OTP auth. Appears on protected actions.
 
 ```
