@@ -3,6 +3,7 @@ import { SUPPORTED_OTP_PROVIDERS, resolveOtpProvider } from './otp-provider';
 import { parseAllowedPhones } from './otp-allowlist';
 import { productionProblems } from './production-checks';
 import { mediaConfigProblems } from './media-config';
+import { paymentConfigProblems } from './payment-config';
 
 const REQUIRED_ENV = ['DATABASE_URL', 'JWT_SECRET', 'JWT_REFRESH_SECRET'] as const;
 
@@ -48,6 +49,10 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   // A half-filled photo storage (Cloudflare R2) setting would only show up later as failed uploads
   const mediaProblems = mediaConfigProblems(config);
   if (mediaProblems.length > 0) throw new Error(`Invalid photo storage settings: ${mediaProblems.join('; ')}.`);
+
+  // A half-filled payment gateway setting would only show up later as customers unable to pay
+  const paymentProblems = paymentConfigProblems(config);
+  if (paymentProblems.length > 0) throw new Error(`Invalid payment settings: ${paymentProblems.join('; ')}.`);
 
   // On a live API, weak secrets or a database address Prisma cannot use are stopped here, with the fix
   if (config.NODE_ENV === 'production') {

@@ -16,6 +16,20 @@ const CATALOG: Record<string, Wording> = {
     'Sorry, one of the sarees in your bag is not in stock in the quantity you asked for. Please check your bag and try again.',
   QUANTITY_EXCEEDS_LIMIT: `You can order at most ${CART.MAX_QUANTITY_PER_VARIANT} of one saree.`,
 
+  // Online payment
+  ONLINE_PAYMENTS_NOT_AVAILABLE: 'Online payment is not available right now. Please choose cash on delivery.',
+  ORDER_NOT_FOUND: 'We could not find that order.',
+  NOT_AN_ONLINE_PAYMENT_ORDER: 'This order is not an online-payment order.',
+  ORDER_ALREADY_PAID: 'This order has already been paid for.',
+  ORDER_NOT_PAYABLE: 'This order can no longer be paid for. Please place it again.',
+  AMOUNT_TOO_LOW: 'This order total is too low to pay online.',
+  PAYMENT_WINDOW_EXPIRED: 'The time to pay for this order ran out and it was released. Please place the order again.',
+  PAYMENT_GATEWAY_ERROR: 'We could not start the payment just now. Please try again in a moment.',
+  INVALID_PAYMENT_SIGNATURE: 'We could not confirm this payment. If money was deducted, it will be returned automatically.',
+  PAYMENT_NOT_FOUND: 'We could not find that payment.',
+  INVALID_WEBHOOK_SIGNATURE: 'Invalid webhook signature.',
+  INVALID_WEBHOOK_BODY: 'Invalid webhook body.',
+
   // Signing in
   LOGIN_NOT_OPEN: 'Juhar is not open to the public yet. Sign-in is limited to the pilot team for now.',
 

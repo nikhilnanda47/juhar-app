@@ -156,7 +156,9 @@ export class OrdersService {
     return {
       ...detail,
       items: detail.items.map((item, n) => ({ ...item, imageUrl: photos.get(order.items[n].variantId) ?? null })),
-      cancelledBy: order.status === OrderStatus.CANCELLED ? await this.whoCancelled(orderId) : null,
+      cancelledBy: order.status === OrderStatus.CANCELLED
+        ? (order.paymentStatus === PaymentStatus.EXPIRED ? 'system' : await this.whoCancelled(orderId))
+        : null,
     };
   }
 
@@ -436,6 +438,14 @@ export class OrdersService {
       throw new BadRequestException(
         `Cannot transition from "${order.status}" to "${dto.status}"`,
       );
+    }
+
+    // An online-payment order is only worked on once the money is in
+    if (
+      order.paymentMode === PaymentMode.UPI && order.paymentStatus !== PaymentStatus.SUCCESS &&
+      dto.status !== OrderStatus.CANCELLED
+    ) {
+      throw new BadRequestException('This order has not been paid for yet');
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
