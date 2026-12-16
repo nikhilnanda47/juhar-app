@@ -282,7 +282,7 @@ describe('ProductsService.update', () => {
   });
 });
 
-// findAll search: the query builds a Prisma OR clause on title, description, and tags.
+// findAll search: the query builds a Prisma OR clause on title, description, tags, fabric, weaveMethod, and category name.
 describe('ProductsService.findAll search', () => {
   function setupSearch(products: any[] = []) {
     const findMany = jest.fn(async () => products);
@@ -291,14 +291,17 @@ describe('ProductsService.findAll search', () => {
     return { service, findMany, count };
   }
 
-  it('passes an OR clause covering title, description, and tags when search is given', async () => {
+  it('passes an OR clause covering title, description, tags, fabric, weaveMethod, and category name when search is given', async () => {
     const { service, findMany } = setupSearch([]);
     await service.findAll({ sortBy: ProductSortBy.NEWEST, limit: 10, search: 'silk' } as any);
     const where = (findMany.mock.calls[0] as any[])[0].where;
     expect(where.OR).toEqual([
       { title: { contains: 'silk', mode: 'insensitive' } },
       { description: { contains: 'silk', mode: 'insensitive' } },
+      { fabric: { contains: 'silk', mode: 'insensitive' } },
+      { weaveMethod: { contains: 'silk', mode: 'insensitive' } },
       { tags: { hasSome: ['silk'] } },
+      { category: { name: { contains: 'silk', mode: 'insensitive' } } },
     ]);
   });
 
