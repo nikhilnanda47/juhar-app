@@ -20,6 +20,7 @@ export default function ShopPage() {
   const [addressRead, setAddressRead] = useState(false); // the category in the page address has been read (the first list waits for it)
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [committedSearch, setCommittedSearch] = useState(''); // set on Enter; clears the input but keeps filtering
   const [sort, setSort] = useState<ShopSort>('newest');
   const [filters, setFilters] = useState<ShopFilters>(NO_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<ShopFilters>(NO_FILTERS); // `filters` after a pause in typing
@@ -114,7 +115,7 @@ export default function ShopPage() {
 
   const showSugg = searchFocused && debouncedSearch.trim().length >= 2;
 
-  const searchTerm = effectiveSearch(debouncedSearch); // a single letter is not searched
+  const searchTerm = committedSearch || effectiveSearch(debouncedSearch); // committed (Enter) overrides live debounce
   const chips = filterChips(filters);
   const filterCount = activeFilterCount(filters);
   const priceError = priceRangeError(filters);
@@ -175,11 +176,12 @@ export default function ShopPage() {
             ref={searchInputRef}
             className="flex-1 bg-transparent outline-none font-sans text-body-md text-text-primary placeholder:text-text-tertiary"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setCommittedSearch(''); setSearch(e.target.value); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && search.trim()) { setCommittedSearch(search.trim()); setSearch(''); setSearchFocused(false); } else if (e.key === 'Enter') { setSearchFocused(false); } }}
             onFocus={() => setSearchFocused(true)}
           />
           {search && (
-            <button onClick={() => { setSearch(''); setSuggestions([]); }} aria-label="Clear search" className="text-text-tertiary hover:text-text-primary">
+            <button onClick={() => { setSearch(''); setCommittedSearch(''); setSuggestions([]); }} aria-label="Clear search" className="text-text-tertiary hover:text-text-primary">
               <X size={18} strokeWidth={1.5} />
             </button>
           )}
@@ -330,9 +332,20 @@ export default function ShopPage() {
 
       {/* Count, Filter and Sort */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
-        <span className="font-sans text-body-md text-text-primary font-medium">
-          {total} {total === 1 ? 'Saree' : 'Sarees'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-sans text-body-md text-text-primary font-medium">
+            {committedSearch ? `${committedSearch} – ` : ''}{total} {total === 1 ? 'Saree' : 'Sarees'}
+          </span>
+          {committedSearch && (
+            <button
+              onClick={() => setCommittedSearch('')}
+              aria-label="Clear search"
+              className="flex items-center justify-center w-5 h-5 rounded-full bg-text-tertiary/20 text-text-secondary hover:bg-text-tertiary/40 transition-colors"
+            >
+              <X size={12} strokeWidth={2.5} />
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setFiltersOpen((open) => !open)}
@@ -378,7 +391,7 @@ export default function ShopPage() {
           </p>
           {(searchTerm || filterCount > 0 || activeCategory) && (
             <button
-              onClick={() => { setSearch(''); setFilters(NO_FILTERS); chooseCategory(null); }}
+              onClick={() => { setSearch(''); setCommittedSearch(''); setFilters(NO_FILTERS); chooseCategory(null); }}
               className="btn-outline px-8"
             >
               Browse all

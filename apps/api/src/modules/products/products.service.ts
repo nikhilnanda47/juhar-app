@@ -76,7 +76,10 @@ export class ProductsService {
       where.OR = [
         { title: { contains: query.search, mode: 'insensitive' } },
         { description: { contains: query.search, mode: 'insensitive' } },
+        { fabric: { contains: query.search, mode: 'insensitive' } },
+        { weaveMethod: { contains: query.search, mode: 'insensitive' } },
         { tags: { hasSome: [query.search.toLowerCase()] } },
+        { category: { name: { contains: query.search, mode: 'insensitive' } } },
       ];
     }
 
