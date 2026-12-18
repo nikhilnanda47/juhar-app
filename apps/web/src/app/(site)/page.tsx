@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getProducts, getCategories, type Product, type Category } from '@/lib/api';
 import ProductImage from '@/components/ProductImage';
 import ProductCard from '@/components/ProductCard';
@@ -53,6 +53,7 @@ export default function HomePage() {
 
       {/* Banner */}
       <section className="mt-4 lg:mt-6" aria-label="Featured">
+        <div className="relative group/banner">
         <div
           ref={bannerRef}
           onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
@@ -76,6 +77,28 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
+
+        {/* Hover-reveal nav arrows — hidden on first/last slide */}
+        {slide > 0 && (
+          <button
+            onClick={() => goTo(slide - 1)}
+            aria-label="Previous slide"
+            className="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-10 h-10 rounded-full bg-black/30 text-white backdrop-blur-sm hover:bg-black/50 opacity-0 group-hover/banner:opacity-100 transition-all duration-200"
+          >
+            <ChevronLeft size={22} strokeWidth={2} />
+          </button>
+        )}
+        {slide < BANNERS.length - 1 && (
+          <button
+            onClick={() => goTo(slide + 1)}
+            aria-label="Next slide"
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-10 h-10 rounded-full bg-black/30 text-white backdrop-blur-sm hover:bg-black/50 opacity-0 group-hover/banner:opacity-100 transition-all duration-200"
+          >
+            <ChevronRight size={22} strokeWidth={2} />
+          </button>
+        )}
+        </div>
+
         <div className="flex justify-center items-center gap-1.5 mt-2.5" role="tablist" aria-label="Banner slides">
           {BANNERS.map((b, i) => (
             <button
